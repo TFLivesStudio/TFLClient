@@ -8,13 +8,14 @@ import { i18nState, t } from '$lib/i18n/index.svelte';
 import { tr } from '$lib/i18n/experience';
 import { vr } from '$lib/i18n/refresh';
 import { appState } from '$lib/state/state.svelte';
-import { openSettingsAt, openModal } from '$lib/state/uiState.svelte';
+import { openModal } from '$lib/state/uiState.svelte';
 import { serverTasks } from '$lib/state/serverTasks.svelte';
+import { AccountMenu } from './AccountMenu';
 import { LegacyView } from './LegacyView';
 import { projectLegacyState } from './legacy.svelte';
 
 const titleBar = projectLegacyState(() => ({
-	account: appState.currentUser?.username,
+	account: appState.currentUser,
 	pending: serverTasks.items.some((task) => ['preparing', 'downloading'].includes(task.status)),
 	locale: i18nState.locale
 }));
@@ -50,12 +51,7 @@ export function TitleBar() {
 				</span>
 			</div>
 			<div className="titlebar-drag" data-tauri-drag-region />
-			{account && (
-				<button className="deck-account" onClick={() => openSettingsAt('accounts')}>
-					<i aria-hidden="true" />
-					{account}
-				</button>
-			)}
+			{account && <AccountMenu account={account} />}
 			<button
 				type="button"
 				className="titlebar-search"

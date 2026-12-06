@@ -4,6 +4,7 @@
 	font-display: swap;
 }
 html .app-shell {
+	--titlebar-height: 44px;
 	--surface-canvas: #10131b;
 	--bg-sidebar: #151923;
 	--surface-workspace: #171c28;
@@ -87,9 +88,11 @@ html .app-shell {
 }
 .app-shell .titlebar-controls {
 	gap: 3px;
+	align-items: center;
 }
 .app-shell .titlebar-btn {
-	width: 26px;
+	width: 30px;
+	min-width: 30px;
 }
 .app-shell .titlebar-btn-close:hover {
 	background: #aa354c;
@@ -179,7 +182,7 @@ html .app-shell {
 	min-height: 0;
 	flex: 1;
 	display: grid;
-	grid-template-rows: minmax(44px, 0.64fr) minmax(110px, 2.8fr) minmax(64px, 0.8fr);
+	grid-template-rows: minmax(44px, 0.64fr) minmax(110px, 2.8fr) minmax(93px, 0.8fr);
 	justify-items: center;
 	align-items: center;
 	background: #345681 url('/scenes/lobby-dusk.png') center/cover no-repeat;
@@ -228,7 +231,6 @@ html .app-shell {
 .deck-avatar .account-offline .pixel-person {
 	filter: drop-shadow(0 9px 5px #12223855) !important;
 }
-.deck-avatar .skins-row,
 .deck-avatar .account-caption {
 	display: none;
 }
@@ -241,7 +243,7 @@ html .app-shell {
 	display: flex;
 	align-self: start;
 	align-items: stretch;
-	filter: drop-shadow(0 4px 0 #1b2a40);
+	box-shadow: 0 5px 18px #0e192e80;
 	z-index: 2;
 }
 .deck-launch .vr-control.primary,
@@ -272,29 +274,6 @@ html .app-shell {
 	border-radius: 0 4px 4px 0;
 	position: relative;
 	box-shadow: inset 0 -3px #a3b2c0;
-}
-.deck-picker select {
-	position: absolute;
-	inset: 0;
-	opacity: 0;
-	width: 100%;
-	cursor: pointer;
-}
-.deck-picker:focus-within {
-	outline: 2px solid white;
-}
-.deck-launch small {
-	position: absolute;
-	top: 100%;
-	left: 50%;
-	transform: translateX(-50%);
-	margin-top: 6px;
-	padding: 2px 6px;
-	border-radius: 3px;
-	background: #142237db;
-	white-space: nowrap;
-	font-size: 11px;
-	color: #fff;
 }
 .deck-launch .launch-error {
 	position: absolute;
@@ -598,7 +577,7 @@ html .app-shell {
 		min-height: 40px;
 	}
 	.deck-sky {
-		grid-template-rows: 56px minmax(110px, 1fr) 72px;
+		grid-template-rows: 56px minmax(110px, 1fr) 93px;
 	}
 	.deck-rail {
 		gap: 2px;
@@ -693,4 +672,693 @@ html .app-shell {
 .deck-avatar:hover .character-actions,
 .deck-avatar:focus-within .character-actions {
 	opacity: 1;
+}
+
+/* Portaled Headless UI surfaces share the launcher's palette outside the shell. */
+.deck-flyout,
+.deck-confirm {
+	color: #eef4ff;
+	font:
+		13px/1.5 Inter,
+		'Segoe UI',
+		sans-serif;
+}
+.deck-flyout {
+	z-index: 240;
+	max-height: min(340px, 50dvh);
+	overflow: auto;
+	padding: 5px;
+	border: 1px solid #455673;
+	border-radius: 9px;
+	background: #172134;
+	box-shadow:
+		0 12px 34px #050910aa,
+		inset 0 1px #ffffff0a;
+	transition:
+		opacity 130ms ease,
+		translate 130ms ease;
+}
+.deck-flyout[data-closed] {
+	opacity: 0;
+	translate: 0 4px;
+}
+.deck-instance-options {
+	width: min(300px, calc(100vw - 24px));
+}
+.deck-account-menu {
+	min-width: 208px;
+}
+.deck-account-summary {
+	display: grid;
+	gap: 1px;
+	padding: 7px 10px 9px;
+	margin-bottom: 4px;
+	border-bottom: 1px solid #354154;
+}
+.deck-option {
+	display: flex;
+	width: 100%;
+	align-items: center;
+	gap: 10px;
+	text-align: left;
+	padding: 7px 9px;
+	border: 1px solid transparent;
+	border-radius: 5px;
+	background: transparent;
+	color: inherit;
+	cursor: pointer;
+}
+.deck-option[data-focus] {
+	border-color: #516d98;
+	background: #263852;
+}
+.deck-option[data-selected] {
+	color: #b5dcff;
+}
+.deck-option-copy {
+	flex: 1;
+	min-width: 0;
+	display: grid;
+}
+.deck-option-copy strong {
+	text-overflow: ellipsis;
+	overflow: hidden;
+	white-space: nowrap;
+}
+.deck-option-copy > span,
+.deck-account-summary > span {
+	color: #a7b8cf;
+	font-size: 11px;
+}
+.deck-option-check {
+	visibility: hidden;
+	flex: none;
+}
+.deck-option[data-selected] .deck-option-check {
+	visibility: visible;
+}
+.deck-option .tfl-instance-mark {
+	flex: none;
+	width: 33px;
+	height: 33px;
+	border-radius: 5px;
+	background: #253750;
+	color: #a9d6ff;
+	overflow: hidden;
+}
+.deck-option .tfl-instance-mark img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+.deck-confirm {
+	position: relative;
+	z-index: 320;
+}
+.deck-confirm-backdrop {
+	position: fixed;
+	inset: 0;
+	background: #080c15bd;
+}
+.deck-confirm-position {
+	position: fixed;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	overflow: auto;
+	padding: 16px;
+}
+.deck-confirm-panel {
+	width: min(100%, 420px);
+	padding: 22px;
+	border: 1px solid #455675;
+	border-radius: 12px;
+	background: #192233;
+	box-shadow: 0 24px 70px #03050aad;
+}
+.deck-confirm-mark {
+	display: grid;
+	place-items: center;
+	width: 42px;
+	height: 42px;
+	color: #badbff;
+	background: #293d58;
+	border-radius: 8px;
+	margin-bottom: 14px;
+}
+.deck-confirm-panel h2 {
+	margin: 0;
+	font-size: 20px;
+}
+.deck-confirm-panel p {
+	margin: 8px 0 16px;
+	color: #b9c5d7;
+}
+.deck-confirm-choice {
+	display: flex;
+	gap: 9px;
+	align-items: center;
+}
+.deck-confirm-choice label {
+	cursor: pointer;
+}
+.deck-check {
+	display: grid;
+	place-items: center;
+	width: 19px;
+	height: 19px;
+	border: 1px solid #6b85ab;
+	border-radius: 4px;
+	color: #102034;
+	background: #1c2940;
+	flex: none;
+	cursor: pointer;
+}
+.deck-check svg {
+	visibility: hidden;
+}
+.deck-check[data-checked] {
+	background: #a9d6ff;
+}
+.deck-check[data-checked] svg {
+	visibility: visible;
+}
+.deck-confirm-panel footer {
+	display: flex;
+	gap: 8px;
+	justify-content: flex-end;
+	flex-wrap: wrap;
+	margin-top: 22px;
+}
+.deck-confirm-btn {
+	padding: 8px 12px;
+	border-radius: 5px;
+	border: 1px solid #50627c;
+	background: #25344c;
+	color: #eef4ff;
+	cursor: pointer;
+	font: inherit;
+}
+.deck-confirm-btn:hover {
+	background: #324563;
+}
+.deck-confirm-btn.primary {
+	color: #12223a;
+	background: #b6dbff;
+	border-color: #b6dbff;
+	font-weight: 700;
+}
+.deck-confirm-btn.primary:hover {
+	background: #d0e8ff;
+}
+
+.app-shell .titlebar {
+	height: var(--titlebar-height);
+	min-height: var(--titlebar-height);
+	padding-left: 14px;
+	gap: 7px;
+}
+.deck-brand {
+	font-size: 17px;
+	letter-spacing: -0.45px;
+}
+.deck-account {
+	height: 28px;
+	padding: 3px 8px;
+}
+.deck-account > span {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	max-width: 104px;
+}
+.deck-account svg {
+	color: #a6b8d3;
+}
+.deck-account[data-open],
+.deck-account:hover {
+	background: #2a3a50;
+	border-color: #587296;
+}
+.deck-rail {
+	padding-right: 7px;
+	padding-left: 6px;
+}
+.deck-rail button span {
+	font-size: 10px;
+	letter-spacing: -0.15px;
+}
+.deck-rail button[aria-current] {
+	background: linear-gradient(130deg, #294560, #1a2a40);
+	border-color: #3e6086;
+}
+.deck-rail button[aria-current] svg {
+	color: #a6d8ff;
+}
+.deck-rail button[aria-current]::before {
+	left: -5px;
+	border-radius: 2px;
+}
+.deck-rail button:focus-visible,
+.deck-feed button:focus-visible,
+.deck-quick button:focus-visible,
+.deck-outfit:focus-visible,
+.deck-picker:focus-visible,
+.deck-game-details:focus-visible,
+.deck-confirm-btn:focus-visible,
+.deck-check:focus-visible {
+	outline: 2px solid #a9d7ff;
+	outline-offset: 2px;
+}
+.deck-feed button:focus-visible {
+	outline-offset: -3px;
+}
+.deck-home {
+	gap: 12px;
+	grid-template-columns: minmax(0, 1fr) clamp(195px, 24vw, 346px);
+}
+.deck-stage {
+	border-color: #415576;
+	border-radius: 8px;
+}
+.deck-sky {
+	background-image:
+		radial-gradient(ellipse at 50% 58%, #bbc4ff27, transparent 64%),
+		linear-gradient(0deg, #111e3a5e, transparent 42%, #0b18354a), url('/scenes/lobby-dusk.png');
+}
+.deck-sky h1 {
+	letter-spacing: -0.035em;
+	text-shadow:
+		0 2px #172638,
+		0 5px 18px #102245d9;
+}
+.deck-avatar::before {
+	content: '';
+	position: absolute;
+	width: min(230px, 46%);
+	height: 34px;
+	bottom: 4%;
+	border-radius: 50%;
+	background: radial-gradient(ellipse, #101f3669, #111e3500 72%);
+	pointer-events: none;
+}
+.deck-outfit {
+	width: 37px;
+	height: 35px;
+	top: 11px;
+	right: 11px;
+	background: #172b46e6;
+	border-color: #7a93b4;
+}
+.deck-outfit:hover {
+	background: #304d75;
+}
+.deck-launch .vr-control.primary,
+.deck-first {
+	min-height: 49px;
+	border-color: #e4efff;
+	background: linear-gradient(#fbfdff, #dae8ff);
+	box-shadow: inset 0 -2px #acbfe0;
+}
+.deck-launch .vr-control.primary:hover:not(:disabled),
+.deck-first:hover {
+	background: #fff;
+	color: #112540;
+}
+.deck-launch-copy {
+	display: grid;
+	text-align: left;
+	line-height: 1.12;
+}
+.deck-launch-copy strong {
+	font-size: 16px;
+}
+.deck-launch-copy > span {
+	color: #405876;
+	font-size: 11px;
+	margin-top: 3px;
+}
+.deck-picker {
+	display: flex;
+	gap: 4px;
+	align-items: center;
+	justify-content: center;
+	min-width: 51px;
+	color: #1c3455;
+	border: 0;
+	border-left: 1px solid #8da6c8;
+	background: linear-gradient(#e6f1ff, #c4d7f2);
+	cursor: pointer;
+}
+.deck-picker:hover,
+.deck-picker[data-open] {
+	background: #edf6ff;
+}
+.deck-picker[data-open] svg:last-child {
+	rotate: 180deg;
+}
+.deck-game-details {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	position: absolute;
+	top: calc(100% + 7px);
+	left: 50%;
+	transform: translateX(-50%);
+	max-width: min(265px, 64vw);
+	padding: 3px 8px;
+	border: 1px solid #849bc458;
+	border-radius: 4px;
+	background: #14223be8;
+	color: #f0f6ff;
+	cursor: pointer;
+	font-size: 11px;
+	white-space: nowrap;
+}
+.deck-game-details span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.deck-game-details svg {
+	flex: none;
+}
+.deck-game-details:hover {
+	background: #263c5a;
+}
+.deck-quick {
+	min-height: 41px;
+	background: #141e2e;
+}
+.deck-quick button {
+	border: 1px solid #334660;
+	background: #202e43;
+}
+.deck-quick button:hover {
+	border-color: #7aa6d4;
+	background: #2a3c57;
+}
+
+.deck-feed {
+	gap: 10px;
+}
+.deck-panel {
+	border-radius: 7px;
+	border-color: #354259;
+	background: linear-gradient(150deg, #1c2739, #181e2a 65%);
+}
+.deck-panel header {
+	font-size: 11px;
+	letter-spacing: 0.65px;
+	padding: 12px;
+}
+.deck-panel header button {
+	min-width: 26px;
+	min-height: 24px;
+	border-radius: 4px;
+}
+.deck-panel header button:hover {
+	background: #334762;
+}
+.deck-line {
+	min-height: 43px;
+	text-align: left;
+}
+.deck-line:last-child {
+	border-bottom: 0;
+}
+button.deck-line:hover,
+.deck-feed .deck-empty:hover,
+.deck-config:hover {
+	background: #24344c;
+}
+.deck-feature {
+	position: relative;
+	border-radius: 7px;
+	border-color: #4b6381;
+	min-height: clamp(132px, 23vh, 220px);
+	background-image:
+		linear-gradient(0deg, #101a2af7, #15274448 74%), url('/wallpapers/pack-mountain-vista.jpg');
+}
+.deck-feature:hover {
+	border-color: #8fbbe9;
+}
+.deck-feature .deck-feature-arrow {
+	position: absolute;
+	top: 9px;
+	right: 9px;
+	display: grid;
+	place-items: center;
+	width: 29px;
+	height: 29px;
+	border: 1px solid #acc8e86e;
+	background: #14243ad9;
+	border-radius: 5px;
+}
+.deck-system-toggle {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+	padding: 10px 12px;
+	min-height: 39px;
+	text-align: left;
+	border: 0;
+	background: transparent;
+	font-size: 12px !important;
+}
+.deck-system-toggle:hover {
+	background: #23334a;
+}
+.deck-system-toggle svg:first-child {
+	color: #a6b8d3;
+}
+.deck-system-toggle svg:last-child {
+	margin-left: auto;
+}
+.deck-system-toggle[data-open] svg:last-child {
+	rotate: 180deg;
+}
+
+.app-shell .main-content {
+	border-color: #354056;
+	border-radius: 7px;
+}
+.app-shell .tfl-workspace,
+.app-shell .settings-refresh.workspace-panel,
+.app-shell .studio-refresh.workspace-panel {
+	background: linear-gradient(135deg, #1a2331 0%, #171c28 52%);
+}
+.app-shell .tfl-workspace {
+	padding: clamp(14px, 2vw, 25px);
+}
+.app-shell .tfl-workspace-heading h1 {
+	font-size: clamp(22px, 2.5vw, 30px);
+}
+.app-shell .library-view .vr-library-row {
+	position: relative;
+	background-color: #202b3c;
+	border-color: #3b4961;
+	border-radius: 6px;
+	min-height: 64px;
+}
+.app-shell .library-view .vr-library-row:hover {
+	border-color: #6788b5;
+}
+.app-shell .library-view .vr-library-row.running,
+.app-shell .library-view .vr-library-row[data-preparing] {
+	border-left: 3px solid #77d4b3;
+}
+.app-shell .library-view .vr-library-row[data-preparing] {
+	border-left-color: #e9ba72;
+}
+.app-shell .library-view .vr-library-row:is(.running, [data-preparing]) .instance-session {
+	display: inline-flex;
+}
+.app-shell .vr-library-row .launch-error {
+	flex-basis: 100%;
+	max-width: 100%;
+	overflow-wrap: anywhere;
+}
+.app-shell .vr-library-row .row-actions {
+	flex-wrap: wrap;
+}
+.app-shell .vr-library-row .favorite:hover {
+	background: #324666;
+}
+.app-shell .studio-refresh .studio-controls {
+	min-width: 0;
+}
+.app-shell .workspace-panel .panel-header {
+	border-bottom-color: #354056;
+}
+.app-shell .workspace-panel .ptab.active {
+	background: #263c57;
+	border-color: #466587;
+}
+.app-shell .workspace-panel .studio-controls {
+	align-self: start;
+}
+.app-shell .workspace-panel .viewer-row {
+	box-shadow: inset 0 1px #ffffff0d;
+}
+.app-shell .workspace-panel .viewer-wrap {
+	background: radial-gradient(ellipse at 50% 55%, #2d3d58, #111827 75%);
+}
+.app-shell .discover-view .vr-editorial {
+	border-radius: 8px;
+	border-color: #435672;
+}
+.app-shell .discover-view .tfl-editorial-copy h2 {
+	font-size: clamp(30px, 4.2vw, 56px);
+}
+.app-shell .server-instances-heading {
+	margin-top: 20px;
+	padding-top: 14px;
+	border-top: 1px solid #39465b;
+}
+.app-shell .saved-servers button:hover {
+	border-color: #6b91bf;
+	background: #25364e;
+}
+
+@media (max-width: 760px) {
+	.deck-home {
+		grid-template-columns: minmax(0, 1fr) 172px;
+	}
+	.deck-rail button span {
+		font-size: 9px;
+	}
+}
+@media (max-width: 580px) {
+	.deck-home {
+		grid-template-columns: 1fr;
+	}
+	.deck-account > span {
+		max-width: 66px;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.deck-flyout {
+		transition: none;
+	}
+}
+html[data-quality='lite'] .deck-flyout {
+	transition: none;
+}
+
+/* Match the launcher theme on workspaces, keeping the lobby's dusk scene intact. */
+html[data-theme='light'] .app-shell {
+	--surface-canvas: #e9eef6;
+	--bg-sidebar: #edf2f9;
+	--surface-workspace: #edf2f9;
+	--bg-card: #fcfdff;
+	--surface-card: #fcfdff;
+	--surface-elevated: #f5f8fc;
+	--bg-input: #f8faff;
+	--surface-interactive: #e2ebf8;
+	--border: #b7c5d9;
+	--text-primary: #18253b;
+	--text-secondary: #40526c;
+	--text-muted: #536985;
+	--accent: #236bb5;
+	--accent-text: #fff;
+	background: var(--surface-canvas);
+}
+html[data-theme='light'] .app-shell :is(.titlebar, .deck-home, .main-content:has(.deck-home)) {
+	background: var(--surface-canvas);
+}
+html[data-theme='light']
+	.app-shell
+	:is(
+		.deck-brand,
+		.deck-account,
+		.titlebar-btn,
+		.titlebar-search,
+		.deck-rail button,
+		.deck-panel header,
+		.deck-panel header svg,
+		.deck-panel p,
+		.deck-panel small,
+		.deck-feed .deck-empty,
+		.deck-system-toggle svg
+	) {
+	color: var(--text-secondary);
+}
+html[data-theme='light']
+	.app-shell
+	:is(
+		.deck-account,
+		.titlebar-btn,
+		.titlebar-search,
+		.deck-add,
+		.deck-config,
+		.deck-panel,
+		.saved-servers button,
+		.library-view .vr-library-row
+	) {
+	background-color: var(--bg-card);
+	border-color: var(--border);
+}
+html[data-theme='light']
+	.app-shell
+	:is(
+		.deck-panel,
+		.tfl-workspace,
+		.workspace-panel,
+		.workspace-panel .panel-header,
+		.workspace-panel .panel-tabs,
+		.workspace-panel .setting-group,
+		.studio-controls,
+		.workspace-panel .viewer-row
+	) {
+	background: var(--surface-elevated);
+}
+html[data-theme='light']
+	.app-shell
+	:is(
+		.library-filters,
+		.tfl-workspace-actions,
+		.workspace-panel .ptab.active,
+		.deck-rail button[aria-current],
+		.deck-rail button:hover,
+		button.deck-line:hover
+	) {
+	background: var(--surface-interactive);
+	border-color: var(--border);
+}
+html[data-theme='light'] .app-shell .deck-rail button[aria-current] svg {
+	color: var(--accent);
+}
+html[data-theme='light']
+	.app-shell
+	:is(.deck-panel header, .deck-line, .main-content, .panel-header, .server-instances-heading) {
+	border-color: var(--border);
+}
+html[data-theme='light'] .app-shell .deck-library .library-items.grid .vr-library-row {
+	background-image:
+		linear-gradient(0deg, #faffff 24%, #f5f8fceb 58%, #f5f8fc9c), var(--scene-thumb, none);
+}
+html[data-theme='light'] .app-shell :is(.deck-feature, .deck-connect) {
+	color: #fff;
+}
+html[data-theme='light'] .app-shell .deck-connect .vr-control {
+	color: #fff;
+	background: #243750;
+}
+html[data-theme='light'] .deck-flyout {
+	color: #18253b;
+	background: #f7faff;
+	border-color: #9eafc7;
+	box-shadow: 0 14px 32px #1527454d;
+}
+html[data-theme='light'] .deck-flyout :is(.deck-account-summary, .deck-option[data-focus]) {
+	border-color: #b0c3de;
+}
+html[data-theme='light'] .deck-flyout .deck-option[data-focus] {
+	background: #e1ecfa;
+}
+html[data-theme='light']
+	.deck-flyout
+	:is(.deck-option[data-selected], .deck-option-copy > span, .deck-account-summary > span) {
+	color: #345475;
 }

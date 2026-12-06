@@ -1,10 +1,19 @@
+import { Disclosure, DisclosureButton, DisclosurePanel } from '@headlessui/react';
 import { useEffect, useState } from 'react';
-import { ArrowUpRight, ChevronRight, Globe2, History, SlidersHorizontal } from 'lucide-react';
+import {
+	ArrowUpRight,
+	ChevronDown,
+	ChevronRight,
+	Cpu,
+	Globe2,
+	History,
+	SlidersHorizontal
+} from 'lucide-react';
 import { useStore } from 'zustand';
 import { getFavoriteServers, getRecentActivity, getSystemStatus } from '$lib/api';
 import { tr } from '$lib/i18n/experience';
 import { i18nState } from '$lib/i18n/index.svelte';
-import { openModal, openSavedServer, openSettingsAt } from '$lib/state/uiState.svelte';
+import { modals, openModal, openSavedServer, openSettingsAt } from '$lib/state/uiState.svelte';
 import { visual } from '$lib/visual/preferences.svelte';
 import type { ActivityEntry, FavoriteServer, SystemStatus } from '$lib/types/types';
 import SystemStatusPanel from '$lib/components/home/SystemStatusPanel.svelte';
@@ -12,7 +21,11 @@ import { HomeHero } from './HomeHero';
 import { LegacyView } from './LegacyView';
 import { projectLegacyState } from './legacy.svelte';
 
-const prefs = projectLegacyState(() => ({ ...visual.home, locale: i18nState.locale }));
+const prefs = projectLegacyState(() => ({
+	...visual.home,
+	locale: i18nState.locale,
+	joining: modals.joinServer
+}));
 export function HomeView() {
 	const prefsValue = useStore(prefs, (s) => s.value);
 	const [servers, setServers] = useState<FavoriteServer[]>([]);
@@ -21,6 +34,7 @@ export function HomeView() {
 	const [fetching, loading] = useState(true);
 	const [attempt, retry] = useState(0);
 	useEffect(() => {
+		if (prefsValue.joining) return;
 		let active = true;
 		void getFavoriteServers()
 			.then((v) => {
@@ -30,7 +44,7 @@ export function HomeView() {
 		return () => {
 			active = false;
 		};
-	}, []);
+	}, [prefsValue.joining]);
 	useEffect(() => {
 		let active = true;
 		if (prefsValue.activity)
@@ -63,7 +77,7 @@ export function HomeView() {
 	return (
 		<div className="deck-home">
 			<HomeHero servers={servers} />
-			<aside className="deck-feed">
+			<aside className="deck-feed" aria-label={tr('Resumen de inicio', 'Home overview')}>
 				{prefsValue.servers && (
 					<section className="deck-panel">
 						<header>
@@ -91,10 +105,11 @@ export function HomeView() {
 					</section>
 				)}
 				<button className="deck-feature" onClick={() => openModal('tflSelection')}>
+					<span className="deck-feature-arrow">
+						<ArrowUpRight size={17} />
+					</span>
 					<span>TFL Selection</span>
-					<b>
-						{tr('Explorar clientes', 'Explore clients')} <ArrowUpRight size={16} />
-					</b>
+					<b>{tr('Explorar clientes', 'Explore clients')}</b>
 				</button>
 				{prefsValue.activity && (
 					<section className="deck-panel">
@@ -117,13 +132,19 @@ export function HomeView() {
 					</section>
 				)}
 				{prefsValue.system && (
-					<details className="deck-panel deck-system">
-						<summary>{tr('Estado del equipo', 'System status')}</summary>
-						<LegacyView
-							component={SystemStatusPanel}
-							props={{ status: system, loading: fetching, onRetry: () => retry((n) => n + 1) }}
-						/>
-					</details>
+					<Disclosure as="section" className="deck-panel deck-system">
+						<DisclosureButton className="deck-system-toggle">
+							<Cpu size={16} />
+							{tr('Estado del equipo', 'System status')}
+							<ChevronDown size={14} />
+						</DisclosureButton>
+						<DisclosurePanel>
+							<LegacyView
+								component={SystemStatusPanel}
+								props={{ status: system, loading: fetching, onRetry: () => retry((n) => n + 1) }}
+							/>
+						</DisclosurePanel>
+					</Disclosure>
 				)}
 				<button className="deck-config" onClick={() => openSettingsAt('home')}>
 					<SlidersHorizontal size={14} />

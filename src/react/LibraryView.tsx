@@ -241,6 +241,7 @@ export function LibraryView({ serversOnly = false }: { serversOnly?: boolean }) 
 							<article
 								key={instance.uuid}
 								className={`vr-library-row${running ? ' running' : ''}`}
+								data-preparing={preparing || undefined}
 								data-banner-source={banner.source}
 								style={
 									banner.thumbnail
@@ -255,7 +256,7 @@ export function LibraryView({ serversOnly = false }: { serversOnly?: boolean }) 
 								>
 									<InstanceMark instance={instance} />
 									<span className="instance-copy">
-										<strong>{name}</strong>
+										<strong title={name}>{name}</strong>
 										<span>
 											{version} · {edition}
 										</span>

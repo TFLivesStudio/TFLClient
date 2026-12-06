@@ -4,23 +4,28 @@ import { launchInstance, patchSettings } from '$lib/api';
 import { appState } from '$lib/state/state.svelte';
 import { gameSession } from '$lib/state/gameSession.svelte';
 import { multiInstanceWarningKind } from '$lib/state/launch';
-import ConfirmDialog from '$lib/components/ui/ConfirmDialog.svelte';
+import { LaunchConfirmation } from './LaunchConfirmation';
 import { t } from '$lib/i18n/index.svelte';
 import { vr } from '$lib/i18n/refresh';
 import type { InstanceData } from '$lib/types/types';
-import { LegacyView } from './LegacyView';
 
-export function LaunchControl({ instance }: { instance: InstanceData }) {
+export function LaunchControl({
+	instance,
+	featured = false
+}: {
+	instance: InstanceData;
+	featured?: boolean;
+}) {
 	const [busy, setBusy] = useState(false);
 	const pending = useRef(false);
-	const [error, setError] = useState('');
+	const [error, setError] = useState<{ uuid: string; message: string } | null>(null);
 	const [warning, setWarning] = useState<ReturnType<typeof multiInstanceWarningKind>>(null);
 
 	async function launch(remember = false) {
 		if (pending.current) return;
 		pending.current = true;
 		setBusy(true);
-		setError('');
+		setError(null);
 		try {
 			if (remember && appState.settings) {
 				await patchSettings({ multi_instance_warning_dismissed: true })
@@ -31,7 +36,7 @@ export function LaunchControl({ instance }: { instance: InstanceData }) {
 			}
 			await launchInstance(instance.name);
 		} catch (failure) {
-			setError(String(failure));
+			setError({ uuid: instance.uuid, message: String(failure) });
 		} finally {
 			pending.current = false;
 			setBusy(false);
@@ -62,31 +67,30 @@ export function LaunchControl({ instance }: { instance: InstanceData }) {
 				onClick={play}
 			>
 				{busy ? <LoaderCircle size={16} /> : <Play size={16} fill="currentColor" />}
-				{vr('play')}
+				{featured ? (
+					<span className="deck-launch-copy">
+						<strong>{busy ? t('home.launching') : vr('play')}</strong>
+						<span>Minecraft {instance.mc_version}</span>
+					</span>
+				) : busy ? (
+					t('home.launching')
+				) : (
+					vr('play')
+				)}
 			</button>
-			{error && (
+			{error?.uuid === instance.uuid && (
 				<p className="launch-error" role="alert">
-					{error}
+					{error.message}
 				</p>
 			)}
 			{warning && (
-				<LegacyView
-					component={ConfirmDialog}
-					props={{
-						title: t('instanceDetail.multiInstanceTitle'),
-						message: t(
-							warning === 'same-account'
-								? 'instanceDetail.multiInstanceSameAccount'
-								: 'instanceDetail.multiInstanceDifferentAccount'
-						),
-						confirmLabel: t('instanceDetail.multiInstanceProceed'),
-						checkboxLabel: t('instanceDetail.multiInstanceDontAskAgain'),
-						onConfirm: (checked: boolean) => {
-							setWarning(null);
-							void launch(checked);
-						},
-						onCancel: () => setWarning(null)
+				<LaunchConfirmation
+					sameAccount={warning === 'same-account'}
+					onConfirm={(remember) => {
+						setWarning(null);
+						void launch(remember);
 					}}
+					onCancel={() => setWarning(null)}
 				/>
 			)}
 		</>

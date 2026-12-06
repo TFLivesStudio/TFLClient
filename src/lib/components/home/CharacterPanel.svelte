@@ -12,13 +12,15 @@
 		accountUuid,
 		profile,
 		onOpenSkinManager,
-		launching = false
+		launching = false,
+		showSkinShortcuts = true
 	}: {
 		isPremium: boolean;
 		accountUuid: string | null;
 		profile: MojangProfile | null;
 		onOpenSkinManager: () => void;
 		launching?: boolean;
+		showSkinShortcuts?: boolean;
 	} = $props();
 
 	const downloading = $derived(Object.values(downloadTasks).some((task) => !task.failed));
@@ -67,7 +69,7 @@
 	</p>
 {/if}
 
-{#if isPremium}
+{#if isPremium && showSkinShortcuts}
 	<div class="skins-row">
 		{#each (profile?.skins ?? []).slice(0, 3) as skin (skin.id)}
 			<button

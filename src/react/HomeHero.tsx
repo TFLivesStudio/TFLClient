@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChevronDown, Play, Plus, Shirt } from 'lucide-react';
+import { ArrowUpRight, Play, Plus, Shirt } from 'lucide-react';
 import { useStore } from 'zustand';
 import { getCharacterProfile } from '$lib/api';
 import CharacterPanel from '$lib/components/home/CharacterPanel.svelte';
@@ -8,6 +8,8 @@ import { appState } from '$lib/state/state.svelte';
 import { openModal, openSavedServer } from '$lib/state/uiState.svelte';
 import { navigate } from '$lib/visual/navigation.svelte';
 import { instanceDisplayName } from '$lib/selection-identity';
+import { selectInstance } from '$lib/state/instanceState.svelte';
+import { InstancePicker } from './InstancePicker';
 import type { FavoriteServer, MojangProfile } from '$lib/types/types';
 import { LegacyView } from './LegacyView';
 import { projectLegacyState } from './legacy.svelte';
@@ -54,6 +56,7 @@ export function HomeHero({ servers }: { servers: FavoriteServer[] }) {
 						component={CharacterPanel}
 						props={{
 							accountUuid: user?.uuid ?? null,
+							showSkinShortcuts: false,
 							isPremium: user?.user_type !== 'Cracked' && !!user,
 							profile,
 							onOpenSkinManager: () => navigate('studio')
@@ -63,24 +66,12 @@ export function HomeHero({ servers }: { servers: FavoriteServer[] }) {
 				<div className="deck-launch">
 					{game ? (
 						<>
-							<LaunchControl instance={game} />
-							<label className="deck-picker">
-								<ChevronDown size={16} />
-								<select
-									value={game.uuid}
-									aria-label={tr('Elegir instancia', 'Choose instance')}
-									onChange={(e) => choose(e.target.value)}
-								>
-									{games.map((i) => (
-										<option key={i.uuid} value={i.uuid}>
-											{instanceDisplayName(i)}
-										</option>
-									))}
-								</select>
-							</label>
-							<small>
-								{instanceDisplayName(game)} · {game.mc_version}
-							</small>
+							<LaunchControl instance={game} featured />
+							<InstancePicker games={games} selected={game} onChange={choose} />
+							<button className="deck-game-details" onClick={() => selectInstance(game)}>
+								<span>{instanceDisplayName(game)}</span>
+								<ArrowUpRight size={12} aria-hidden="true" />
+							</button>
 						</>
 					) : (
 						<button className="deck-first" onClick={() => openModal('createChooser')}>

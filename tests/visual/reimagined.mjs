@@ -17,10 +17,50 @@ try {
 		const page = await browser.newPage({ viewport: { width, height } });
 		const errors = [];
 		page.on('pageerror', (error) => errors.push(error.message));
-		await page.addInitScript(withFixture({ quality, mode: 'advanced', premium: true }));
+		await page.addInitScript(
+			withFixture({ quality, mode: 'advanced', premium: true }, () => {
+				window.__fixtureRunning = [{ name: 'Vanilla stories', account_uuid: 'fixture-account' }];
+			})
+		);
 		await page.goto(process.env.VISUAL_URL || 'http://localhost:1423');
 		await page.getByRole('heading', { name: 'Alex', exact: true }).waitFor();
 		await page.screenshot({ path: `${output}/home-${width}.png` });
+		const picker = page.getByRole('button', { name: 'Elegir instancia' });
+		await picker.focus();
+		await page.keyboard.press('Space');
+		const options = page.getByRole('listbox');
+		await options.waitFor();
+		assert.equal(await options.getByRole('option').count(), 4);
+		await page.screenshot({
+			path: `${output}/instance-picker-${width}.png`,
+			animations: 'disabled'
+		});
+		await page.keyboard.press('End');
+		await page.keyboard.press('Enter');
+		await page.getByRole('button', { name: 'Jugar TFL Client 1.8.9' }).waitFor();
+		assert.ok(await picker.evaluate((element) => element === document.activeElement));
+
+		await page.getByRole('button', { name: 'Jugar TFL Client 1.8.9' }).click();
+		const warning = page.getByRole('alertdialog');
+		await warning.getByRole('heading', { name: 'Ya hay otra instancia corriendo' }).waitFor();
+		await page.keyboard.press('Escape');
+		await warning.waitFor({ state: 'hidden' });
+		assert.ok(
+			!(await page.evaluate(() => window.__fixtureCommands.some(({ cmd }) => cmd === 'launch')))
+		);
+
+		const account = page.getByRole('button', { name: 'Alex', exact: true });
+		await account.focus();
+		await page.keyboard.press('ArrowDown');
+		await page.getByRole('menuitem', { name: 'Gestionar cuentas' }).waitFor();
+		await page.keyboard.press('Escape');
+		assert.ok(await account.evaluate((element) => element === document.activeElement));
+
+		const system = page.getByRole('button', { name: 'Estado del equipo' });
+		await system.click();
+		assert.equal(await system.getAttribute('aria-expanded'), 'true');
+		await system.click();
+		assert.equal(await system.getAttribute('aria-expanded'), 'false');
 		const navigation = page.getByRole('navigation', { name: 'Espacios de trabajo' });
 		await navigation.getByRole('button', { name: 'Servidores' }).click();
 		await page.getByRole('heading', { name: 'Servidores', exact: true }).waitFor();
@@ -64,6 +104,7 @@ try {
 		const wallpaper = await tile.evaluate((card) => getComputedStyle(card).backgroundImage);
 		assert.match(wallpaper, /minecraft-1\.21\.1\.webp/);
 		await page.getByRole('button', { name: 'Jugar Horizontes', exact: true }).click();
+		await page.getByRole('alertdialog').getByRole('button', { name: 'Abrir igual' }).click();
 		await page.waitForFunction(() =>
 			window.__fixtureCommands.some(
 				(entry) => entry.cmd === 'launch' && entry.args.instanceName === 'Horizontes'
@@ -107,7 +148,7 @@ try {
 		await page.close();
 	}
 	console.log(
-		'PASS: React workspaces, server filter, join dialog, character studio and glass fallback.'
+		'PASS: Headless UI picker, account menu and launch warning, server join, workspaces and quality settings.'
 	);
 } finally {
 	await browser.close();
