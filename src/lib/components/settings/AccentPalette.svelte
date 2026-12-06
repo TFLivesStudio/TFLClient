@@ -1,10 +1,9 @@
 <script lang="ts">
-	import { Check, Pipette, RotateCcw } from 'lucide-svelte';
+	import { Check, Pipette } from 'lucide-svelte';
 	import { visual, setVisual } from '$lib/visual/preferences.svelte';
 	import { tr } from '$lib/i18n/experience';
 	import { accentText } from '$lib/visual/policy';
 	import { selectAddonTheme } from '$lib/addons/state.svelte';
-	let { onReset }: { onReset: () => void } = $props();
 	const colors = [
 		['TFL Blue', '#3b82f6'],
 		['Orange', '#ff7a2e'],
@@ -29,13 +28,41 @@
 		['Lemon', '#eab308'],
 		['Gold', '#d4a044'],
 		['Copper', '#b77952'],
+		['Ice', '#a5dcff'],
+		['Glacier', '#77aafd'],
+		['Cobalt', '#264fec'],
+		['Navy', '#293f91'],
+		['Periwinkle', '#a1a7ff'],
+		['Lavender', '#c5b3fb'],
+		['Amethyst', '#b175f0'],
+		['Grape', '#7836a4'],
+		['Mulberry', '#973472'],
+		['Fuchsia', '#ff44bb'],
+		['Bubblegum', '#ffa9d8'],
+		['Petal', '#ffd1df'],
+		['Cranberry', '#bd2548'],
+		['Vermilion', '#fa5638'],
+		['Salmon', '#ff8c77'],
+		['Terracotta', '#cb735a'],
+		['Amber', '#ffbb54'],
+		['Buttercream', '#ffe490'],
+		['Sand', '#d9bd94'],
+		['Olive', '#8c9f49'],
+		['Chartreuse', '#b8ed46'],
+		['Sage', '#97b985'],
+		['Mint', '#84e8ae'],
+		['Pine', '#29755a'],
+		['Lagoon', '#2394a4'],
+		['Aquamarine', '#60e6dd'],
+		['Pearl', '#e4ecf1'],
+		['Steel', '#7e96b4'],
 		['Silver', '#94a3b8'],
 		['Graphite', '#6b7280']
 	];
 	let custom = $state(false),
 		hex = $state(visual.customAccent || '#3b82f6');
 
-	let legacy = $state(getLegacy());
+	const legacy = getLegacy();
 	const active = $derived(visual.customAccent || legacy);
 	function getLegacy() {
 		const key = typeof localStorage !== 'undefined' ? localStorage.getItem('tfl-accent') : '';
@@ -106,21 +133,8 @@
 				aria-invalid={!/^#[\da-f]{6}$/i.test(hex)}
 				oninput={(e) => apply(e.currentTarget.value)}
 			/></label
-		><span class="sample" style:background={active} style:color={accentText(active)}
-			>{tr('Vista previa', 'Preview')}</span
 		>
 	</div>{/if}
-<button
-	type="button"
-	class="reset"
-	onclick={() => {
-		onReset();
-		legacy = getLegacy();
-		setVisual('customAccent', '');
-		hex = '#3b82f6';
-		custom = false;
-	}}><RotateCcw size={13} />{tr('Restaurar azul TFL', 'Restore TFL blue')}</button
->
 
 <style>
 	.palette {
@@ -182,22 +196,5 @@
 		background: var(--bg-input);
 		color: var(--text-primary);
 		font-family: monospace;
-	}
-	.sample {
-		padding: 12px;
-		border-radius: var(--border-radius-sm);
-		font-size: 12px;
-	}
-	.reset {
-		display: flex;
-		gap: 6px;
-		align-items: center;
-		border: 0;
-		background: none;
-		color: var(--text-secondary);
-		font-size: 11px;
-		cursor: pointer;
-		margin-top: 16px;
-		padding: 0;
 	}
 </style>

@@ -66,7 +66,7 @@ export const SETTINGS = [
 	{
 		id: 'theme',
 		page: 'appearance',
-		label: ['Tema y superficie', 'Theme & surface'],
+		label: ['Temas', 'Themes'],
 		keywords: 'dark light oled negro oscuro claro tema theme surface',
 		current: 'settings.theme / tfl-surface',
 		default: 'dark / obsidian',
@@ -88,19 +88,6 @@ export const SETTINGS = [
 		profiles: 'All',
 		behavior: 'instant',
 		reason: 'One palette includes presets and custom color; readable contrast is derived.'
-	},
-	{
-		id: 'material',
-		page: 'appearance',
-		label: ['Material y transparencias', 'Material & transparency'],
-		keywords: 'glass matte material cristal vidrio transparencias',
-		current: 'visual.material',
-		default: 'soft-glass',
-		control: 'segment',
-		storage: 'tfl-visual-refresh-v1.material',
-		profiles: 'Non-Lite blur',
-		behavior: 'instant',
-		reason: 'Visual surface; blur capability is subject to quality and accessibility.'
 	},
 	{
 		id: 'font',
@@ -129,32 +116,6 @@ export const SETTINGS = [
 		reason: 'Amount of UI content and card presentation share a group.'
 	},
 	{
-		id: 'quality',
-		page: 'appearance',
-		label: ['Calidad visual del launcher', 'Launcher visual quality'],
-		keywords: 'lite balanced experience rendimiento visual calidad efectos fps',
-		current: 'settings.quality_profile',
-		default: 'Balanced',
-		control: 'cards',
-		storage: 'settings.json.quality_profile',
-		profiles: 'Defines all',
-		behavior: 'instant',
-		reason: 'Distinct from game performance and RAM; profiles reset granular effect defaults.'
-	},
-	{
-		id: 'motion',
-		page: 'appearance',
-		label: ['Movimiento y efectos', 'Motion & effects'],
-		keywords: 'animacion animation blur desenfoque transparencias particles reducir movimiento',
-		current: 'settings.reduce_animations / disable_blur_effects / disable_infinite_animations',
-		default: 'false',
-		control: 'toggles',
-		storage: 'settings.json',
-		profiles: 'Non-Lite',
-		behavior: 'instant',
-		reason: 'Accessibility and ongoing effects belong together; system reduced motion wins.'
-	},
-	{
 		id: 'home',
 		page: 'appearance',
 		label: ['Organización de Inicio', 'Home organization'],
@@ -168,95 +129,30 @@ export const SETTINGS = [
 		reason: 'Home content is a presentation choice with a contextual shortcut.'
 	},
 	{
-		id: 'scene-current',
+		id: 'background-static',
 		page: 'scenes',
-		label: ['Escena actual y vista previa', 'Current scene & preview'],
-		keywords: 'escena ambiente wallpaper fondo background vista previa preview',
-		current: 'scenes.global',
-		default: 'legacy',
-		control: 'preview',
-		storage: 'tfl-scenes-v1',
-		profiles: 'All',
-		behavior: 'apply',
-		reason: 'Preview does not overwrite the active scene before Apply.'
-	},
-	{
-		id: 'scene-gallery',
-		page: 'scenes',
-		label: ['Galería de escenas', 'Scene gallery'],
-		keywords: 'aurora bosque forest nether end cave pixel cielo noche escenas 2.5d presets',
-		current: 'scenes.global.preset',
-		default: 'legacy',
-		control: 'cards',
-		storage: 'tfl-scenes-v1',
-		profiles: 'All; motion restricted',
-		behavior: 'apply',
-		reason: 'Visual choices belong in a gallery, not an engine form.'
-	},
-	{
-		id: 'scene-static',
-		page: 'scenes',
-		label: ['Fondos estáticos', 'Static wallpapers'],
-		keywords: 'fondo imagen estática wallpaper jpg png respaldo poster',
-		current: 'tfl-wallpaper / scenes.poster',
-		default: 'none',
+		label: ['Fondos estáticos', 'Static backgrounds'],
+		keywords: 'fondo imagen subir importar wallpaper jpg png webp background',
+		current: 'background',
+		default: 'lobby-dusk',
 		control: 'gallery',
-		storage: 'tfl-wallpaper + shared/appearance',
+		storage: 'tfl-background-v1',
 		profiles: 'All',
 		behavior: 'instant',
-		reason: 'Existing wallpaper preferences retained; also serve as video fallback.'
+		reason: 'Built-in and imported images in the static gallery.'
 	},
 	{
-		id: 'scene-video',
+		id: 'background-animated',
 		page: 'scenes',
-		label: ['Fondos de vídeo', 'Video wallpapers'],
-		keywords: 'fondo animado animated wallpaper video mp4 webm importar loop codec',
-		current: 'scenes.mediaId',
+		label: ['Fondos animados', 'Animated backgrounds'],
+		keywords: 'react bits reactbits fondo animado animation background',
+		current: 'background',
 		default: 'none',
-		control: 'import / preview',
-		storage: 'shared/appearance/scenes + tfl-scenes-v1',
-		profiles: 'Lite static; Balanced opt-in; Experience',
-		behavior: 'apply',
-		reason: 'Local media managed by backend; decode errors keep the poster.'
-	},
-	{
-		id: 'scene-atmosphere',
-		page: 'scenes',
-		label: ['Luz y atmósfera', 'Light & atmosphere'],
-		keywords: 'dia noche hora lluvia nieve niebla clima luz weather day night lighting',
-		current: 'scenes.adaptTime / weather / lighting',
-		default: 'time on / clear',
-		control: 'segments',
-		storage: 'tfl-scenes-v1',
-		profiles: 'Lite static; others adaptive',
-		behavior: 'apply',
-		reason: 'Decorative weather is explicitly not a weather service.'
-	},
-	{
-		id: 'scene-playback',
-		page: 'scenes',
-		label: ['Reproducción y rendimiento', 'Playback & performance'],
-		keywords: 'fps movimiento parallax particulas particles shader gpu minecraft abierto pausa',
-		current: 'scenes.motion / fps / particles / gamePolicy',
-		default: 'subtle / 24 / true / reduce',
-		control: 'segments',
-		storage: 'tfl-scenes-v1',
-		profiles: 'Central capability policy',
-		behavior: 'apply',
-		reason: 'Motion and work budget explained together; video retains encoded FPS.'
-	},
-	{
-		id: 'scene-instance',
-		page: 'scenes',
-		label: ['Escenas anteriores', 'Previous scenes'],
-		keywords: 'instancia individual override escena fondo instance',
-		current: 'scenes.instances',
-		default: 'inherit global',
-		control: 'select',
-		storage: 'tfl-scenes-v1.instances',
+		control: 'gallery',
+		storage: 'tfl-background-v1',
 		profiles: 'All',
-		behavior: 'apply',
-		reason: 'Separate visual override, independent of game folders and instances.'
+		behavior: 'instant',
+		reason: 'React Bits backgrounds.'
 	},
 	{
 		id: 'ram',
@@ -449,9 +345,6 @@ const advancedSettings = new Set<SettingId>([
 	'java',
 	'environment',
 	'multi-instance',
-	'scene-atmosphere',
-	'scene-playback',
-	'scene-instance',
 	'updates'
 ]);
 export function isSettingVisible(id: SettingId, mode: 'simple' | 'advanced') {
@@ -507,11 +400,8 @@ export const PAGES: { id: SettingsPage; label: [string, string]; description: [s
 		},
 		{
 			id: 'scenes',
-			label: ['Fondos y escenas', 'Backgrounds & scenes'],
-			description: [
-				'El ambiente de tus mundos. Previsualiza una escena antes de aplicarla.',
-				'The atmosphere of your worlds. Preview a scene before applying it.'
-			]
+			label: ['Fondos', 'Backgrounds'],
+			description: ['Elige un fondo para Inicio.', 'Choose a background for Home.']
 		},
 		{
 			id: 'addons',

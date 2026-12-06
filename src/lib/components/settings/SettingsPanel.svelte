@@ -15,17 +15,13 @@
 	import SettingGroup from './SettingGroup.svelte';
 	import LanguagePicker from './LanguagePicker.svelte';
 	import AppearanceSettings from './AppearanceSettings.svelte';
-	import SceneSettings from './SceneSettings.svelte';
 	import AddonSettings from './AddonSettings.svelte';
-	import WallpaperSettings from './WallpaperSettings.svelte';
+	import ReactSettings from './ReactSettings.svelte';
 	import LaunchSettings from './LaunchSettings.svelte';
 
 	import { navigate } from '$lib/visual/navigation.svelte';
 	import { modalFocus } from '$lib/visual/modalFocus';
 	import { onMount, tick } from 'svelte';
-	import { convertFileSrc } from '@tauri-apps/api/core';
-	import { applyQualityVisuals } from '$lib/state/appearanceState.svelte';
-	import { setVisual, visual } from '$lib/visual/preferences.svelte';
 	import { appState } from '$lib/state/state.svelte';
 	import {
 		updateState,
@@ -41,7 +37,6 @@
 	import { isSettingVisible } from '$lib/settings/catalog';
 	import {
 		patchSettings,
-		setQualityProfile,
 		getRecommendedRam,
 		clearTempCache,
 		getJavaStatus,
@@ -50,12 +45,9 @@
 		removeUser,
 		addOfflineAccount,
 		getCurrentUser,
-		accountSessionStatuses,
-		pickImageFile,
-		setCustomWallpaper,
-		getCustomWallpaperPath
+		accountSessionStatuses
 	} from '$lib/api';
-	import type { QualityProfile, MinecraftUser, JavaStatus, Settings } from '$lib/types/types';
+	import type { MinecraftUser, JavaStatus, Settings } from '$lib/types/types';
 	import { formatVersion } from '$lib/version';
 	import ConfirmDialog from '$lib/components/ui/ConfirmDialog.svelte';
 	import {
@@ -139,11 +131,6 @@
 			? (localStorage.getItem('tfl-surface') ?? 'obsidian')
 			: 'obsidian'
 	);
-	let ambience = $state(
-		typeof localStorage !== 'undefined'
-			? (localStorage.getItem('tfl-ambience') ?? 'aurora')
-			: 'aurora'
-	);
 	let font = $state(
 		typeof localStorage !== 'undefined' ? (localStorage.getItem('tfl-font') ?? 'system') : 'system'
 	);
@@ -152,18 +139,11 @@
 			? (localStorage.getItem('tfl-density') ?? 'comfortable')
 			: 'comfortable'
 	);
-	let wallpaper = $state(
-		typeof localStorage !== 'undefined' ? (localStorage.getItem('tfl-wallpaper') ?? 'none') : 'none'
-	);
 	let cardStyle = $state(
 		typeof localStorage !== 'undefined'
 			? (localStorage.getItem('tfl-card-style') ?? 'rich')
 			: 'rich'
 	);
-	let customWallpaperUrl = $state<string | null>(null);
-	let customWallpaperBusy = $state(false);
-	let customWallpaperError = $state<string | null>(null);
-
 	let ramTotal = $state<number | null>(null);
 	let minRam = $state(appState.settings?.min_memory ?? 1024);
 	let maxRam = $state(appState.settings?.max_memory ?? 2048);
@@ -198,22 +178,7 @@
 		} catch {
 			// no bloquea el panel si falla
 		}
-		try {
-			const path = await getCustomWallpaperPath();
-			if (path) customWallpaperUrl = `${convertFileSrc(path)}?t=${Date.now()}`;
-		} catch {
-			// sin wallpaper propio subido todavía, no es un error
-		}
 	});
-
-	function applyAccent(id: string) {
-		localStorage.setItem('tfl-accent', id);
-		if (id === 'blue') {
-			document.documentElement.removeAttribute('data-accent');
-		} else {
-			document.documentElement.setAttribute('data-accent', id);
-		}
-	}
 
 	function applyPreference(key: string, attribute: string, value: string, defaultValue: string) {
 		localStorage.setItem(key, value);
@@ -229,48 +194,9 @@
 		surface = id;
 		applyPreference('tfl-surface', 'data-surface', id, 'obsidian');
 	}
-	function applyAmbience(id: string) {
-		ambience = id;
-		applyPreference('tfl-ambience', 'data-ambience', id, 'aurora');
-	}
 	function applyFont(id: string) {
 		font = id;
 		applyPreference('tfl-font', 'data-font', id, 'system');
-	}
-	function applyWallpaper(id: string) {
-		wallpaper = id;
-		applyPreference('tfl-wallpaper', 'data-wallpaper', id, 'none');
-		// El wallpaper propio setea --wallpaper-bg inline (ver
-		// selectCustomWallpaper) — al elegir cualquier otro fondo hay que
-		// sacar ese inline override, si no pisa para siempre la variable que
-		// define la hoja de estilos para el fondo built-in elegido.
-		if (id !== 'custom') {
-			document.documentElement.style.removeProperty('--wallpaper-bg');
-		}
-	}
-
-	function selectCustomWallpaper() {
-		if (!customWallpaperUrl) return;
-		wallpaper = 'custom';
-		localStorage.setItem('tfl-wallpaper', 'custom');
-		document.documentElement.setAttribute('data-wallpaper', 'custom');
-		document.documentElement.style.setProperty('--wallpaper-bg', `url("${customWallpaperUrl}")`);
-	}
-
-	async function pickCustomWallpaper() {
-		customWallpaperError = null;
-		customWallpaperBusy = true;
-		try {
-			const source = await pickImageFile();
-			if (!source) return;
-			const path = await setCustomWallpaper(source);
-			customWallpaperUrl = `${convertFileSrc(path)}?t=${Date.now()}`;
-			selectCustomWallpaper();
-		} catch (e) {
-			customWallpaperError = String(e);
-		} finally {
-			customWallpaperBusy = false;
-		}
 	}
 	function applyDensity(id: string) {
 		density = id;
@@ -293,7 +219,6 @@
 		}
 	}
 	async function setTheme(theme: 'dark' | 'light') {
-		if (theme === 'light' && surface === 'oled') return;
 		if (await savePatch({ theme })) {
 			localStorage.setItem('tfl-theme', theme);
 			document.documentElement.setAttribute('data-theme', theme);
@@ -326,18 +251,6 @@
 		await savePatch({
 			multi_instance_warning_dismissed: !appState.settings?.multi_instance_warning_dismissed
 		});
-	}
-
-	async function handleQuality(profile: QualityProfile) {
-		try {
-			const updated = await setQualityProfile(profile);
-			if (visual.autoQuality) setVisual('autoQuality', false);
-			appState.settings = updated;
-			applyQualityVisuals(updated);
-			settingsError = '';
-		} catch (e) {
-			settingsError = String(e);
-		}
 	}
 
 	let ramTimer: ReturnType<typeof setTimeout> | undefined;
@@ -522,7 +435,7 @@
 				}}><Icon size={16} />{tr(...page.label)}</button
 			>{/each}
 	</nav>
-	<div class="panel-body">
+	<div class="panel-body" class:background-body={tab === 'scenes' && !settingsQuery.trim()}>
 		{#if experienceStatus.error || settingsSaveStatus.error}<p role="alert">
 				{experienceStatus.error || settingsSaveStatus.error}
 			</p>{:else if settingsSaveStatus.pending}<p class="hint" role="status">
@@ -582,10 +495,8 @@
 						{#if cacheClearedMsg}<p class="hint">{cacheClearedMsg}</p>{/if}
 					</section></SettingGroup
 				>{:else if tab === 'appearance'}<AppearanceSettings
-					onQuality={handleQuality}
 					onTheme={setTheme}
 					onSurface={applySurface}
-					onAccent={applyAccent}
 					onFont={applyFont}
 					onDensity={applyDensity}
 					onCards={applyCardStyle}
@@ -594,19 +505,14 @@
 					{density}
 					cards={cardStyle}
 				/>
-			{:else if tab === 'scenes'}<SceneSettings
-					><WallpaperSettings
-						{ambience}
-						{wallpaper}
-						{customWallpaperUrl}
-						{customWallpaperBusy}
-						{customWallpaperError}
-						{applyAmbience}
-						{applyWallpaper}
-						{selectCustomWallpaper}
-						{pickCustomWallpaper}
-					/></SceneSettings
-				>
+			{:else if tab === 'scenes'}<ReactSettings
+					page="backgrounds"
+					activeTab={highlighted === 'background-animated'
+						? 'animated'
+						: highlighted === 'background-static'
+							? 'static'
+							: undefined}
+				/>
 			{:else if tab === 'addons'}<AddonSettings />
 			{:else if tab === 'game'}<SettingGroup id="ram"
 					><section>

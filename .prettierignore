@@ -22,3 +22,6 @@ bun.lockb
 # Copias byte-exactas de catálogo/manifiesto reales de TFL Selection,
 # firmados Ed25519 — reformatear rompería la firma contra el .sig emparejado.
 src-tauri/src/services/selection/testdata/*.json
+
+# Generated React Bits renderer inputs
+/.react-bits-cache/

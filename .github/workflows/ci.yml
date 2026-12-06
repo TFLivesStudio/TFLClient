@@ -331,7 +331,7 @@ jobs:
             fi
             echo "::endgroup::"
           }
-          for suite in beta2 smoke reimagined workspaces lifecycle experience mcp-scenes auth pixel-controls \
+          for suite in backgrounds beta2 smoke reimagined workspaces lifecycle experience mcp-scenes auth pixel-controls \
             living-settings landscapes background-banners sidebar-refinement character-interaction \
             selection-experience beta3 addons scene-motion release-154-home release-154-settings \
             release-154-console release-154-character; do

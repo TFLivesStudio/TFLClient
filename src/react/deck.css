@@ -17,8 +17,6 @@ html .app-shell {
 	--text-primary: #f1f4fa;
 	--text-secondary: #b6bfce;
 	--text-muted: #98a4b8;
-	--accent: #4baaff;
-	--accent-text: #071727;
 	--border-radius: 5px;
 	--border-radius-lg: 7px;
 	--border-radius-sm: 4px;
@@ -1260,8 +1258,6 @@ html[data-theme='light'] .app-shell {
 	--text-primary: #18253b;
 	--text-secondary: #40526c;
 	--text-muted: #536985;
-	--accent: #236bb5;
-	--accent-text: #fff;
 	background: var(--surface-canvas);
 }
 html[data-theme='light'] .app-shell :is(.titlebar, .deck-home, .main-content:has(.deck-home)) {

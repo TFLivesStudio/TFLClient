@@ -4,6 +4,7 @@ import '../styles/refresh.css';
 import './styles.css';
 import './home.css';
 import './deck.css';
+import './presentation.css';
 import { App } from './App';
 
 const target = document.getElementById('root');

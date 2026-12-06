@@ -1,20 +1,16 @@
 <script lang="ts">
-	import { Monitor, Moon, Sun, Sparkles, Check, Gauge } from 'lucide-svelte';
+	import { Monitor, Moon, Sun, Check } from 'lucide-svelte';
 	import { appState } from '$lib/state/state.svelte';
-	import { patchSettings } from '$lib/api';
-	import { applyQualityVisuals } from '$lib/state/appearanceState.svelte';
 	import { visual, setVisual, preferenceStatus } from '$lib/visual/preferences.svelte';
 	import { vr } from '$lib/i18n/refresh';
 	import { tr } from '$lib/i18n/experience';
-	import type { QualityProfile } from '$lib/types/types';
 	import SettingGroup from './SettingGroup.svelte';
 	import { addonState, addonThemes, selectAddonTheme } from '$lib/addons/state.svelte';
 	import AccentPalette from './AccentPalette.svelte';
+	import ReactSettings from './ReactSettings.svelte';
 	let {
-		onQuality,
 		onTheme,
 		onSurface,
-		onAccent,
 		onFont,
 		onDensity,
 		onCards,
@@ -23,10 +19,8 @@
 		density,
 		cards
 	}: {
-		onQuality: (q: QualityProfile) => Promise<void>;
 		onTheme: (t: 'dark' | 'light') => Promise<void>;
 		onSurface: (id: string) => void;
-		onAccent: (id: string) => void;
 		onFont: (id: string) => void;
 		onDensity: (id: string) => void;
 		onCards: (id: string) => void;
@@ -35,20 +29,6 @@
 		density: string;
 		cards: string;
 	} = $props();
-	let error = $state('');
-	async function effects(
-		key: 'reduce_animations' | 'disable_blur_effects' | 'disable_infinite_animations',
-		value: boolean
-	) {
-		if (!appState.settings) return;
-		try {
-			const saved = await patchSettings({ [key]: value });
-			applyQualityVisuals(saved);
-			error = '';
-		} catch (e) {
-			error = String(e);
-		}
-	}
 	async function theme(value: 'dark' | 'light' | 'oled') {
 		selectAddonTheme('');
 		if (value === 'oled') {
@@ -103,16 +83,8 @@
 					></button
 				>{/each}
 		</div>
-		<div class="choice-row surface-row">
-			{#each ['obsidian', 'midnight', 'slate'] as item (item)}<button
-					type="button"
-					class="vr-control"
-					aria-pressed={surface === item}
-					onclick={() => onSurface(item)}>{item[0].toUpperCase() + item.slice(1)}</button
-				>{/each}
-		</div></SettingGroup
-	>
-	<SettingGroup id="accent"><AccentPalette onReset={() => onAccent('blue')} /></SettingGroup>
+	</SettingGroup>
+	<SettingGroup id="accent"><AccentPalette /></SettingGroup>
 	{#if addonThemes().length || addonState.theme}
 		<div class="addon-theme-picker">
 			<label class="field"
@@ -134,22 +106,6 @@
 		</div>
 		{#if addonState.error}<p role="alert">{addonState.error}</p>{/if}
 	{/if}
-	<SettingGroup
-		id="material"
-		hint={tr(
-			'Lite y «Desactivar desenfoque» mantienen superficies sólidas para ahorrar recursos.',
-			'Lite and “Disable blur” keep solid surfaces to save resources.'
-		)}
-		><div class="choice-row">
-			{#each ['matte', 'soft-glass', 'glass'] as material (material)}<button
-					type="button"
-					class="vr-control"
-					aria-pressed={visual.material === material}
-					onclick={() => setVisual('material', material as 'matte' | 'soft-glass' | 'glass')}
-					>{vr(material === 'soft-glass' ? 'soft' : (material as 'matte' | 'glass'))}</button
-				>{/each}
-		</div></SettingGroup
-	>
 	<SettingGroup id="font"
 		><label class="field"
 			>{tr('Fuente de la interfaz', 'Interface font')}<select
@@ -196,86 +152,8 @@
 				>{/each}
 		</div></SettingGroup
 	>
-	<SettingGroup
-		id="quality"
-		hint={tr(
-			'Afecta a los efectos del launcher, no a los FPS de Minecraft. Elegir un perfil restablece sus valores de movimiento y transparencia.',
-			'Controls launcher effects, not Minecraft FPS. Choosing a profile restores its motion and transparency defaults.'
-		)}
-		><div class="quality-options">
-			{#each ['Lite', 'Balanced', 'Experience'] as q (q)}<button
-					type="button"
-					class="quality-card"
-					aria-pressed={!visual.autoQuality && appState.settings?.quality_profile === q}
-					onclick={() => onQuality(q as QualityProfile)}
-					><Sparkles size={18} /><strong>{q}</strong><small
-						>{tr(
-							q === 'Lite'
-								? 'Estático y ligero'
-								: q === 'Balanced'
-									? 'Movimiento suave'
-									: 'Escenas cinematográficas',
-							q === 'Lite'
-								? 'Static & lightweight'
-								: q === 'Balanced'
-									? 'Gentle motion'
-									: 'Cinematic scenes'
-						)}</small
-					></button
-				>{/each}
-			<button
-				type="button"
-				class="quality-card"
-				aria-pressed={visual.autoQuality}
-				onclick={() => setVisual('autoQuality', true)}
-				><Gauge size={18} /><strong>{tr('Automático', 'Automatic')}</strong>
-				<small
-					>{tr(
-						'Se adapta al equipo y cuando juegas',
-						'Adapts to your device and when you play'
-					)}</small
-				>
-			</button>
-		</div></SettingGroup
-	>
-	<SettingGroup
-		id="motion"
-		hint={tr(
-			'Las preferencias de movimiento reducido del sistema siempre tienen prioridad.',
-			'The system’s reduced motion preference always takes priority.'
-		)}
-	>
-		{#each [['reduce_animations', tr('Reducir movimiento', 'Reduce motion')], ['disable_blur_effects', tr('Desactivar desenfoque', 'Disable blur')], ['disable_infinite_animations', tr('Detener efectos continuos', 'Stop continuous effects')]] as [key, label] (key)}<label
-				class="toggle"
-				><span>{label}</span><input
-					type="checkbox"
-					checked={Boolean(
-						appState.settings?.[
-							key as 'reduce_animations' | 'disable_blur_effects' | 'disable_infinite_animations'
-						]
-					)}
-					onchange={(e) =>
-						effects(
-							key as 'reduce_animations' | 'disable_blur_effects' | 'disable_infinite_animations',
-							e.currentTarget.checked
-						)}
-				/></label
-			>{/each}
-	</SettingGroup>
-	<SettingGroup id="home"
-		>{#each ['recent', 'servers', 'activity', 'system'] as panel (panel)}<label class="toggle"
-				><span
-					>{vr(
-						`${panel}Panel` as 'recentPanel' | 'serversPanel' | 'activityPanel' | 'systemPanel'
-					)}</span
-				><input
-					type="checkbox"
-					checked={visual.home[panel as keyof typeof visual.home]}
-					onchange={(e) => setVisual('home', { ...visual.home, [panel]: e.currentTarget.checked })}
-				/></label
-			>{/each}</SettingGroup
-	>
-	{#if error || preferenceStatus.error}<p role="alert">{error || vr('saveError')}</p>{/if}
+	<SettingGroup id="home"><ReactSettings page="home" /></SettingGroup>
+	{#if preferenceStatus.error}<p role="alert">{vr('saveError')}</p>{/if}
 </div>
 
 <style>
@@ -284,26 +162,20 @@
 		gap: 28px;
 	}
 	.style-options,
-	.theme-options,
-	.quality-options {
+	.theme-options {
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 12px;
 	}
-	.theme-options,
-	.quality-options {
+	.theme-options {
 		grid-template-columns: repeat(3, minmax(0, 1fr));
-	}
-	.quality-options {
-		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 	button {
 		cursor: pointer;
 		color: var(--text-primary);
 	}
 	.style-option,
-	.theme-card,
-	.quality-card {
+	.theme-card {
 		position: relative;
 		display: flex;
 		flex-direction: column;
@@ -428,9 +300,6 @@
 		gap: 8px;
 		flex-wrap: wrap;
 	}
-	.surface-row {
-		margin-top: 12px;
-	}
 	.field {
 		display: flex;
 		align-items: center;
@@ -446,37 +315,7 @@
 		border: 1px solid var(--border);
 		border-radius: var(--border-radius-sm);
 	}
-	.toggle {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 14px;
-		min-height: 38px;
-		font-size: 13px;
-	}
-	input[type='checkbox'] {
-		accent-color: var(--accent);
-		width: 17px;
-		height: 17px;
-	}
-	.quality-card {
-		align-items: start;
-	}
-	.quality-card :global(svg) {
-		color: var(--accent);
-	}
 	@media (max-width: 900px) {
-		.quality-options {
-			grid-template-columns: 1fr;
-		}
-		.quality-card {
-			flex-direction: row;
-			flex-wrap: wrap;
-			align-items: center;
-		}
-		.quality-card small {
-			flex-basis: 100%;
-		}
 		.style-option {
 			padding: 12px;
 		}

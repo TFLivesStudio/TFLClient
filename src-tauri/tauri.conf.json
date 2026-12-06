@@ -34,7 +34,7 @@
 				"object-src": "'none'",
 				"base-uri": "'none'",
 				"form-action": "'none'",
-				"frame-src": "'none'"
+				"frame-src": "'self'"
 			},
 			"devCsp": {
 				"default-src": "'self' tauri: http://localhost:* https://tauri.localhost",

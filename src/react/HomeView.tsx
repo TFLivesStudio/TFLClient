@@ -26,7 +26,7 @@ const prefs = projectLegacyState(() => ({
 	locale: i18nState.locale,
 	joining: modals.joinServer
 }));
-export function HomeView() {
+export function HomeView({ preview = false }: { preview?: boolean }) {
 	const prefsValue = useStore(prefs, (s) => s.value);
 	const [servers, setServers] = useState<FavoriteServer[]>([]);
 	const [history, setHistory] = useState<ActivityEntry[]>([]);
@@ -76,7 +76,7 @@ export function HomeView() {
 	}, [attempt, prefsValue.system]);
 	return (
 		<div className="deck-home">
-			<HomeHero servers={servers} />
+			<HomeHero servers={servers} quickPlay={prefsValue.recent} preview={preview} />
 			<aside className="deck-feed" aria-label={tr('Resumen de inicio', 'Home overview')}>
 				{prefsValue.servers && (
 					<section className="deck-panel">

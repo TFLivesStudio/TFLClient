@@ -25,8 +25,8 @@
 		>
 	</div>
 	<p class="vr-muted">{vr('artworkHint')}</p>
-	<button type="button" class="vr-control" onclick={() => openSettingsAt('scene-instance')}
-		>{tr('Fondos globales y escenas guardadas', 'Global backgrounds & saved scenes')}</button
+	<button type="button" class="vr-control" onclick={() => openSettingsAt('background-static')}
+		>{tr('Fondos del launcher', 'Launcher backgrounds')}</button
 	>
 	<div class="artwork-options">
 		{#each ARTWORKS as artwork (artwork)}<button

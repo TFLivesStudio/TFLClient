@@ -38,3 +38,7 @@ src-tauri/permissions/
 
 # Platform-specific compiled MCP helper
 /src-tauri/binaries/
+
+# Separately licensed React Bits renderer build
+/.react-bits-cache/
+/static/react-bits/

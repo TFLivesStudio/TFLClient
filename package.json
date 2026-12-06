@@ -5,14 +5,15 @@
 	"license": "GPL-3.0-only",
 	"type": "module",
 	"scripts": {
-		"dev": "vite dev",
-		"build": "vite build",
+		"dev": "bun run build:backgrounds && vite dev",
+		"build": "bun run build:backgrounds && vite build",
 		"preview": "vite preview",
 		"check": "tsc --noEmit && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "tsc --noEmit --watch",
 		"lint": "prettier --check . && eslint .",
 		"format": "prettier --write .",
-		"release:version": "node scripts/release-version.mjs"
+		"release:version": "node scripts/release-version.mjs",
+		"build:backgrounds": "bun scripts/prepare-react-bits.mjs"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
@@ -28,13 +29,16 @@
 		"eslint-config-prettier": "^10.1.8",
 		"eslint-plugin-svelte": "^3.19.0",
 		"globals": "^17.6.0",
+		"ogl": "1.0.11",
 		"prettier": "^3.8.3",
 		"prettier-plugin-svelte": "^4.1.0",
 		"svelte": "^5.56.1",
 		"svelte-check": "^4.6.0",
 		"tailwindcss": "^4",
+		"three": "0.180.0",
 		"typescript": "^6.0.3",
 		"typescript-eslint": "^8.60.1",
+		"vgpu": "0.3.1",
 		"vite": "^8.3.3"
 	},
 	"dependencies": {

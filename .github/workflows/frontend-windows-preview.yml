@@ -5,6 +5,11 @@ on:
     paths:
       - src/**
       - static/**
+      - extensions/react-bits/**
+      - scripts/prepare-react-bits.mjs
+      - package.json
+      - bun.lock
+      - src-tauri/tauri.conf.json
       - .github/workflows/frontend-windows-preview.yml
       - src-tauri/tauri.preview.conf.json
   workflow_dispatch:

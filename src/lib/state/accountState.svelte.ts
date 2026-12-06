@@ -9,7 +9,7 @@ import type { MinecraftUser } from '$lib/types/types';
 export async function handleOnboardingDone(user: MinecraftUser) {
 	appState.currentUser = user;
 	appState.settings = await getSettings();
-	if (appState.settings) applyQualityVisuals(appState.settings);
+	if (appState.settings) applyQualityVisuals();
 	ui.justOnboarded = true;
 }
 

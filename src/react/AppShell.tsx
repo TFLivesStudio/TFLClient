@@ -8,7 +8,6 @@ import { navigation } from '$lib/visual/navigation.svelte';
 import { restoreVisualPreferences } from '$lib/visual/preferences.svelte';
 import { startAddons } from '$lib/addons/state.svelte';
 import { startVisualRuntime, effects, runtime } from '$lib/visual/runtime.svelte';
-import { scenes, watchScenes } from '$lib/scenes/preferences.svelte';
 import { TitleBar } from './TitleBar';
 import { Rail } from './Rail';
 import Onboarding from '$lib/components/onboarding/Onboarding.svelte';
@@ -33,7 +32,6 @@ const shell = projectLegacyState(() => ({
 	onboarding: flow.needsOnboarding,
 	navNonce: instanceNav.navNonce,
 	initialTab: instanceNav.pendingInitialTab,
-	livingBackground: scenes.global.preset !== 'legacy',
 	overlay: Object.values(modals).some(Boolean) || contentExplorer.open,
 	motion: effects.current.motion
 }));
@@ -49,17 +47,13 @@ export function AppShell() {
 		const stop = [
 			startServerTasks(),
 			initViewportListener(),
-			watchScenes(),
 			startAddons(),
 			startVisualRuntime(),
 			startNotifications()
 		];
 		return () => stop.forEach((dispose) => dispose?.());
 	}, []);
-	useEffect(() => {
-		document.documentElement.toggleAttribute('data-living-background', state.livingBackground);
-		return () => document.documentElement.removeAttribute('data-living-background');
-	}, [state.livingBackground]);
+
 	useEffect(() => {
 		runtime.overlay = state.overlay;
 		return () => {

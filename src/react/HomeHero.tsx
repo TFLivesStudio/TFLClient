@@ -14,6 +14,7 @@ import type { FavoriteServer, MojangProfile } from '$lib/types/types';
 import { LegacyView } from './LegacyView';
 import { projectLegacyState } from './legacy.svelte';
 import { LaunchControl } from './LaunchControl';
+import { BackgroundLayer } from './backgrounds/BackgroundLayer';
 
 const lobby = projectLegacyState(() => ({
 	user: appState.currentUser,
@@ -22,7 +23,15 @@ const lobby = projectLegacyState(() => ({
 		.sort((a, b) => b.last_played - a.last_played)
 }));
 
-export function HomeHero({ servers }: { servers: FavoriteServer[] }) {
+export function HomeHero({
+	servers,
+	quickPlay,
+	preview
+}: {
+	servers: FavoriteServer[];
+	quickPlay: boolean;
+	preview: boolean;
+}) {
 	const { user, games } = useStore(lobby, (s) => s.value);
 	const [chosen, choose] = useState('');
 	const [profile, setProfile] = useState<MojangProfile | null>(null);
@@ -43,6 +52,7 @@ export function HomeHero({ servers }: { servers: FavoriteServer[] }) {
 	return (
 		<section className="deck-stage">
 			<div className="deck-sky">
+				<BackgroundLayer preview={preview} />
 				<button
 					className="deck-outfit"
 					aria-label={tr('Cambiar apariencia', 'Change appearance')}
@@ -81,23 +91,25 @@ export function HomeHero({ servers }: { servers: FavoriteServer[] }) {
 					)}
 				</div>
 			</div>
-			<footer className="deck-quick">
-				<span>
-					<Play size={12} />
-					{tr('Acceso rápido', 'Quick play')}
-				</span>
-				{servers.length ? (
-					servers.slice(0, 3).map((s) => (
-						<button key={s.id} onClick={() => openSavedServer(s.address)}>
-							{s.name}
+			{quickPlay && (
+				<footer className="deck-quick">
+					<span>
+						<Play size={12} />
+						{tr('Acceso rápido', 'Quick play')}
+					</span>
+					{servers.length ? (
+						servers.slice(0, 3).map((s) => (
+							<button key={s.id} onClick={() => openSavedServer(s.address)}>
+								{s.name}
+							</button>
+						))
+					) : (
+						<button onClick={() => openModal('joinServer')}>
+							{tr('Conectar a un servidor', 'Connect to a server')}
 						</button>
-					))
-				) : (
-					<button onClick={() => openModal('joinServer')}>
-						{tr('Conectar a un servidor', 'Connect to a server')}
-					</button>
-				)}
-			</footer>
+					)}
+				</footer>
+			)}
 		</section>
 	);
 }

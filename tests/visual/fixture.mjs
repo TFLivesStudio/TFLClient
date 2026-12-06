@@ -27,6 +27,7 @@ function installFixture({
 	iconPresets = [],
 	selectionFixtures = false
 } = {}) {
+	if (window !== window.top) return;
 	if (logWindow) window.__TFL_LOG_INSTANCE__ = 'Horizontes';
 	let samples = 0;
 	const installedContent = new Map(),

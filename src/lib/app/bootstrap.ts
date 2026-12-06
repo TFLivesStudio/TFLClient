@@ -70,7 +70,7 @@ async function bootApp() {
 			const settings = await getSettings();
 			document.documentElement.dataset.theme = settings.theme;
 			document.documentElement.dataset.mode = settings.ui_mode ?? 'simple';
-			applyQualityVisuals(settings);
+			applyQualityVisuals();
 		} catch {
 			/* A closing window can reload its committed state next time. */
 		}
@@ -100,7 +100,7 @@ async function bootApp() {
 				localStorage.setItem('tfl-surface', 'obsidian');
 				document.documentElement.removeAttribute('data-surface');
 			}
-			applyQualityVisuals(settings);
+			applyQualityVisuals();
 		} catch {
 			/* launcher closing */
 		}
@@ -117,8 +117,8 @@ async function bootApp() {
 			localStorage.setItem('tfl-theme', settings.theme);
 		}
 		await startPreferenceAuthority();
-		await restoreAppearance();
-		applyQualityVisuals(settings);
+		restoreAppearance();
+		applyQualityVisuals();
 		await perfMeasure('instances', () => refreshInstances());
 		// No await a propósito — chequeo/descarga en segundo plano, no
 		// debe bloquear el arranque del launcher. El badge (si aparece)

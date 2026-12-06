@@ -83,12 +83,12 @@ test('canonical settings support beginner/intermediate/expert deep tasks in both
 	for (const [query, id] of [
 		['IDIOMA', 'language'],
 		['color personalizado', 'accent'],
-		['vídeo', 'scene-video'],
+		['react bits', 'background-animated'],
 		['memoria', 'ram'],
 		['microsoft', 'account-microsoft'],
 		['jvm', 'jvm'],
 		['variables entorno', 'environment'],
-		['weather', 'scene-atmosphere'],
+		['png', 'background-static'],
 		['nucleos', 'console-metrics'],
 		['actualizaciones', 'updates']
 	])

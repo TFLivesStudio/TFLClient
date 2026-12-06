@@ -1,0 +1,274 @@
+[
+	{
+		"id": "Heatwave",
+		"name": "Heatwave"
+	},
+	{
+		"id": "LineSpiral",
+		"name": "Line Spiral"
+	},
+	{
+		"id": "NeonGlyphs",
+		"name": "Neon Glyphs"
+	},
+	{
+		"id": "HoloMosaic",
+		"name": "Holo Mosaic"
+	},
+	{
+		"id": "GradientASCII",
+		"name": "Gradient ASCII"
+	},
+	{
+		"id": "FluxLines",
+		"name": "Flux Lines"
+	},
+	{
+		"id": "PatternWaves",
+		"name": "Pattern Waves"
+	},
+	{
+		"id": "MicroSlats",
+		"name": "Micro Slats"
+	},
+	{
+		"id": "ShapeWaves",
+		"name": "Shape Waves"
+	},
+	{
+		"id": "AeroShards",
+		"name": "Aero Shards"
+	},
+	{
+		"id": "GhostFibers",
+		"name": "Ghost Fibers"
+	},
+	{
+		"id": "CRTWarp",
+		"name": "CRT Warp"
+	},
+	{
+		"id": "MoltenMetal",
+		"name": "Molten Metal"
+	},
+	{
+		"id": "GradientWaves",
+		"name": "Gradient Waves"
+	},
+	{
+		"id": "WebThreads",
+		"name": "Web Threads"
+	},
+	{
+		"id": "Topography",
+		"name": "Topography"
+	},
+	{
+		"id": "LightTunnel",
+		"name": "Light Tunnel"
+	},
+	{
+		"id": "SlicedWaves",
+		"name": "Sliced Waves"
+	},
+	{
+		"id": "AcidSquares",
+		"name": "Acid Squares"
+	},
+	{
+		"id": "Scanner",
+		"name": "Scanner"
+	},
+	{
+		"id": "Ferrofluid",
+		"name": "Ferrofluid"
+	},
+	{
+		"id": "Lightfall",
+		"name": "Lightfall"
+	},
+	{
+		"id": "LiquidEther",
+		"name": "Liquid Ether"
+	},
+	{
+		"id": "Prism",
+		"name": "Prism"
+	},
+	{
+		"id": "DarkVeil",
+		"name": "Dark Veil"
+	},
+	{
+		"id": "LightPillar",
+		"name": "Light Pillar"
+	},
+	{
+		"id": "Antigravity",
+		"name": "Antigravity"
+	},
+	{
+		"id": "Silk",
+		"name": "Silk"
+	},
+	{
+		"id": "FloatingLines",
+		"name": "Floating Lines"
+	},
+	{
+		"id": "SideRays",
+		"name": "Side Rays"
+	},
+	{
+		"id": "LightRays",
+		"name": "Light Rays"
+	},
+	{
+		"id": "PixelBlast",
+		"name": "Pixel Blast"
+	},
+	{
+		"id": "ColorBends",
+		"name": "Color Bends"
+	},
+	{
+		"id": "LineWaves",
+		"name": "Line Waves"
+	},
+	{
+		"id": "Radar",
+		"name": "Radar"
+	},
+	{
+		"id": "SoftAurora",
+		"name": "Soft Aurora"
+	},
+	{
+		"id": "MagicRings",
+		"name": "Magic Rings"
+	},
+	{
+		"id": "Aurora",
+		"name": "Aurora"
+	},
+	{
+		"id": "Plasma",
+		"name": "Plasma"
+	},
+	{
+		"id": "PlasmaWave",
+		"name": "Plasma Wave"
+	},
+	{
+		"id": "Particles",
+		"name": "Particles"
+	},
+	{
+		"id": "GradientBlinds",
+		"name": "Gradient Blinds"
+	},
+	{
+		"id": "Grainient",
+		"name": "Grainient"
+	},
+	{
+		"id": "GridScan",
+		"name": "Grid Scan"
+	},
+	{
+		"id": "Beams",
+		"name": "Beams"
+	},
+	{
+		"id": "PixelSnow",
+		"name": "Pixel Snow"
+	},
+	{
+		"id": "Lightning",
+		"name": "Lightning"
+	},
+	{
+		"id": "PrismaticBurst",
+		"name": "Prismatic Burst"
+	},
+	{
+		"id": "Galaxy",
+		"name": "Galaxy"
+	},
+	{
+		"id": "Dither",
+		"name": "Dither"
+	},
+	{
+		"id": "FaultyTerminal",
+		"name": "Faulty Terminal"
+	},
+	{
+		"id": "RippleGrid",
+		"name": "Ripple Grid"
+	},
+	{
+		"id": "DotField",
+		"name": "Dot Field"
+	},
+	{
+		"id": "DotGrid",
+		"name": "Dot Grid"
+	},
+	{
+		"id": "Threads",
+		"name": "Threads"
+	},
+	{
+		"id": "Hyperspeed",
+		"name": "Hyperspeed"
+	},
+	{
+		"id": "Iridescence",
+		"name": "Iridescence"
+	},
+	{
+		"id": "Waves",
+		"name": "Waves"
+	},
+	{
+		"id": "MagnetLines",
+		"name": "Magnet Lines"
+	},
+	{
+		"id": "GridDistortion",
+		"name": "Grid Distortion"
+	},
+	{
+		"id": "Ballpit",
+		"name": "Ballpit"
+	},
+	{
+		"id": "Orb",
+		"name": "Orb"
+	},
+	{
+		"id": "LetterGlitch",
+		"name": "Letter Glitch"
+	},
+	{
+		"id": "GridMotion",
+		"name": "Grid Motion"
+	},
+	{
+		"id": "ShapeGrid",
+		"name": "Shape Grid"
+	},
+	{
+		"id": "LiquidChrome",
+		"name": "Liquid Chrome"
+	},
+	{
+		"id": "Balatro",
+		"name": "Balatro"
+	},
+	{
+		"id": "EvilEye",
+		"name": "Evil Eye"
+	}
+]

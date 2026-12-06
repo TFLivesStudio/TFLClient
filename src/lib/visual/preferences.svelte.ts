@@ -31,7 +31,7 @@ export function applyVisualAttributes(notify = true) {
 			root.style.removeProperty(key);
 	}
 	root.dataset.pixelType = visual.pixelType;
-	root.dataset.material = visual.material;
+	root.dataset.material = 'soft-glass';
 	root.toggleAttribute('data-adaptive', visual.adaptive);
 	if (notify) window.dispatchEvent(new Event(VISUAL_APPLIED_EVENT));
 }

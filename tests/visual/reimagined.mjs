@@ -73,7 +73,7 @@ try {
 
 		const toolbar = page.locator('[data-tfl-material="toolbar"]');
 		const blur = await toolbar.evaluate((element) => getComputedStyle(element).backdropFilter);
-		assert.equal(blur !== 'none', quality === 'Balanced');
+		assert.notEqual(blur, 'none');
 
 		const search = page.getByRole('searchbox');
 		await search.fill('No existing server');
@@ -129,26 +129,16 @@ try {
 				.getAttribute('aria-current'),
 			'page'
 		);
-		await page.emulateMedia({ reducedMotion: 'reduce' });
-		const automatic = page.getByRole('button', { name: /^Automático/ });
-		await automatic.click();
-		await page.locator('html[data-quality="lite"]').waitFor({ state: 'attached' });
-		assert.equal(await automatic.getAttribute('aria-pressed'), 'true');
-		assert.equal(
-			await page.evaluate(
-				() => JSON.parse(localStorage.getItem('tfl-visual-refresh-v1')).autoQuality
-			),
-			true
-		);
-		await page.getByRole('button', { name: /^Balanced/ }).click();
-		await page.locator('html[data-quality="balanced"]').waitFor({ state: 'attached' });
-		assert.equal(await automatic.getAttribute('aria-pressed'), 'false');
+		await page
+			.locator('html[data-quality="experience"][data-material="soft-glass"]')
+			.waitFor({ state: 'attached' });
+		assert.equal(await page.getByText('Calidad visual del launcher', { exact: true }).count(), 0);
 		assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 		assert.deepEqual(errors, []);
 		await page.close();
 	}
 	console.log(
-		'PASS: Headless UI picker, account menu and launch warning, server join, workspaces and quality settings.'
+		'PASS: Headless UI picker, account menu and launch warning, server join, workspaces and visual defaults.'
 	);
 } finally {
 	await browser.close();
