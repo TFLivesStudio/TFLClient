@@ -59,6 +59,7 @@ async function open(options = {}) {
 async function settings(p, label) {
 	if (!(await p.locator('.settings-refresh').count()))
 		await p.getByRole('button', { name: 'Ajustes', exact: true }).click();
+	await p.locator('.settings-refresh').waitFor();
 	if (label)
 		await p.locator('.panel-tabs').getByRole('button', { name: label, exact: true }).click();
 }

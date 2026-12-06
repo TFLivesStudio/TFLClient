@@ -1,6 +1,6 @@
 import { Blocks, FileOutput, FolderOpen, Play, Rocket } from 'lucide-svelte';
 import { createInstanceShortcut, exportInstanceAsMrpack, openInstanceFolder } from '$lib/api';
-import type { ContextMenuItem } from '$lib/components/ui/ContextMenu.svelte';
+import type { ContextMenuItem } from '$lib/components/ui/contextMenuTypes';
 import { t } from '$lib/i18n/index.svelte';
 import { openInstanceTab } from '$lib/state/instanceState.svelte';
 import type { InstanceData } from '$lib/types/types';

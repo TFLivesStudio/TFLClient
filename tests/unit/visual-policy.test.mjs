@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
 	resolveCapabilities,
+	automaticQuality,
 	parsePreferences,
 	artworkUrl,
 	accentText
@@ -62,4 +63,22 @@ test('valid preferences round trip and custom accents use legible foreground', (
 	assert.deepEqual(parsePreferences(JSON.parse(JSON.stringify(p))), p);
 	assert.equal(accentText('#ffffff'), '#000000');
 	assert.equal(accentText('#000000'), '#ffffff');
+});
+
+test('automatic quality switches down for constrained devices and game sessions', () => {
+	const device = {
+		logicalProcessors: 8,
+		lowMemory: false,
+		blurSupported: true,
+		reducedMotion: false,
+		gameRunning: false
+	};
+	assert.equal(automaticQuality(device), 'balanced');
+	assert.equal(automaticQuality({ ...device, logicalProcessors: 4 }), 'lite');
+	assert.equal(automaticQuality({ ...device, lowMemory: true }), 'lite');
+	assert.equal(automaticQuality({ ...device, blurSupported: false }), 'lite');
+	assert.equal(automaticQuality({ ...device, reducedMotion: true }), 'lite');
+	assert.equal(automaticQuality({ ...device, gameRunning: true }), 'lite');
+	assert.equal(parsePreferences({ autoQuality: true }).autoQuality, true);
+	assert.equal(parsePreferences({ autoQuality: 'true' }).autoQuality, false);
 });

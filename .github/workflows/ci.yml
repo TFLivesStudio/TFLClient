@@ -41,7 +41,7 @@ jobs:
       - name: Instalar dependencias
         run: bun install --frozen-lockfile
 
-      - name: svelte-check
+      - name: TypeScript and component checks
         run: bun run check
 
       - name: Unit behavior tests
@@ -331,7 +331,7 @@ jobs:
             fi
             echo "::endgroup::"
           }
-          for suite in beta2 smoke workspaces lifecycle experience mcp-scenes auth pixel-controls \
+          for suite in beta2 smoke reimagined workspaces lifecycle experience mcp-scenes auth pixel-controls \
             living-settings landscapes background-banners sidebar-refinement character-interaction \
             selection-experience beta3 addons scene-motion release-154-home release-154-settings \
             release-154-console release-154-character; do

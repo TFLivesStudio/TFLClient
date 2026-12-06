@@ -1,0 +1,10 @@
+import { createRoot } from 'react-dom/client';
+import '../styles/global.css';
+import '../styles/refresh.css';
+import './styles.css';
+import './home.css';
+import { App } from './App';
+
+const target = document.getElementById('root');
+if (!target) throw new Error('TFL Client root element is missing');
+createRoot(target).render(<App />);

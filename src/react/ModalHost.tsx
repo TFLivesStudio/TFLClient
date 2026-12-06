@@ -1,0 +1,205 @@
+import { lazy, Suspense, useLayoutEffect, useRef } from 'react';
+import { tr } from '$lib/i18n/experience';
+import { modalFocus } from '$lib/visual/modalFocus';
+import { useStore } from 'zustand';
+import type { Component } from 'svelte';
+import Activities from '$lib/components/library/Activities.svelte';
+import CreateInstanceChooser from '$lib/components/library/CreateInstanceChooser.svelte';
+import ContextMenu from '$lib/components/ui/ContextMenu.svelte';
+import { buildInstanceContextMenuItems } from '$lib/app/instanceContextMenu';
+import { appState } from '$lib/state/state.svelte';
+import {
+	handleCreated,
+	handleServerCreated,
+	refreshInstances
+} from '$lib/state/instanceState.svelte';
+import {
+	closeInstanceContextMenu,
+	closeModal,
+	closeContentExplorer,
+	contentExplorer,
+	modals,
+	openModal,
+	ui,
+	type ModalName
+} from '$lib/state/uiState.svelte';
+import { LegacyView } from './LegacyView';
+import { projectLegacyState } from './legacy.svelte';
+
+function lazyView<Props extends Record<string, unknown>>(
+	load: () => Promise<{ default: Component<Props> }>
+) {
+	return lazy(async () => {
+		const { default: component } = await load();
+		return { default: (props: Props) => <LegacyView component={component} props={props} /> };
+	});
+}
+
+function LoadingDialog({ close }: { close: () => void }) {
+	const status = useRef<HTMLDivElement>(null);
+	useLayoutEffect(() => {
+		if (!status.current) return;
+		const trap = modalFocus(status.current, close);
+		return () => trap.destroy();
+	}, [close]);
+
+	return (
+		<div className="tfl-dialog-loading">
+			<div ref={status} role="status" aria-live="polite">
+				{tr('Abriendo…', 'Opening…')}
+			</div>
+		</div>
+	);
+}
+
+const CreateInstanceModal = lazyView(
+	() => import('$lib/components/library/CreateInstanceModal.svelte')
+);
+const CreateServerModal = lazyView(
+	() => import('$lib/components/library/CreateServerModal.svelte')
+);
+const ImportInstanceModal = lazyView(
+	() => import('$lib/components/library/ImportInstanceModal.svelte')
+);
+const JoinServerModal = lazyView(() => import('$lib/components/library/JoinServerModal.svelte'));
+const SkinManagerModal = lazyView(() => import('$lib/components/library/SkinManagerModal.svelte'));
+const ServerConnectionInfoModal = lazyView(
+	() => import('$lib/components/library/ServerConnectionInfoModal.svelte')
+);
+const SettingsPanel = lazyView(() => import('$lib/components/settings/SettingsPanel.svelte'));
+const TflSelection = lazyView(() => import('$lib/components/library/TflSelection.svelte'));
+const ModrinthModpacksModal = lazyView(
+	() => import('$lib/components/library/ModrinthModpacksModal.svelte')
+);
+const ContentExplorerView = lazyView(
+	() => import('$lib/components/library/ContentExplorerView.svelte')
+);
+
+const modalState = projectLegacyState(() => ({
+	open: { ...modals },
+	contextMenu: ui.contextMenu,
+	explorer: contentExplorer.open ? contentExplorer.params : null,
+	instances: appState.instances.slice(),
+	user: appState.currentUser
+}));
+
+function choose(target: ModalName) {
+	closeModal('createChooser');
+	openModal(target);
+}
+
+export function ModalHost() {
+	const { open, contextMenu, explorer, instances, user } = useStore(
+		modalState,
+		(state) => state.value
+	);
+	return (
+		<>
+			{open.activities && (
+				<LegacyView component={Activities} props={{ onClose: () => closeModal('activities') }} />
+			)}
+			{/* DOM order determines the stacking of dialogs at the same z-index. */}
+			{open.createChooser && (
+				<LegacyView
+					component={CreateInstanceChooser}
+					props={{
+						onClose: () => closeModal('createChooser'),
+						onChooseCustom: () => choose('create'),
+						onChooseTflSelection: () => choose('tflSelection'),
+						onChooseModrinth: () => choose('modrinthModpacks'),
+						onChooseServer: () => choose('createServer'),
+						onChooseImport: () => choose('importInstance')
+					}}
+				/>
+			)}
+			<Suspense fallback={<LoadingDialog close={() => closeModal('importInstance')} />}>
+				{open.importInstance && (
+					<ImportInstanceModal
+						onClose={() => closeModal('importInstance')}
+						onImported={async (instance: Parameters<typeof handleCreated>[0]) => {
+							closeModal('importInstance');
+							await handleCreated(instance);
+						}}
+					/>
+				)}
+			</Suspense>
+			<Suspense fallback={<LoadingDialog close={() => closeModal('create')} />}>
+				{open.create && (
+					<CreateInstanceModal onClose={() => closeModal('create')} onCreated={handleCreated} />
+				)}
+			</Suspense>
+			<Suspense fallback={<LoadingDialog close={() => closeModal('createServer')} />}>
+				{open.createServer && (
+					<CreateServerModal
+						onClose={() => closeModal('createServer')}
+						onCreated={handleServerCreated}
+					/>
+				)}
+			</Suspense>
+			<Suspense fallback={<LoadingDialog close={() => closeModal('serverConnectionInfo')} />}>
+				{open.serverConnectionInfo && (
+					<ServerConnectionInfoModal onDone={() => closeModal('serverConnectionInfo')} />
+				)}
+			</Suspense>
+			<Suspense fallback={<LoadingDialog close={() => closeModal('skinManager')} />}>
+				{open.skinManager && <SkinManagerModal onClose={() => closeModal('skinManager')} />}
+			</Suspense>
+			{contextMenu && (
+				<LegacyView
+					component={ContextMenu}
+					props={{
+						x: contextMenu.x,
+						y: contextMenu.y,
+						items: buildInstanceContextMenuItems(contextMenu.instance),
+						onClose: closeInstanceContextMenu
+					}}
+				/>
+			)}
+			<Suspense fallback={<LoadingDialog close={() => closeModal('joinServer')} />}>
+				{open.joinServer && (
+					<JoinServerModal
+						instances={instances}
+						currentUser={user}
+						onClose={() => closeModal('joinServer')}
+						onLaunched={async () => {
+							closeModal('joinServer');
+							await refreshInstances();
+						}}
+					/>
+				)}
+			</Suspense>
+			<Suspense fallback={<LoadingDialog close={() => closeModal('settings')} />}>
+				{open.settings && <SettingsPanel onClose={() => closeModal('settings')} />}
+			</Suspense>
+			<Suspense fallback={<LoadingDialog close={() => closeModal('tflSelection')} />}>
+				{open.tflSelection && (
+					<TflSelection
+						instances={instances}
+						onClose={() => closeModal('tflSelection')}
+						onInstanceCreated={refreshInstances}
+					/>
+				)}
+			</Suspense>
+			<Suspense fallback={<LoadingDialog close={() => closeModal('modrinthModpacks')} />}>
+				{open.modrinthModpacks && (
+					<ModrinthModpacksModal
+						onClose={() => closeModal('modrinthModpacks')}
+						onInstanceCreated={async (instance: Parameters<typeof handleCreated>[0]) => {
+							closeModal('modrinthModpacks');
+							await handleCreated(instance);
+						}}
+					/>
+				)}
+			</Suspense>
+			<Suspense fallback={<LoadingDialog close={closeContentExplorer} />}>
+				{explorer && (
+					<ContentExplorerView
+						instance={explorer.instance}
+						kind={explorer.kind}
+						onClose={closeContentExplorer}
+					/>
+				)}
+			</Suspense>
+		</>
+	);
+}

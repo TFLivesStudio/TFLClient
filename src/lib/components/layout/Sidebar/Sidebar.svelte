@@ -32,6 +32,7 @@
 		LogOut,
 		Settings,
 		Search,
+		Server,
 		Boxes,
 		WifiOff,
 		Globe,
@@ -183,28 +184,36 @@
 		aria-label={tr('Navegación principal', 'Main navigation')}
 	>
 		<nav class="primary-nav" aria-label={tr('Espacios de trabajo', 'Workspaces')}>
-			{#each ['home', 'library', 'discover'] as section (section)}
-				<Tooltip
-					content={vr(section as 'home' | 'library' | 'discover')}
-					position="right"
-					disabled={!collapsed}
-				>
+			{#each ['home', 'library', 'discover', 'servers'] as const as section (section)}
+				<Tooltip content={vr(section)} position="right" disabled={!collapsed}>
 					<button
 						type="button"
 						class="home-btn"
 						class:active={selected === null && navigation.section === section}
 						aria-current={selected === null && navigation.section === section ? 'page' : undefined}
-						onclick={() =>
-							section === 'home' ? goHome() : navigate(section as 'library' | 'discover')}
-						aria-label={vr(section as 'home' | 'library' | 'discover')}
+						onclick={() => (section === 'home' ? goHome() : navigate(section))}
+						aria-label={vr(section)}
 					>
 						{#if section === 'home'}<Home size={18} />{:else if section === 'library'}<Boxes
 								size={18}
-							/>{:else}<Compass size={18} />{/if}
-						{#if !collapsed}<span>{vr(section as 'home' | 'library' | 'discover')}</span>{/if}
+							/>{:else if section === 'servers'}<Server size={18} />{:else}<Compass
+								size={18}
+							/>{/if}
+						{#if !collapsed}<span>{vr(section)}</span>{/if}
 					</button>
 				</Tooltip>
 			{/each}
+			<Tooltip content={vr('studio')} position="right" disabled={!collapsed}>
+				<button
+					type="button"
+					class="home-btn"
+					aria-label={vr('studio')}
+					onclick={onOpenSkinManager}
+				>
+					<Shirt size={18} />
+					{#if !collapsed}<span>{vr('studio')}</span>{/if}
+				</button>
+			</Tooltip>
 		</nav>
 		{#if !network.online && !collapsed}
 			<div class="offline-badge">

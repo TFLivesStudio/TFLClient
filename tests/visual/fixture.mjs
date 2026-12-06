@@ -381,6 +381,15 @@ function installFixture({
 						ended_at: 1729000000
 					}
 				];
+			if (cmd === 'ping_server')
+				return {
+					online: false,
+					motd: null,
+					players_online: null,
+					players_max: null,
+					version: null,
+					latency_ms: null
+				};
 			if (cmd === 'get_favorite_servers')
 				return [{ id: 'fav-1', name: 'Nuestra comunidad', address: 'play.example.test' }];
 			if (cmd === 'get_mojang_profile' || cmd === 'get_character_profile')

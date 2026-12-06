@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Monitor, Moon, Sun, Sparkles, Check } from 'lucide-svelte';
+	import { Monitor, Moon, Sun, Sparkles, Check, Gauge } from 'lucide-svelte';
 	import { appState } from '$lib/state/state.svelte';
 	import { patchSettings } from '$lib/api';
 	import { applyQualityVisuals } from '$lib/state/appearanceState.svelte';
@@ -206,7 +206,7 @@
 			{#each ['Lite', 'Balanced', 'Experience'] as q (q)}<button
 					type="button"
 					class="quality-card"
-					aria-pressed={appState.settings?.quality_profile === q}
+					aria-pressed={!visual.autoQuality && appState.settings?.quality_profile === q}
 					onclick={() => onQuality(q as QualityProfile)}
 					><Sparkles size={18} /><strong>{q}</strong><small
 						>{tr(
@@ -223,6 +223,19 @@
 						)}</small
 					></button
 				>{/each}
+			<button
+				type="button"
+				class="quality-card"
+				aria-pressed={visual.autoQuality}
+				onclick={() => setVisual('autoQuality', true)}
+				><Gauge size={18} /><strong>{tr('Automático', 'Automatic')}</strong>
+				<small
+					>{tr(
+						'Se adapta al equipo y cuando juegas',
+						'Adapts to your device and when you play'
+					)}</small
+				>
+			</button>
 		</div></SettingGroup
 	>
 	<SettingGroup
@@ -280,6 +293,9 @@
 	.theme-options,
 	.quality-options {
 		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+	.quality-options {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 	button {
 		cursor: pointer;

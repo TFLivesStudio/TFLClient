@@ -29,8 +29,14 @@ export const isLogWindow =
 	typeof window !== 'undefined' &&
 	typeof (window as unknown as { __TFL_LOG_INSTANCE__?: string }).__TFL_LOG_INSTANCE__ === 'string';
 
-/** Secuencia de arranque del launcher. Se llama una vez desde onMount de la página. */
-export async function startApp() {
+let startup: Promise<void> | undefined;
+
+/** IPC listeners belong to this webview for its lifetime. */
+export function startApp() {
+	return (startup ??= bootApp());
+}
+
+async function bootApp() {
 	if (isLogWindow) {
 		void startPreferenceAuthority(true);
 		restoreVisualPreferences();

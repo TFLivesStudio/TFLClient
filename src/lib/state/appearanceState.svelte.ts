@@ -1,6 +1,9 @@
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { getCustomWallpaperPath } from '$lib/api';
 import { appState } from '$lib/state/state.svelte';
+import { gameSession } from '$lib/state/gameSession.svelte';
+import { visual } from '$lib/visual/preferences.svelte';
+import { automaticQuality } from '$lib/visual/policy';
 
 export type QualityVisualProfile = 'lite' | 'balanced' | 'experience';
 
@@ -102,9 +105,22 @@ export async function restoreAppearance() {
 	}
 }
 
-export function applyQualityVisuals(settings: NonNullable<typeof appState.settings>) {
+export function applyQualityVisuals(
+	settings: NonNullable<typeof appState.settings>,
+	systemReducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
+) {
 	const root = document.documentElement;
-	root.setAttribute('data-quality', settings.quality_profile.toLowerCase());
+	const quality = visual.autoQuality
+		? automaticQuality({
+				logicalProcessors: navigator.hardwareConcurrency || 0,
+				lowMemory:
+					((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? Infinity) <= 4,
+				blurSupported: CSS.supports('backdrop-filter', 'blur(4px)'),
+				reducedMotion: settings.reduce_animations || systemReducedMotion,
+				gameRunning: gameSession.running.length > 0
+			})
+		: settings.quality_profile.toLowerCase();
+	root.setAttribute('data-quality', quality);
 	// Entrega D, sección 5.4: `reduce_animations` estaba tipado en Settings
 	// (backend y frontend) pero nada lo leía todavía — data-reduce-motion
 	// salía únicamente de quality_profile==='Lite'. Ahora es un override
@@ -112,10 +128,7 @@ export function applyQualityVisuals(settings: NonNullable<typeof appState.settin
 	// así que reduce-motion queda activo si CUALQUIERA de los dos lo pide —
 	// elegir Lite sigue forzándolo igual que antes, y además un usuario en
 	// Balanced/Experience puede pedirlo a mano sin bajar de perfil.
-	root.toggleAttribute(
-		'data-reduce-motion',
-		settings.quality_profile === 'Lite' || settings.reduce_animations
-	);
+	root.toggleAttribute('data-reduce-motion', quality === 'lite' || settings.reduce_animations);
 	root.toggleAttribute('data-no-blur', settings.disable_blur_effects);
 	// Único consumidor real de disable_infinite_animations (antes se
 	// guardaba en el backend pero ninguna CSS lo leía — por eso Balanced

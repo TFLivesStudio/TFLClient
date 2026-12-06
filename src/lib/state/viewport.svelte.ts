@@ -24,7 +24,7 @@ import { appState } from './state.svelte';
  *    en compacto.
  *
  * `isSidebarEffectiveCollapsed()` combina ambos — es la función que
- * Sidebar.svelte Y TitleBar.svelte consultan para decidir su layout, para
+ * Sidebar.svelte Y TitleBar.tsx consultan para decidir su layout, para
  * que los dos SIEMPRE coincidan (evita el desalineamiento marca/sidebar de
  * la sección 6.2 del encargo cuando cambia el ancho de cualquiera de las
  * dos formas posibles).
@@ -38,7 +38,7 @@ export const SIDEBAR_EXPANDED_WIDTH = 232;
 
 // Ancho del riel solo-íconos. Antes vivía hardcodeado y duplicado a mano
 // dentro de Sidebar.svelte; ahora es un único valor que Sidebar.svelte Y
-// TitleBar.svelte importan de acá, así el ancho de la marca en la barra de
+// TitleBar.tsx importan de acá, así el ancho de la marca en la barra de
 // título y el ancho real de la sidebar nunca pueden quedar desincronizados.
 export const SIDEBAR_COLLAPSED_WIDTH = 72;
 
@@ -57,7 +57,7 @@ export const viewport = $state<{ width: number }>({
 let initialized = false;
 let resizeTimer: ReturnType<typeof setTimeout> | undefined;
 
-/** Se llama una sola vez desde el onMount de AppShell.svelte (patrón igual
+/** Se llama una sola vez desde el efecto de montaje de AppShell.tsx (patrón igual
  * a initNetworkListener/observeAppearance: idempotente, no hace nada si ya
  * se inicializó o si no hay `window` todavía). */
 export function initViewportListener() {
@@ -79,7 +79,7 @@ export function initViewportListener() {
 }
 
 /** Preferencia manual OR falta de espacio — ver comentario largo arriba.
- * Única función que Sidebar.svelte/TitleBar.svelte deberían consultar para
+ * Única función que Sidebar.svelte/TitleBar.tsx deberían consultar para
  * decidir si el layout va colapsado. */
 export function isSidebarEffectiveCollapsed(): boolean {
 	return (

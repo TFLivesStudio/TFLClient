@@ -1,5 +1,7 @@
-import adapter from '@sveltejs/adapter-static';
-import { sveltekit } from '@sveltejs/kit/vite';
+import { svelte } from '@sveltejs/vite-plugin-svelte';
+import react from '@vitejs/plugin-react';
+import tailwind from '@tailwindcss/vite';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import { readFileSync } from 'node:fs';
 
@@ -8,15 +10,18 @@ const host = process.env.TAURI_DEV_HOST;
 
 export default defineConfig({
 	plugins: [
-		sveltekit({
+		react(),
+		tailwind(),
+		svelte({
 			compilerOptions: {
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
-			},
-			adapter: adapter({ fallback: 'index.html' })
+			}
 		})
 	],
 
+	publicDir: 'static',
+	build: { outDir: 'build', target: ['chrome105', 'safari16', 'firefox105'] },
 	define: {
 		__APP_VERSION__: JSON.stringify(pkg.version)
 	},
@@ -43,7 +48,8 @@ export default defineConfig({
 
 	resolve: {
 		alias: {
-			'@static': new URL('./static', import.meta.url).pathname
+			$lib: fileURLToPath(new URL('./src/lib', import.meta.url)),
+			'@static': fileURLToPath(new URL('./static', import.meta.url))
 		}
 	}
 });

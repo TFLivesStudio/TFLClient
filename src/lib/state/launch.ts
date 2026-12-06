@@ -6,7 +6,7 @@ import type { RunningInstanceInfo } from '$lib/types/types';
  * (igual no se puede jugar las dos a la vez con una persona).
  *
  * Compartida entre InstanceDetail.svelte (detalle de instancia) y
- * WelcomeState.svelte (botón "Jugar" de la home) — la decisión es la misma
+ * HomeView.tsx y LaunchControl.tsx — la decisión es la misma
  * en los dos lados, solo cambia el componente que la dibuja. */
 export function multiInstanceWarningKind(
 	running: RunningInstanceInfo[],

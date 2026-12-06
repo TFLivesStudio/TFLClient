@@ -67,7 +67,7 @@ test('all scene preview/landscape and hero paths have no pointer-derived terrain
 		'src/lib/scenes/SceneFrame.svelte',
 		'src/lib/scenes/PixelLandscape.svelte',
 		'src/lib/visual/motion.ts',
-		'src/lib/components/home/InstanceHero.svelte'
+		'src/react/HomeHero.tsx'
 	]) {
 		const code = readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 		assert.doesNotMatch(code, /pointermove|use:parallax|--pointer-[xy]/);

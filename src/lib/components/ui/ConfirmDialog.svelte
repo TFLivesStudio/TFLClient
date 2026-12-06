@@ -21,7 +21,7 @@
 		 * preguntarme") — el caller lee `checked` en `onConfirm`. */
 		checkboxLabel?: string;
 		checked?: boolean;
-		onConfirm: () => void;
+		onConfirm: (checked: boolean) => void;
 		onCancel: () => void;
 	} = $props();
 </script>
@@ -59,7 +59,13 @@
 			<button data-pixel-control type="button" class="btn" onclick={onCancel}
 				>{t('common.cancel')}</button
 			>
-			<button data-pixel-control type="button" class="btn" class:danger onclick={onConfirm}>
+			<button
+				data-pixel-control
+				type="button"
+				class="btn"
+				class:danger
+				onclick={() => onConfirm(checked)}
+			>
 				{confirmLabel}
 			</button>
 		</div>

@@ -72,7 +72,7 @@
 	}
 
 	/** `.main-content` es `position: relative` con su propio z-index (ver
-	 * AppShell.svelte): eso arma su propio stacking context, así que
+	 * AppShell.tsx): eso arma su propio stacking context, así que
 	 * CUALQUIER z-index de un hijo suyo — por más alto que sea — queda
 	 * atrapado por debajo de hermanos de `.main-content` con z-index mayor,
 	 * como el Sidebar. El lightbox vivía anidado ahí (ScreenshotsPanel se

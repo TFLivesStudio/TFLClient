@@ -2,6 +2,22 @@ import { BANNERS, approvedBanner } from './banners.ts';
 export type VisualStyle = 'modern' | 'pixel';
 export type Material = 'matte' | 'soft-glass' | 'glass';
 export type Quality = 'lite' | 'balanced' | 'experience';
+
+export function automaticQuality(input: {
+	logicalProcessors: number;
+	lowMemory: boolean;
+	blurSupported: boolean;
+	reducedMotion: boolean;
+	gameRunning: boolean;
+}): Quality {
+	return input.gameRunning ||
+		input.reducedMotion ||
+		input.lowMemory ||
+		!input.blurSupported ||
+		(input.logicalProcessors > 0 && input.logicalProcessors <= 4)
+		? 'lite'
+		: 'balanced';
+}
 export interface CapabilityInput {
 	quality: Quality;
 	reducedMotion: boolean;
@@ -39,6 +55,7 @@ export interface VisualPreferences {
 	pixelType: 'readable' | 'classic';
 	material: Material;
 	adaptive: boolean;
+	autoQuality: boolean;
 	customAccent: string;
 	libraryView: 'list' | 'grid';
 	home: { recent: boolean; servers: boolean; activity: boolean; system: boolean };
@@ -51,6 +68,7 @@ export const DEFAULT_VISUAL: VisualPreferences = {
 	pixelType: 'readable',
 	material: 'soft-glass',
 	adaptive: true,
+	autoQuality: false,
 	customAccent: '',
 	libraryView: 'list',
 	home: { recent: true, servers: true, activity: true, system: true },
@@ -108,6 +126,7 @@ export function parsePreferences(raw: unknown): VisualPreferences {
 		pixelType: v.pixelType === 'classic' ? 'classic' : 'readable',
 		material: v.material === 'matte' || v.material === 'glass' ? v.material : 'soft-glass',
 		adaptive: v.adaptive !== false,
+		autoQuality: v.autoQuality === true,
 		customAccent:
 			typeof v.customAccent === 'string' && /^#[0-9a-f]{6}$/i.test(v.customAccent)
 				? v.customAccent

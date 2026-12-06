@@ -24,6 +24,7 @@
 	import { onMount, tick } from 'svelte';
 	import { convertFileSrc } from '@tauri-apps/api/core';
 	import { applyQualityVisuals } from '$lib/state/appearanceState.svelte';
+	import { setVisual, visual } from '$lib/visual/preferences.svelte';
 	import { appState } from '$lib/state/state.svelte';
 	import {
 		updateState,
@@ -329,6 +330,7 @@
 	async function handleQuality(profile: QualityProfile) {
 		try {
 			const updated = await setQualityProfile(profile);
+			if (visual.autoQuality) setVisual('autoQuality', false);
 			appState.settings = updated;
 			applyQualityVisuals(updated);
 			settingsError = '';
