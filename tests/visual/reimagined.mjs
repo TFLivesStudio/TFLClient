@@ -60,7 +60,9 @@ try {
 		assert.match(wallpaper, /minecraft-1\.21\.1\.webp/);
 		await page.getByRole('button', { name: 'Jugar Horizontes', exact: true }).click();
 		await page.waitForFunction(() =>
-			window.__fixtureCommands.some((entry) => entry.cmd === 'launch_instance')
+			window.__fixtureCommands.some(
+				(entry) => entry.cmd === 'launch' && entry.args.instanceName === 'Horizontes'
+			)
 		);
 		await navigation.getByRole('button', { name: 'Explorar' }).click();
 		await page.locator('.tfl-editorial-art').evaluate((image) => image.decode());
