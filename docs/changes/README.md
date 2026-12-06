@@ -22,3 +22,5 @@ otra vez al documentar un cambio nuevo.
 
 - [2026-11-14 — Visual experience refinement](2026-11-14-visual-experience-refinement.md).
 - [2026-11-16 — Beta 3: escenas, Pixel y Addons](2026-11-16-beta3-scenes-addons.md).
+
+- [2026-12-05 — Frontend Reimagined](2026-12-05-frontend-reimagined.md).

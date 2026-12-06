@@ -1,0 +1,432 @@
+{
+  "initial": {
+    "browser": "143.0.7499.0",
+    "fixture": true,
+    "width": 1280,
+    "height": 720,
+    "assetSizes": [
+      {
+        "name": "Svelte",
+        "files": 11,
+        "totalGzipKiB": 416.8
+      },
+      {
+        "name": "React",
+        "files": 13,
+        "totalGzipKiB": 483.5
+      },
+      {
+        "name": "Preact compat",
+        "files": 13,
+        "totalGzipKiB": 426.6
+      }
+    ],
+    "samples": [
+      {
+        "runtime": "Svelte",
+        "quality": "Lite",
+        "run": 0,
+        "readyMs": 175,
+        "heapMiB": 6.2,
+        "idleTaskMs": 16.24,
+        "settingsMs": 117
+      },
+      {
+        "runtime": "React",
+        "quality": "Lite",
+        "run": 0,
+        "readyMs": 180,
+        "heapMiB": 6.27,
+        "idleTaskMs": 3.17,
+        "settingsMs": 606
+      },
+      {
+        "runtime": "Preact compat",
+        "quality": "Lite",
+        "run": 0,
+        "readyMs": 161,
+        "heapMiB": 5.97,
+        "idleTaskMs": 0.6,
+        "settingsMs": 60
+      },
+      {
+        "runtime": "React",
+        "quality": "Lite",
+        "run": 1,
+        "readyMs": 153,
+        "heapMiB": 6.26,
+        "idleTaskMs": 27.94,
+        "settingsMs": 401
+      },
+      {
+        "runtime": "Preact compat",
+        "quality": "Lite",
+        "run": 1,
+        "readyMs": 169,
+        "heapMiB": 5.96,
+        "idleTaskMs": 23.47,
+        "settingsMs": 150
+      },
+      {
+        "runtime": "Svelte",
+        "quality": "Lite",
+        "run": 1,
+        "readyMs": 147,
+        "heapMiB": 6.24,
+        "idleTaskMs": 0.69,
+        "settingsMs": 46
+      },
+      {
+        "runtime": "Preact compat",
+        "quality": "Lite",
+        "run": 2,
+        "readyMs": 170,
+        "heapMiB": 5.98,
+        "idleTaskMs": 16.7,
+        "settingsMs": 85
+      },
+      {
+        "runtime": "Svelte",
+        "quality": "Lite",
+        "run": 2,
+        "readyMs": 178,
+        "heapMiB": 6.2,
+        "idleTaskMs": 0.62,
+        "settingsMs": 51
+      },
+      {
+        "runtime": "React",
+        "quality": "Lite",
+        "run": 2,
+        "readyMs": 158,
+        "heapMiB": 6.24,
+        "idleTaskMs": 19.03,
+        "settingsMs": 442
+      },
+      {
+        "runtime": "Svelte",
+        "quality": "Balanced",
+        "run": 0,
+        "readyMs": 157,
+        "heapMiB": 9.94,
+        "idleTaskMs": 161.46,
+        "settingsMs": 252
+      },
+      {
+        "runtime": "React",
+        "quality": "Balanced",
+        "run": 0,
+        "readyMs": 211,
+        "heapMiB": 11,
+        "idleTaskMs": 95.89,
+        "settingsMs": 1004
+      },
+      {
+        "runtime": "Preact compat",
+        "quality": "Balanced",
+        "run": 0,
+        "readyMs": 454,
+        "heapMiB": 8.45,
+        "idleTaskMs": 100.3,
+        "settingsMs": 90
+      },
+      {
+        "runtime": "React",
+        "quality": "Balanced",
+        "run": 1,
+        "readyMs": 242,
+        "heapMiB": 11.09,
+        "idleTaskMs": 105.67,
+        "settingsMs": 367
+      },
+      {
+        "runtime": "Preact compat",
+        "quality": "Balanced",
+        "run": 1,
+        "readyMs": 437,
+        "heapMiB": 6.89,
+        "idleTaskMs": 121.14,
+        "settingsMs": 96
+      },
+      {
+        "runtime": "Svelte",
+        "quality": "Balanced",
+        "run": 1,
+        "readyMs": 161,
+        "heapMiB": 10.11,
+        "idleTaskMs": 91.38,
+        "settingsMs": 61
+      },
+      {
+        "runtime": "Preact compat",
+        "quality": "Balanced",
+        "run": 2,
+        "readyMs": 666,
+        "heapMiB": 7.19,
+        "idleTaskMs": 95.64,
+        "settingsMs": 90
+      },
+      {
+        "runtime": "Svelte",
+        "quality": "Balanced",
+        "run": 2,
+        "readyMs": 151,
+        "heapMiB": 8.03,
+        "idleTaskMs": 95.16,
+        "settingsMs": 71
+      },
+      {
+        "runtime": "React",
+        "quality": "Balanced",
+        "run": 2,
+        "readyMs": 226,
+        "heapMiB": 11.13,
+        "idleTaskMs": 94.1,
+        "settingsMs": 375
+      },
+      {
+        "runtime": "Svelte",
+        "quality": "Experience",
+        "run": 0,
+        "readyMs": 203,
+        "heapMiB": 10.13,
+        "idleTaskMs": 103.71,
+        "settingsMs": 85
+      },
+      {
+        "runtime": "React",
+        "quality": "Experience",
+        "run": 0,
+        "readyMs": 197,
+        "heapMiB": 10.91,
+        "idleTaskMs": 122.99,
+        "settingsMs": 833
+      },
+      {
+        "runtime": "Preact compat",
+        "quality": "Experience",
+        "run": 0,
+        "readyMs": 442,
+        "heapMiB": 9.61,
+        "idleTaskMs": 104.67,
+        "settingsMs": 97
+      },
+      {
+        "runtime": "React",
+        "quality": "Experience",
+        "run": 1,
+        "readyMs": 181,
+        "heapMiB": 11.07,
+        "idleTaskMs": 92.41,
+        "settingsMs": 864
+      },
+      {
+        "runtime": "Preact compat",
+        "quality": "Experience",
+        "run": 1,
+        "readyMs": 221,
+        "heapMiB": 9.24,
+        "idleTaskMs": 95.89,
+        "settingsMs": 99
+      },
+      {
+        "runtime": "Svelte",
+        "quality": "Experience",
+        "run": 1,
+        "readyMs": 151,
+        "heapMiB": 9.75,
+        "idleTaskMs": 151.44,
+        "settingsMs": 75
+      },
+      {
+        "runtime": "Preact compat",
+        "quality": "Experience",
+        "run": 2,
+        "readyMs": 437,
+        "heapMiB": 6.92,
+        "idleTaskMs": 106.73,
+        "settingsMs": 91
+      },
+      {
+        "runtime": "Svelte",
+        "quality": "Experience",
+        "run": 2,
+        "readyMs": 277,
+        "heapMiB": 9.99,
+        "idleTaskMs": 106.37,
+        "settingsMs": 81
+      },
+      {
+        "runtime": "React",
+        "quality": "Experience",
+        "run": 2,
+        "readyMs": 199,
+        "heapMiB": 11.1,
+        "idleTaskMs": 122.54,
+        "settingsMs": 842
+      }
+    ]
+  },
+  "afterDeferredSettings": {
+    "browser": "143.0.7499.0",
+    "fixture": true,
+    "viewport": [
+      1280,
+      720
+    ],
+    "assetSizes": [
+      {
+        "name": "Svelte",
+        "files": 11,
+        "totalGzipKiB": 416.8
+      },
+      {
+        "name": "React",
+        "files": 13,
+        "totalGzipKiB": 483.7
+      },
+      {
+        "name": "Preact compat",
+        "files": 13,
+        "totalGzipKiB": 426.8
+      }
+    ],
+    "samples": [
+      {
+        "runtime": "Svelte",
+        "quality": "Balanced",
+        "run": 0,
+        "readyMs": 282,
+        "heapMiB": 10.16,
+        "idleTaskMs": 132.62,
+        "settingsMs": 84
+      },
+      {
+        "runtime": "React",
+        "quality": "Balanced",
+        "run": 0,
+        "readyMs": 288,
+        "heapMiB": 11.11,
+        "idleTaskMs": 98.4,
+        "settingsMs": 124
+      },
+      {
+        "runtime": "Preact compat",
+        "quality": "Balanced",
+        "run": 0,
+        "readyMs": 459,
+        "heapMiB": 9.57,
+        "idleTaskMs": 108.78,
+        "settingsMs": 95
+      },
+      {
+        "runtime": "React",
+        "quality": "Balanced",
+        "run": 1,
+        "readyMs": 200,
+        "heapMiB": 8.75,
+        "idleTaskMs": 151.3,
+        "settingsMs": 91
+      },
+      {
+        "runtime": "Preact compat",
+        "quality": "Balanced",
+        "run": 1,
+        "readyMs": 479,
+        "heapMiB": 7.05,
+        "idleTaskMs": 115.03,
+        "settingsMs": 143
+      },
+      {
+        "runtime": "Svelte",
+        "quality": "Balanced",
+        "run": 1,
+        "readyMs": 163,
+        "heapMiB": 10.11,
+        "idleTaskMs": 94.18,
+        "settingsMs": 77
+      },
+      {
+        "runtime": "Preact compat",
+        "quality": "Balanced",
+        "run": 2,
+        "readyMs": 199,
+        "heapMiB": 10.2,
+        "idleTaskMs": 120.46,
+        "settingsMs": 91
+      },
+      {
+        "runtime": "Svelte",
+        "quality": "Balanced",
+        "run": 2,
+        "readyMs": 154,
+        "heapMiB": 10.03,
+        "idleTaskMs": 95.89,
+        "settingsMs": 78
+      },
+      {
+        "runtime": "React",
+        "quality": "Balanced",
+        "run": 2,
+        "readyMs": 160,
+        "heapMiB": 10.89,
+        "idleTaskMs": 105.61,
+        "settingsMs": 78
+      },
+      {
+        "runtime": "Svelte",
+        "quality": "Balanced",
+        "run": 3,
+        "readyMs": 169,
+        "heapMiB": 7.91,
+        "idleTaskMs": 116.31,
+        "settingsMs": 119
+      },
+      {
+        "runtime": "React",
+        "quality": "Balanced",
+        "run": 3,
+        "readyMs": 193,
+        "heapMiB": 10.99,
+        "idleTaskMs": 100.96,
+        "settingsMs": 119
+      },
+      {
+        "runtime": "Preact compat",
+        "quality": "Balanced",
+        "run": 3,
+        "readyMs": 425,
+        "heapMiB": 8.93,
+        "idleTaskMs": 112.02,
+        "settingsMs": 94
+      },
+      {
+        "runtime": "React",
+        "quality": "Balanced",
+        "run": 4,
+        "readyMs": 205,
+        "heapMiB": 11.02,
+        "idleTaskMs": 159.15,
+        "settingsMs": 132
+      },
+      {
+        "runtime": "Preact compat",
+        "quality": "Balanced",
+        "run": 4,
+        "readyMs": 447,
+        "heapMiB": 6.93,
+        "idleTaskMs": 99.73,
+        "settingsMs": 86
+      },
+      {
+        "runtime": "Svelte",
+        "quality": "Balanced",
+        "run": 4,
+        "readyMs": 202,
+        "heapMiB": 10.08,
+        "idleTaskMs": 111.76,
+        "settingsMs": 86
+      }
+    ]
+  }
+}
