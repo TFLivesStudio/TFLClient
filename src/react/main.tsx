@@ -3,6 +3,7 @@ import '../styles/global.css';
 import '../styles/refresh.css';
 import './styles.css';
 import './home.css';
+import './deck.css';
 import { App } from './App';
 
 const target = document.getElementById('root');

@@ -19,7 +19,7 @@ try {
 		page.on('pageerror', (error) => errors.push(error.message));
 		await page.addInitScript(withFixture({ quality, mode: 'advanced', premium: true }));
 		await page.goto(process.env.VISUAL_URL || 'http://localhost:1423');
-		await page.getByRole('heading', { name: 'Horizontes', exact: true }).waitFor();
+		await page.getByRole('heading', { name: 'Alex', exact: true }).waitFor();
 		await page.screenshot({ path: `${output}/home-${width}.png` });
 		const navigation = page.getByRole('navigation', { name: 'Espacios de trabajo' });
 		await navigation.getByRole('button', { name: 'Servidores' }).click();

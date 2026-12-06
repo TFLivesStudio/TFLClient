@@ -1,31 +1,24 @@
-import { Suspense, useEffect, useRef, type CSSProperties } from 'react';
+import { Suspense, useEffect, useRef } from 'react';
 import { useStore } from 'zustand';
 import { startServerTasks } from '$lib/state/serverTasks.svelte';
 import { contentExplorer, flow, modals, ui } from '$lib/state/uiState.svelte';
-import { openInstanceContextMenu, openModal } from '$lib/state/uiState.svelte';
 import { reveal } from '$lib/visual/motion';
 import { startNotifications } from '$lib/visual/notifications.svelte';
 import { navigation } from '$lib/visual/navigation.svelte';
 import { restoreVisualPreferences } from '$lib/visual/preferences.svelte';
 import { startAddons } from '$lib/addons/state.svelte';
 import { startVisualRuntime, effects, runtime } from '$lib/visual/runtime.svelte';
-import LivingScene from '$lib/scenes/LivingScene.svelte';
 import { scenes, watchScenes } from '$lib/scenes/preferences.svelte';
 import { TitleBar } from './TitleBar';
-import Sidebar from '$lib/components/layout/Sidebar/Sidebar.svelte';
+import { Rail } from './Rail';
 import Onboarding from '$lib/components/onboarding/Onboarding.svelte';
 import InstanceDetail from '$lib/components/library/InstanceDetail.svelte';
 import { HomeView } from './HomeView';
 import Tfl from '$lib/icons/Tfl.svelte';
 import { appState } from '$lib/state/state.svelte';
-import { appearance } from '$lib/state/appearanceState.svelte';
 import { initViewportListener } from '$lib/state/viewport.svelte';
-import { handleLogout, handleOnboardingDone } from '$lib/state/accountState.svelte';
-import {
-	handleInstanceChanged,
-	instanceNav,
-	selectInstance
-} from '$lib/state/instanceState.svelte';
+import { handleOnboardingDone } from '$lib/state/accountState.svelte';
+import { handleInstanceChanged, instanceNav } from '$lib/state/instanceState.svelte';
 import { LegacyView } from './LegacyView';
 import { projectLegacyState } from './legacy.svelte';
 import { LibraryView } from './LibraryView';
@@ -34,9 +27,7 @@ import { PreferencesWorkspace, StudioWorkspace } from './WorkspacePanels';
 import { tr } from '$lib/i18n/experience';
 
 const shell = projectLegacyState(() => ({
-	instances: appState.instances.slice(),
 	selected: appState.selectedInstance,
-	user: appState.currentUser,
 	section: navigation.section,
 	loading: ui.loading,
 	onboarding: flow.needsOnboarding,
@@ -44,7 +35,6 @@ const shell = projectLegacyState(() => ({
 	initialTab: instanceNav.pendingInitialTab,
 	livingBackground: scenes.global.preset !== 'legacy',
 	overlay: Object.values(modals).some(Boolean) || contentExplorer.open,
-	particles: appearance.ambience === 'particles' && effects.current.ambient,
 	motion: effects.current.motion
 }));
 
@@ -93,27 +83,7 @@ export function AppShell() {
 				<LegacyView component={Onboarding} props={{ onDone: handleOnboardingDone }} />
 			) : (
 				<div className="app-body">
-					<div className="window-scene" aria-hidden="true">
-						<LegacyView component={LivingScene} props={{}} />
-					</div>
-					<div className="ambient-bg" aria-hidden="true">
-						{state.particles && <ParticlesBackground />}
-					</div>
-					<LegacyView
-						component={Sidebar}
-						props={{
-							instances: state.instances,
-							selected: state.selected,
-							user: state.user,
-							onSelect: selectInstance,
-							onCreate: () => openModal('createChooser'),
-							onLogout: handleLogout,
-							onOpenSettings: () => openModal('settings'),
-							onJoinServer: () => openModal('joinServer'),
-							onOpenSkinManager: () => openModal('skinManager'),
-							onInstanceContextMenu: openInstanceContextMenu
-						}}
-					/>
+					<Rail current={state.selected ? null : state.section} />
 					<main className="main-content" ref={main}>
 						{state.selected ? (
 							<LegacyView
@@ -145,28 +115,6 @@ export function AppShell() {
 					</main>
 				</div>
 			)}
-		</div>
-	);
-}
-
-// Retains the bounded CSS-only effect of the original shell.
-const particles = Array.from(
-	{ length: 12 },
-	(_, index) =>
-		({
-			'--x': `${(index * 37) % 100}%`,
-			'--y': `${(index * 23) % 90}%`,
-			'--delay': `-${index * 1.3}s`,
-			'--duration': `${12 + (index % 5)}s`
-		}) as CSSProperties
-);
-
-function ParticlesBackground() {
-	return (
-		<div className="particles-layer">
-			{particles.map((style, index) => (
-				<span key={index} style={style} />
-			))}
 		</div>
 	);
 }

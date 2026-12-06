@@ -86,7 +86,10 @@ export function LibraryView({ serversOnly = false }: { serversOnly?: boolean }) 
 	const pageTitle = serversOnly ? vr('servers') : vr('library');
 
 	return (
-		<section className="vr-page library-view tfl-workspace" aria-labelledby="library-heading">
+		<section
+			className={`vr-page library-view tfl-workspace ${serversOnly ? 'deck-servers' : 'deck-library'}`}
+			aria-labelledby="library-heading"
+		>
 			<header className="tfl-workspace-heading">
 				<h1 id="library-heading">{pageTitle}</h1>
 			</header>

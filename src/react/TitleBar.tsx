@@ -8,26 +8,19 @@ import { i18nState, t } from '$lib/i18n/index.svelte';
 import { tr } from '$lib/i18n/experience';
 import { vr } from '$lib/i18n/refresh';
 import { appState } from '$lib/state/state.svelte';
-import { openModal } from '$lib/state/uiState.svelte';
+import { openSettingsAt, openModal } from '$lib/state/uiState.svelte';
 import { serverTasks } from '$lib/state/serverTasks.svelte';
-import {
-	SIDEBAR_COLLAPSED_WIDTH,
-	SIDEBAR_EXPANDED_WIDTH,
-	isSidebarEffectiveCollapsed
-} from '$lib/state/viewport.svelte';
-import { navigation } from '$lib/visual/navigation.svelte';
 import { LegacyView } from './LegacyView';
 import { projectLegacyState } from './legacy.svelte';
 
 const titleBar = projectLegacyState(() => ({
-	location: appState.selectedInstance?.name ?? vr(navigation.section),
-	collapsed: isSidebarEffectiveCollapsed(),
+	account: appState.currentUser?.username,
 	pending: serverTasks.items.some((task) => ['preparing', 'downloading'].includes(task.status)),
 	locale: i18nState.locale
 }));
 
 export function TitleBar() {
-	const { location, collapsed, pending } = useStore(titleBar, (state) => state.value);
+	const { account, pending } = useStore(titleBar, (state) => state.value);
 	const [maximized, setMaximized] = useState(false);
 	const win = getCurrentWindow();
 
@@ -50,17 +43,19 @@ export function TitleBar() {
 	const activities = tr('Actividades', 'Activities');
 	return (
 		<div className="titlebar" data-tauri-drag-region>
-			<div
-				className={`titlebar-brand${collapsed ? ' collapsed' : ''}`}
-				data-tauri-drag-region
-				style={{ width: collapsed ? SIDEBAR_COLLAPSED_WIDTH : SIDEBAR_EXPANDED_WIDTH }}
-			>
-				<LegacyView component={Tfl} props={{ width: 19, height: 19 }} />
-				{!collapsed && <span>TFL Client</span>}
+			<div className="deck-brand" data-tauri-drag-region>
+				<LegacyView component={Tfl} props={{ width: 23, height: 23 }} />
+				<span>
+					<b>TFL</b> Client
+				</span>
 			</div>
-			<div className="titlebar-drag" data-tauri-drag-region>
-				<span className="titlebar-location">{location}</span>
-			</div>
+			<div className="titlebar-drag" data-tauri-drag-region />
+			{account && (
+				<button className="deck-account" onClick={() => openSettingsAt('accounts')}>
+					<i aria-hidden="true" />
+					{account}
+				</button>
+			)}
 			<button
 				type="button"
 				className="titlebar-search"
