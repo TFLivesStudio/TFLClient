@@ -859,6 +859,19 @@
 	.collapsed .empty > :global(svg) {
 		display: none;
 	}
+	/* Leave a scrollable instance list when all six routes and account actions fit in a short window. */
+	@media (max-height: 680px) {
+		.sidebar.collapsed {
+			gap: 8px;
+		}
+		.collapsed .home-btn,
+		.collapsed .section-label-actions :global(.tfl-icon-btn),
+		.collapsed .user-profile,
+		.collapsed .user-actions :global(.tfl-icon-btn) {
+			height: 34px;
+			min-height: 34px;
+		}
+	}
 	/* The sibling edge tab deliberately escapes only the exterior wrapper. */
 	.sidebar-shell > :global(.tfl-tooltip-wrap) {
 		position: absolute;
