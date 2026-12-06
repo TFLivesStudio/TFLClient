@@ -1,0 +1,35 @@
+{
+	"$schema": "https://schema.tauri.app/config/2",
+	"identifier": "com.tflives.tflclient.preview",
+	"app": {
+		"windows": [
+			{
+				"title": "TFL Client Preview",
+				"width": 1100,
+				"height": 700,
+				"minWidth": 800,
+				"minHeight": 600,
+				"decorations": false,
+				"visible": false
+			}
+		],
+		"security": {
+			"assetProtocol": {
+				"scope": {
+					"allow": [
+						"$LOCALDATA/TFLClient-Preview/.TFLClient/instances/*/icon.*",
+						"$LOCALDATA/TFLClient-Preview/.TFLClient/instances/*/screenshots/*",
+						"$LOCALDATA/TFLClient-Preview/.TFLClient/shared/appearance/*",
+						"$LOCALDATA/TFLClient-Preview/.TFLClient/shared/appearance/scenes/*"
+					],
+					"deny": ["$LOCALDATA/TFLClient-Preview/.TFLClient/settings/**"]
+				}
+			}
+		}
+	},
+	"plugins": {
+		"updater": {
+			"endpoints": []
+		}
+	}
+}

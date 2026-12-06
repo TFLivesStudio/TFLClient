@@ -1,0 +1,56 @@
+name: TFL Client Windows Preview
+on:
+  push:
+    branches: [feat/frontend-reimagined]
+    paths:
+      - .github/workflows/frontend-windows-preview.yml
+      - src-tauri/tauri.preview.conf.json
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    if: github.ref_name == 'feat/frontend-reimagined'
+    runs-on: windows-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-rust
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: '1.4.5'
+      - run: bun install --frozen-lockfile
+      - run: bun run check
+      - run: bun scripts/build-mcp-sidecar.mjs --review
+      - name: Compile the Windows preview
+        run: bunx tauri build --no-bundle --config src-tauri/tauri.review.conf.json --config src-tauri/tauri.preview.conf.json -- --profile review --locked
+      - name: Assemble portable package
+        shell: pwsh
+        run: |
+          $preview = New-Item -ItemType Directory -Path 'TFLClient-Preview'
+          Copy-Item 'target/review/tflclient.exe' $preview
+          Copy-Item 'target/review/tflclient-mcp.exe' $preview
+          Copy-Item 'src-tauri/resources/instance-icons' $preview -Recurse
+          Copy-Item 'src-tauri/resources/mcp-licenses' $preview -Recurse
+          Set-Content -Path (Join-Path $preview 'Abrir TFL Client Preview.cmd') -Encoding Ascii -Value @'
+          @echo off
+          setlocal
+          set "TFL_DATA_DIR=%LOCALAPPDATA%\TFLClient-Preview"
+          if not exist "%TFL_DATA_DIR%" mkdir "%TFL_DATA_DIR%" || exit /b 1
+          start "" "%~dp0tflclient.exe"
+          '@
+          Set-Content -Path (Join-Path $preview 'LEEME.txt') -Encoding utf8 -Value @'
+          Extrae todo el ZIP y abre Abrir TFL Client Preview.cmd.
+          La vista previa guarda su perfil en %LOCALAPPDATA%\TFLClient-Preview.
+          Puedes comenzar con una cuenta local para probar la interfaz.
+          '@
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: TFLClient-Preview-Windows-x64
+          path: TFLClient-Preview/
+          if-no-files-found: error
+          retention-days: 7
