@@ -20,6 +20,7 @@
 	import WallpaperSettings from './WallpaperSettings.svelte';
 	import LaunchSettings from './LaunchSettings.svelte';
 
+	import { navigate } from '$lib/visual/navigation.svelte';
 	import { modalFocus } from '$lib/visual/modalFocus';
 	import { onMount, tick } from 'svelte';
 	import { convertFileSrc } from '@tauri-apps/api/core';
@@ -75,7 +76,7 @@
 	} from 'lucide-svelte';
 	import InfoTooltip from '$lib/components/ui/InfoTooltip.svelte';
 
-	let { onClose }: { onClose: () => void } = $props();
+	let { onClose, workspace = false }: { onClose: () => void; workspace?: boolean } = $props();
 
 	let tab = $state<SettingsPage>('general');
 	const icons = {
@@ -472,421 +473,437 @@
 	}
 </script>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && onClose()} />
+<svelte:window onkeydown={(e) => !workspace && e.key === 'Escape' && onClose()} />
 
-<div
-	class="overlay"
-	onclick={onClose}
-	onkeydown={(e) => e.key === 'Escape' && onClose()}
-	role="button"
-	tabindex="-1"
->
-	<div
-		class="panel settings-refresh"
-		onclick={(e) => e.stopPropagation()}
-		onkeydown={(e) => e.stopPropagation()}
-		role="dialog"
-		use:modalFocus={onClose}
-		aria-modal="true"
-		tabindex="-1"
-	>
-		<div class="panel-header">
-			<h2>{t('settings.title')}</h2>
-			<div
-				class="experience-switch"
-				role="group"
-				aria-label={tr('Modo del launcher', 'Launcher mode')}
-			>
-				{#each ['simple', 'advanced'] as mode (mode)}<button
-						type="button"
-						aria-pressed={experience.mode === mode}
-						disabled={experienceStatus.saving}
-						onclick={() => setExperienceMode(mode as 'simple' | 'advanced')}
-						>{mode === 'simple' ? 'Simple' : tr('Avanzado', 'Advanced')}</button
-					>{/each}
-			</div>
-			<button type="button" class="close-btn" onclick={onClose} aria-label={t('settings.close')}>
-				<X size={16} />
-			</button>
-		</div>
-
-		<nav class="panel-tabs" aria-label={t('settings.title')}>
-			<label class="settings-search" data-search-control
-				><Search size={14} /><input
-					type="search"
-					bind:value={settingsQuery}
-					placeholder={tr('Buscar…', 'Search…')}
-					aria-label={tr('Buscar ajustes', 'Search settings')}
-				/></label
-			>
-			{#each pages as page (page.id)}{@const Icon = icons[page.id]}<button
+{#snippet content()}
+	<div class="panel-header">
+		<h2>{t('settings.title')}</h2>
+		<div
+			class="experience-switch"
+			role="group"
+			aria-label={tr('Modo del launcher', 'Launcher mode')}
+		>
+			{#each ['simple', 'advanced'] as mode (mode)}<button
 					type="button"
-					class="ptab"
-					class:active={tab === page.id && !settingsQuery.trim()}
-					aria-current={tab === page.id && !settingsQuery.trim() ? 'page' : undefined}
-					onclick={() => {
-						settingsQuery = '';
-						returnQuery = '';
-						selectTab(page.id);
-					}}><Icon size={16} />{tr(...page.label)}</button
+					aria-pressed={experience.mode === mode}
+					disabled={experienceStatus.saving}
+					onclick={() => setExperienceMode(mode as 'simple' | 'advanced')}
+					>{mode === 'simple' ? 'Simple' : tr('Avanzado', 'Advanced')}</button
 				>{/each}
-		</nav>
-		<div class="panel-body">
-			{#if experienceStatus.error || settingsSaveStatus.error}<p role="alert">
-					{experienceStatus.error || settingsSaveStatus.error}
-				</p>{:else if settingsSaveStatus.pending}<p class="hint" role="status">
-					{tr('Guardando…', 'Saving…')}
-				</p>{/if}
-			{#if settingsQuery.trim()}
-				<header class="settings-page-heading">
-					<h3>{tr('Resultados de búsqueda', 'Search results')}</h3>
-					<p>
-						{results.length} · {tr(
-							'Cada resultado abre la opción exacta.',
-							'Each result opens the exact setting.'
-						)}
-					</p>
-				</header>
-				<div class="settings-results">
-					{#each results as result (result.id)}<button
-							type="button"
-							class="settings-result"
-							onclick={() => jump(result.id)}
-							><small>{tr(...PAGES.find((p) => p.id === result.page)!.label)}</small><strong
-								>{tr(result.label[0], result.label[1])}</strong
-							><span>{tr('Abrir opción', 'Open setting')} →</span></button
-						>{:else}<p role="status">
-							{tr(
-								'No encontramos esa opción. Prueba «memoria», «fondo» o «colores».',
-								'No matching option. Try “memory”, “background” or “colors”.'
-							)}
-						</p>{/each}
-				</div>
-			{:else}
-				{#if returnQuery}<button
+		</div>
+		{#if !workspace}<button
+				type="button"
+				class="close-btn"
+				onclick={onClose}
+				aria-label={t('settings.close')}
+			>
+				<X size={16} />
+			</button>{/if}
+	</div>
+
+	<nav class="panel-tabs" aria-label={t('settings.title')}>
+		<label class="settings-search" data-search-control
+			><Search size={14} /><input
+				type="search"
+				bind:value={settingsQuery}
+				placeholder={tr('Buscar…', 'Search…')}
+				aria-label={tr('Buscar ajustes', 'Search settings')}
+			/></label
+		>
+		{#each pages as page (page.id)}{@const Icon = icons[page.id]}<button
+				type="button"
+				class="ptab"
+				class:active={tab === page.id && !settingsQuery.trim()}
+				aria-current={tab === page.id && !settingsQuery.trim() ? 'page' : undefined}
+				onclick={() => {
+					settingsQuery = '';
+					returnQuery = '';
+					selectTab(page.id);
+				}}><Icon size={16} />{tr(...page.label)}</button
+			>{/each}
+	</nav>
+	<div class="panel-body">
+		{#if experienceStatus.error || settingsSaveStatus.error}<p role="alert">
+				{experienceStatus.error || settingsSaveStatus.error}
+			</p>{:else if settingsSaveStatus.pending}<p class="hint" role="status">
+				{tr('Guardando…', 'Saving…')}
+			</p>{/if}
+		{#if settingsQuery.trim()}
+			<header class="settings-page-heading">
+				<h3>{tr('Resultados de búsqueda', 'Search results')}</h3>
+				<p>
+					{results.length} · {tr(
+						'Cada resultado abre la opción exacta.',
+						'Each result opens the exact setting.'
+					)}
+				</p>
+			</header>
+			<div class="settings-results">
+				{#each results as result (result.id)}<button
 						type="button"
-						class="return-search"
-						onclick={() => {
-							settingsQuery = returnQuery;
-							returnQuery = '';
-						}}>← {tr('Volver a resultados', 'Back to results')} · {returnQuery}</button
-					>{/if}
-				<header class="settings-page-heading">
-					<h3>{tr(...currentPage.label)}</h3>
-					<p>{tr(...currentPage.description)}</p>
-				</header>
-				{#if tab === 'general'}<SettingGroup id="language"><LanguagePicker /></SettingGroup
-					><SettingGroup id="storage"
-						><section>
-							<span class="section-label">{t('settings.storage.label')}</span>
-							<button
-								type="button"
-								class="save-btn"
-								disabled={clearingCache}
-								onclick={handleClearCache}
-							>
-								{#if clearingCache}<Loader2 size={13} class="spin" />{:else}<Trash2
-										size={13}
-									/>{/if}
-								{t('settings.storage.clearCache')}
-							</button>
-							{#if cacheClearedMsg}<p class="hint">{cacheClearedMsg}</p>{/if}
-						</section></SettingGroup
-					>{:else if tab === 'appearance'}<AppearanceSettings
-						onQuality={handleQuality}
-						onTheme={setTheme}
-						onSurface={applySurface}
-						onAccent={applyAccent}
-						onFont={applyFont}
-						onDensity={applyDensity}
-						onCards={applyCardStyle}
-						{font}
-						{surface}
-						{density}
-						cards={cardStyle}
-					/>
-				{:else if tab === 'scenes'}<SceneSettings
-						><WallpaperSettings
-							{ambience}
-							{wallpaper}
-							{customWallpaperUrl}
-							{customWallpaperBusy}
-							{customWallpaperError}
-							{applyAmbience}
-							{applyWallpaper}
-							{selectCustomWallpaper}
-							{pickCustomWallpaper}
-						/></SceneSettings
-					>
-				{:else if tab === 'addons'}<AddonSettings />
-				{:else if tab === 'game'}<SettingGroup id="ram"
-						><section>
-							<span class="section-label">
-								{t('settings.ram.label')}
-								{#if ramTotal}<span class="ram-total"
-										>{t('settings.ram.detected', { gb: Math.round(ramTotal / 1024) })}</span
-									>{/if}
-							</span>
-							<div class="ram-row">
-								<label>
-									{t('settings.ram.min')}
-									<input
-										type="number"
-										bind:value={minRam}
-										oninput={scheduleRam}
-										min="512"
-										step="256"
-									/>
-								</label>
-								<label>
-									{t('settings.ram.max')}
-									<input
-										type="number"
-										bind:value={maxRam}
-										oninput={scheduleRam}
-										min="512"
-										step="256"
-									/>
-								</label>
-							</div>
-							<p class="hint">
-								{tr(
-									'La RAM residente del sistema también necesita espacio. Los ajustes de cada instancia pueden reemplazar estos valores.',
-									'Leave memory available for the operating system. Individual instance settings can override these values.'
-								)}
-							</p>
-							<label class="ram-slider"
-								>{tr('Límite máximo (MB)', 'Maximum limit (MB)')}<input
-									type="range"
-									min="512"
-									max={Math.max(ramTotal ?? 16384, maxRam)}
-									step="256"
-									bind:value={maxRam}
-									oninput={scheduleRam}
-								/><output>{maxRam} MB</output></label
-							>{#if ramMessage}<p role="status" class="hint">
-									{ramMessage}
-								</p>{/if}{#if experience.mode === 'advanced'}<button
-									type="button"
-									class="save-btn"
-									disabled={savingRam}
-									onclick={saveRam}
-								>
-									<Check size={13} />
-									{t('settings.ram.save')}
-								</button>{/if}
-						</section></SettingGroup
-					><SettingGroup id="multi-instance"
-						><section>
-							<span class="section-label">
-								{t('settings.multiInstance.label')}
-								<InfoTooltip text={t('settings.multiInstance.hint')} />
-							</span>
-							<button
-								type="button"
-								class="choice auto-update-toggle"
-								class:active={!appState.settings?.multi_instance_warning_dismissed}
-								onclick={toggleMultiInstanceWarning}
-							>
-								{appState.settings?.multi_instance_warning_dismissed
-									? t('settings.multiInstance.off')
-									: t('settings.multiInstance.on')}
-							</button>
-						</section></SettingGroup
-					><LaunchSettings
-						statuses={javaStatuses}
-						onSaved={loadJava}
-					/>{:else if tab === 'accounts'}<SettingGroup id="accounts"
-						><section>
-							<span class="section-label">{t('settings.accounts.saved')}</span>
-							<div class="accounts-list">
-								{#each users as u (u.uuid)}
-									<div class="account-row" class:active={appState.currentUser?.uuid === u.uuid}>
-										<div class="account-info">
-											<span class="account-name">{u.username}</span>
-											<span class="account-type"
-												>{u.user_type === 'Cracked'
-													? tr('Cuenta offline', 'Offline account')
-													: u.user_type}{#if u.user_type === 'Microsoft'}
-													· {sessionStates[u.uuid] === 'memory'
-														? authText('Sesión temporal', 'Temporary session')
-														: sessionStates[u.uuid] === 'protected'
-															? authText('Sesión protegida', 'Protected session')
-															: authText('Revisar sesión', 'Review session')}{/if}</span
-											>
-										</div>
-										{#if u.user_type === 'Microsoft'}<button
-												type="button"
-												class="mini-btn"
-												disabled={accountBusy || showMicrosoft}
-												onclick={() => handleAddMicrosoft(u.uuid)}
-												>{authText('Renovar sesión', 'Sign in again')}</button
-											>{/if}
-										{#if appState.currentUser?.uuid !== u.uuid}
-											<button
-												type="button"
-												class="mini-btn"
-												disabled={accountBusy}
-												onclick={() => handleSwitch(u.uuid)}
-											>
-												{t('settings.accounts.use')}
-											</button>
-										{:else}
-											<span class="active-tag">{t('settings.accounts.active')}</span>
-										{/if}
-										<button
-											type="button"
-											class="mini-icon-btn"
-											disabled={accountBusy}
-											onclick={() => handleRemove(u.uuid)}
-											aria-label={t('settings.accounts.remove')}
-										>
-											<Trash2 size={13} />
-										</button>
-									</div>
-								{/each}
-							</div>
-						</section></SettingGroup
-					><SettingGroup id="account-microsoft"
-						><section>
-							<span class="section-label">{t('settings.accounts.addMicrosoft')}</span>
-							{#if showMicrosoft}
-								{#key reauthUuid}<MicrosoftSignIn
-										expectedUuid={reauthUuid}
-										onDone={microsoftConnected}
-										onCancel={() => (showMicrosoft = false)}
-									/>{/key}
-							{:else}
-								<button type="button" class="mini-btn ms-btn" onclick={() => handleAddMicrosoft()}
-									><Gamepad2 size={16} />{t('settings.accounts.startMicrosoft')}</button
-								>
-							{/if}
-						</section></SettingGroup
-					><SettingGroup id="account-offline"
-						><section>
-							<span class="section-label">{t('settings.accounts.addOffline')}</span>
-							<div class="add-account-row">
-								<input
-									type="text"
-									bind:value={newOfflineName}
-									placeholder={t('onboarding.usernameLabel')}
-									maxlength="16"
-								/>
-								<button
-									type="button"
-									class="mini-btn"
-									disabled={accountBusy || !newOfflineName.trim()}
-									onclick={handleAddOffline}
-								>
-									<Plus size={13} />
-								</button>
-							</div>
-							<p class="hint">{t('onboarding.offlineHint')}</p>
-						</section></SettingGroup
-					><SettingGroup
-						id="account-skin"
-						hint={tr(
-							'Abre el estudio para ver la skin de tu cuenta activa y gestionar las opciones disponibles.',
-							'Open the studio to view your active account skin and manage available options.'
+						class="settings-result"
+						onclick={() => jump(result.id)}
+						><small>{tr(...PAGES.find((p) => p.id === result.page)!.label)}</small><strong
+							>{tr(result.label[0], result.label[1])}</strong
+						><span>{tr('Abrir opción', 'Open setting')} →</span></button
+					>{:else}<p role="status">
+						{tr(
+							'No encontramos esa opción. Prueba «memoria», «fondo» o «colores».',
+							'No matching option. Try “memory”, “background” or “colors”.'
 						)}
-						><button
+					</p>{/each}
+			</div>
+		{:else}
+			{#if returnQuery}<button
+					type="button"
+					class="return-search"
+					onclick={() => {
+						settingsQuery = returnQuery;
+						returnQuery = '';
+					}}>← {tr('Volver a resultados', 'Back to results')} · {returnQuery}</button
+				>{/if}
+			<header class="settings-page-heading">
+				<h3>{tr(...currentPage.label)}</h3>
+				<p>{tr(...currentPage.description)}</p>
+			</header>
+			{#if tab === 'general'}<SettingGroup id="language"><LanguagePicker /></SettingGroup
+				><SettingGroup id="storage"
+					><section>
+						<span class="section-label">{t('settings.storage.label')}</span>
+						<button
 							type="button"
 							class="save-btn"
-							onclick={() => {
-								onClose();
-								openModal('skinManager');
-							}}>{tr('Abrir estudio de skins', 'Open skin studio')}</button
-						></SettingGroup
-					>{:else if tab === 'console'}<ConsoleSettings
-					/>{:else if tab === 'integrations'}<IntegrationsSettings
-					/>{:else if tab === 'updates'}<SettingGroup id="updates"
-						><section>
-							<span class="section-label">
-								{t('settings.updates.label')}
-								<InfoTooltip text={t('settings.updates.hint')} />
-							</span>
-							<button
-								type="button"
-								class="choice auto-update-toggle"
-								class:active={appState.settings?.auto_updates}
-								onclick={toggleAutoUpdates}
-							>
-								{appState.settings?.auto_updates
-									? t('settings.updates.autoEnabled')
-									: t('settings.updates.autoDisabled')}
-							</button>
-							<button
-								type="button"
-								class="choice auto-update-toggle"
-								class:active={appState.settings?.beta_updates}
-								onclick={toggleBetaUpdates}
-							>
-								{appState.settings?.beta_updates
-									? t('settings.updates.betaEnabled')
-									: t('settings.updates.betaDisabled')}
-							</button>
-							<p class="hint">{t('settings.updates.betaHint')}</p>
-							<p class="hint">
-								{t('settings.updates.currentVersion', { version: formatVersion(__APP_VERSION__) })}
-							</p>
-							<button
+							disabled={clearingCache}
+							onclick={handleClearCache}
+						>
+							{#if clearingCache}<Loader2 size={13} class="spin" />{:else}<Trash2 size={13} />{/if}
+							{t('settings.storage.clearCache')}
+						</button>
+						{#if cacheClearedMsg}<p class="hint">{cacheClearedMsg}</p>{/if}
+					</section></SettingGroup
+				>{:else if tab === 'appearance'}<AppearanceSettings
+					onQuality={handleQuality}
+					onTheme={setTheme}
+					onSurface={applySurface}
+					onAccent={applyAccent}
+					onFont={applyFont}
+					onDensity={applyDensity}
+					onCards={applyCardStyle}
+					{font}
+					{surface}
+					{density}
+					cards={cardStyle}
+				/>
+			{:else if tab === 'scenes'}<SceneSettings
+					><WallpaperSettings
+						{ambience}
+						{wallpaper}
+						{customWallpaperUrl}
+						{customWallpaperBusy}
+						{customWallpaperError}
+						{applyAmbience}
+						{applyWallpaper}
+						{selectCustomWallpaper}
+						{pickCustomWallpaper}
+					/></SceneSettings
+				>
+			{:else if tab === 'addons'}<AddonSettings />
+			{:else if tab === 'game'}<SettingGroup id="ram"
+					><section>
+						<span class="section-label">
+							{t('settings.ram.label')}
+							{#if ramTotal}<span class="ram-total"
+									>{t('settings.ram.detected', { gb: Math.round(ramTotal / 1024) })}</span
+								>{/if}
+						</span>
+						<div class="ram-row">
+							<label>
+								{t('settings.ram.min')}
+								<input
+									type="number"
+									bind:value={minRam}
+									oninput={scheduleRam}
+									min="512"
+									step="256"
+								/>
+							</label>
+							<label>
+								{t('settings.ram.max')}
+								<input
+									type="number"
+									bind:value={maxRam}
+									oninput={scheduleRam}
+									min="512"
+									step="256"
+								/>
+							</label>
+						</div>
+						<p class="hint">
+							{tr(
+								'La RAM residente del sistema también necesita espacio. Los ajustes de cada instancia pueden reemplazar estos valores.',
+								'Leave memory available for the operating system. Individual instance settings can override these values.'
+							)}
+						</p>
+						<label class="ram-slider"
+							>{tr('Límite máximo (MB)', 'Maximum limit (MB)')}<input
+								type="range"
+								min="512"
+								max={Math.max(ramTotal ?? 16384, maxRam)}
+								step="256"
+								bind:value={maxRam}
+								oninput={scheduleRam}
+							/><output>{maxRam} MB</output></label
+						>{#if ramMessage}<p role="status" class="hint">
+								{ramMessage}
+							</p>{/if}{#if experience.mode === 'advanced'}<button
 								type="button"
 								class="save-btn"
-								disabled={!canStartCheck(updateState)}
-								onclick={handleCheckForUpdate}
+								disabled={savingRam}
+								onclick={saveRam}
 							>
-								{#if updateState.phase === 'checking'}
-									<Loader2 size={13} class="spin" />
-								{:else}
-									<RefreshCw size={13} />
-								{/if}
-								{t('settings.updates.check')}
+								<Check size={13} />
+								{t('settings.ram.save')}
+							</button>{/if}
+					</section></SettingGroup
+				><SettingGroup id="multi-instance"
+					><section>
+						<span class="section-label">
+							{t('settings.multiInstance.label')}
+							<InfoTooltip text={t('settings.multiInstance.hint')} />
+						</span>
+						<button
+							type="button"
+							class="choice auto-update-toggle"
+							class:active={!appState.settings?.multi_instance_warning_dismissed}
+							onclick={toggleMultiInstanceWarning}
+						>
+							{appState.settings?.multi_instance_warning_dismissed
+								? t('settings.multiInstance.off')
+								: t('settings.multiInstance.on')}
+						</button>
+					</section></SettingGroup
+				><LaunchSettings
+					statuses={javaStatuses}
+					onSaved={loadJava}
+				/>{:else if tab === 'accounts'}<SettingGroup id="accounts"
+					><section>
+						<span class="section-label">{t('settings.accounts.saved')}</span>
+						<div class="accounts-list">
+							{#each users as u (u.uuid)}
+								<div class="account-row" class:active={appState.currentUser?.uuid === u.uuid}>
+									<div class="account-info">
+										<span class="account-name">{u.username}</span>
+										<span class="account-type"
+											>{u.user_type === 'Cracked'
+												? tr('Cuenta offline', 'Offline account')
+												: u.user_type}{#if u.user_type === 'Microsoft'}
+												· {sessionStates[u.uuid] === 'memory'
+													? authText('Sesión temporal', 'Temporary session')
+													: sessionStates[u.uuid] === 'protected'
+														? authText('Sesión protegida', 'Protected session')
+														: authText('Revisar sesión', 'Review session')}{/if}</span
+										>
+									</div>
+									{#if u.user_type === 'Microsoft'}<button
+											type="button"
+											class="mini-btn"
+											disabled={accountBusy || showMicrosoft}
+											onclick={() => handleAddMicrosoft(u.uuid)}
+											>{authText('Renovar sesión', 'Sign in again')}</button
+										>{/if}
+									{#if appState.currentUser?.uuid !== u.uuid}
+										<button
+											type="button"
+											class="mini-btn"
+											disabled={accountBusy}
+											onclick={() => handleSwitch(u.uuid)}
+										>
+											{t('settings.accounts.use')}
+										</button>
+									{:else}
+										<span class="active-tag">{t('settings.accounts.active')}</span>
+									{/if}
+									<button
+										type="button"
+										class="mini-icon-btn"
+										disabled={accountBusy}
+										onclick={() => handleRemove(u.uuid)}
+										aria-label={t('settings.accounts.remove')}
+									>
+										<Trash2 size={13} />
+									</button>
+								</div>
+							{/each}
+						</div>
+					</section></SettingGroup
+				><SettingGroup id="account-microsoft"
+					><section>
+						<span class="section-label">{t('settings.accounts.addMicrosoft')}</span>
+						{#if showMicrosoft}
+							{#key reauthUuid}<MicrosoftSignIn
+									expectedUuid={reauthUuid}
+									onDone={microsoftConnected}
+									onCancel={() => (showMicrosoft = false)}
+								/>{/key}
+						{:else}
+							<button type="button" class="mini-btn ms-btn" onclick={() => handleAddMicrosoft()}
+								><Gamepad2 size={16} />{t('settings.accounts.startMicrosoft')}</button
+							>
+						{/if}
+					</section></SettingGroup
+				><SettingGroup id="account-offline"
+					><section>
+						<span class="section-label">{t('settings.accounts.addOffline')}</span>
+						<div class="add-account-row">
+							<input
+								type="text"
+								bind:value={newOfflineName}
+								placeholder={t('onboarding.usernameLabel')}
+								maxlength="16"
+							/>
+							<button
+								type="button"
+								class="mini-btn"
+								disabled={accountBusy || !newOfflineName.trim()}
+								onclick={handleAddOffline}
+							>
+								<Plus size={13} />
 							</button>
-
-							{#if updateState.phase === 'none' && updateState.upToDate}
-								<p class="hint">{t('settings.updates.upToDate')}</p>
+						</div>
+						<p class="hint">{t('onboarding.offlineHint')}</p>
+					</section></SettingGroup
+				><SettingGroup
+					id="account-skin"
+					hint={tr(
+						'Abre el estudio para ver la skin de tu cuenta activa y gestionar las opciones disponibles.',
+						'Open the studio to view your active account skin and manage available options.'
+					)}
+					><button
+						type="button"
+						class="save-btn"
+						onclick={() => {
+							if (workspace) navigate('studio');
+							else {
+								onClose();
+								openModal('skinManager');
+							}
+						}}>{tr('Abrir estudio de skins', 'Open skin studio')}</button
+					></SettingGroup
+				>{:else if tab === 'console'}<ConsoleSettings
+				/>{:else if tab === 'integrations'}<IntegrationsSettings
+				/>{:else if tab === 'updates'}<SettingGroup id="updates"
+					><section>
+						<span class="section-label">
+							{t('settings.updates.label')}
+							<InfoTooltip text={t('settings.updates.hint')} />
+						</span>
+						<button
+							type="button"
+							class="choice auto-update-toggle"
+							class:active={appState.settings?.auto_updates}
+							onclick={toggleAutoUpdates}
+						>
+							{appState.settings?.auto_updates
+								? t('settings.updates.autoEnabled')
+								: t('settings.updates.autoDisabled')}
+						</button>
+						<button
+							type="button"
+							class="choice auto-update-toggle"
+							class:active={appState.settings?.beta_updates}
+							onclick={toggleBetaUpdates}
+						>
+							{appState.settings?.beta_updates
+								? t('settings.updates.betaEnabled')
+								: t('settings.updates.betaDisabled')}
+						</button>
+						<p class="hint">{t('settings.updates.betaHint')}</p>
+						<p class="hint">
+							{t('settings.updates.currentVersion', { version: formatVersion(__APP_VERSION__) })}
+						</p>
+						<button
+							type="button"
+							class="save-btn"
+							disabled={!canStartCheck(updateState)}
+							onclick={handleCheckForUpdate}
+						>
+							{#if updateState.phase === 'checking'}
+								<Loader2 size={13} class="spin" />
+							{:else}
+								<RefreshCw size={13} />
 							{/if}
+							{t('settings.updates.check')}
+						</button>
 
-							{#if updateState.phase === 'available'}
-								<p class="hint">
-									{t('settings.updates.available', {
-										version: formatVersion(updateState.version ?? '')
-									})}
-								</p>
-								<button type="button" class="save-btn" onclick={downloadUpdate}>
-									<Download size={13} />
-									{t('settings.updates.download')}
-								</button>
-							{:else if updateState.phase === 'downloading'}
-								<p class="hint">
-									{updatePercent === null
-										? t('settings.updates.downloadingUnknown')
-										: t('settings.updates.downloading', { percent: updatePercent })}
-								</p>
-							{:else if updateState.phase === 'downloaded'}
-								<p class="hint">
-									{t('settings.updates.ready', {
-										version: formatVersion(updateState.version ?? '')
-									})}
-								</p>
-								<button type="button" class="save-btn" onclick={installDownloadedUpdate}>
-									<RefreshCw size={13} />
-									{t('settings.updates.restart')}
-								</button>
-							{:else if updateState.phase === 'installing'}
-								<p class="hint">{t('settings.updates.installing')}</p>
-							{:else if updateState.phase === 'error' && updateState.error}
-								<p class="error">{updateState.error.message}</p>
-								<button type="button" class="save-btn" onclick={retryUpdate}>
-									<RefreshCw size={13} />
-									{t('settings.updates.retry')}
-								</button>
-							{/if}
-						</section></SettingGroup
-					>{/if}{#if settingsError}<p class="error" role="alert">{settingsError}</p>{/if}{/if}
+						{#if updateState.phase === 'none' && updateState.upToDate}
+							<p class="hint">{t('settings.updates.upToDate')}</p>
+						{/if}
+
+						{#if updateState.phase === 'available'}
+							<p class="hint">
+								{t('settings.updates.available', {
+									version: formatVersion(updateState.version ?? '')
+								})}
+							</p>
+							<button type="button" class="save-btn" onclick={downloadUpdate}>
+								<Download size={13} />
+								{t('settings.updates.download')}
+							</button>
+						{:else if updateState.phase === 'downloading'}
+							<p class="hint">
+								{updatePercent === null
+									? t('settings.updates.downloadingUnknown')
+									: t('settings.updates.downloading', { percent: updatePercent })}
+							</p>
+						{:else if updateState.phase === 'downloaded'}
+							<p class="hint">
+								{t('settings.updates.ready', {
+									version: formatVersion(updateState.version ?? '')
+								})}
+							</p>
+							<button type="button" class="save-btn" onclick={installDownloadedUpdate}>
+								<RefreshCw size={13} />
+								{t('settings.updates.restart')}
+							</button>
+						{:else if updateState.phase === 'installing'}
+							<p class="hint">{t('settings.updates.installing')}</p>
+						{:else if updateState.phase === 'error' && updateState.error}
+							<p class="error">{updateState.error.message}</p>
+							<button type="button" class="save-btn" onclick={retryUpdate}>
+								<RefreshCw size={13} />
+								{t('settings.updates.retry')}
+							</button>
+						{/if}
+					</section></SettingGroup
+				>{/if}{#if settingsError}<p class="error" role="alert">{settingsError}</p>{/if}{/if}
+	</div>
+{/snippet}
+
+{#if workspace}
+	<section class="panel settings-refresh workspace-panel" aria-label={t('settings.title')}>
+		{@render content()}
+	</section>
+{:else}
+	<div
+		class="overlay"
+		onclick={onClose}
+		onkeydown={(e) => e.key === 'Escape' && onClose()}
+		role="button"
+		tabindex="-1"
+	>
+		<div
+			class="panel settings-refresh"
+			onclick={(e) => e.stopPropagation()}
+			onkeydown={(e) => e.stopPropagation()}
+			role="dialog"
+			use:modalFocus={onClose}
+			aria-modal="true"
+			tabindex="-1"
+		>
+			{@render content()}
 		</div>
 	</div>
-</div>
+{/if}
 
 {#if showBetaWarning}
 	<ConfirmDialog
@@ -1395,5 +1412,32 @@
 	}
 	.panel-body > :global(.setting-group) {
 		margin-bottom: 26px;
+	}
+
+	.panel.workspace-panel {
+		width: auto;
+		max-width: none;
+		min-width: 0;
+		box-shadow: none;
+		background: var(--surface-elevated);
+		border-color: var(--border);
+	}
+
+	.settings-refresh.workspace-panel {
+		margin: 16px;
+		height: calc(100dvh - var(--titlebar-height) - 32px);
+		grid-template-columns: clamp(154px, 19vw, 204px) minmax(0, 1fr);
+	}
+	.workspace-panel .panel-header {
+		padding: 14px 20px;
+	}
+	.workspace-panel .panel-tabs {
+		padding: 12px;
+	}
+	.workspace-panel .ptab {
+		padding: 9px;
+	}
+	.workspace-panel .panel-body {
+		padding: clamp(14px, 2.2vw, 27px);
 	}
 </style>

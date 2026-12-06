@@ -20,7 +20,7 @@
 	import type { MojangProfile } from '$lib/types/types';
 	import { X, Upload, RotateCcw, Loader2, Ban } from 'lucide-svelte';
 
-	let { onClose }: { onClose: () => void } = $props();
+	let { onClose, workspace = false }: { onClose: () => void; workspace?: boolean } = $props();
 
 	let loadedProfile = $state<{ uuid: string; profile: MojangProfile } | null>(null);
 	const profile = $derived(
@@ -156,196 +156,207 @@
 	}
 </script>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && onClose()} />
+<svelte:window onkeydown={(e) => !workspace && e.key === 'Escape' && onClose()} />
 
-<div
-	class="overlay"
-	onclick={onClose}
-	onkeydown={(e) => e.key === 'Escape' && onClose()}
-	role="button"
-	tabindex="-1"
->
-	<div
-		class="panel studio-refresh"
-		onclick={(e) => e.stopPropagation()}
-		onkeydown={(e) => e.stopPropagation()}
-		role="dialog"
-		use:modalFocus={onClose}
-		aria-modal="true"
-		tabindex="-1"
-	>
-		<div class="panel-header">
-			<h2>{vr('studio')}</h2>
-			<button type="button" class="close-btn" onclick={onClose} aria-label={t('settings.close')}>
+{#snippet content()}
+	<div class="panel-header">
+		<h2>{vr('studio')}</h2>
+		{#if !workspace}<button
+				type="button"
+				class="close-btn"
+				onclick={onClose}
+				aria-label={t('settings.close')}
+			>
 				<X size={16} />
-			</button>
-		</div>
+			</button>{/if}
+	</div>
 
-		<div class="studio-layout">
-			<div class="viewer-row">
-				<div
-					class="viewer-wrap"
-					class:account-offline={appState.currentUser?.user_type === 'Cracked'}
-				>
-					{#if appState.currentUser}
-						{#key appState.currentUser.uuid}
-							<SkinViewer3D
-								width={280}
-								height={360}
-								zoom={0.85}
-								skinUrl={skinLoadError
-									? '/skins/steve.png'
-									: (activeSkin?.url ?? '/skins/steve.png')}
-								model={!skinLoadError && activeSkin?.variant === 'SLIM' ? 'slim' : 'default'}
-								capeUrl={activeCape?.url ?? null}
-								onSkinError={() => (skinLoadError = true)}
-							/>
-						{/key}
-					{/if}
-					{#if loading}
-						<div class="viewer-loading"><Loader2 size={20} class="spin" /></div>
-					{/if}
-				</div>
-				{#if skinLoadError}
-					<p class="hint viewer-hint error">{t('skinManager.skinLoadError')}</p>
-				{:else}
-					<p class="hint viewer-hint">{vr('skinPreviewHint')}</p>
+	<div class="studio-layout">
+		<div class="viewer-row">
+			<div
+				class="viewer-wrap"
+				class:account-offline={appState.currentUser?.user_type === 'Cracked'}
+			>
+				{#if appState.currentUser}
+					{#key appState.currentUser.uuid}
+						<SkinViewer3D
+							width={280}
+							height={360}
+							zoom={0.85}
+							skinUrl={skinLoadError ? '/skins/steve.png' : (activeSkin?.url ?? '/skins/steve.png')}
+							model={!skinLoadError && activeSkin?.variant === 'SLIM' ? 'slim' : 'default'}
+							capeUrl={activeCape?.url ?? null}
+							onSkinError={() => (skinLoadError = true)}
+						/>
+					{/key}
+				{/if}
+				{#if loading}
+					<div class="viewer-loading"><Loader2 size={20} class="spin" /></div>
 				{/if}
 			</div>
+			{#if skinLoadError}
+				<p class="hint viewer-hint error">{t('skinManager.skinLoadError')}</p>
+			{:else}
+				<p class="hint viewer-hint">{vr('skinPreviewHint')}</p>
+			{/if}
+		</div>
 
-			<div class="studio-controls">
-				<span class="vr-eyebrow">TFL / {vr('account')}</span>
-				<h3 class="studio-title">{vr('wardrobe')}</h3>
-				<p class="vr-muted">{vr('wardrobeHint')}</p>
-				<StudioAccounts onChange={() => load()} />
-				{#if error}<p class="error" role="alert">{error}</p>{/if}
-				{#if !canEdit}
-					<p class="vr-muted">
-						{appState.currentUser?.user_type === 'Cracked'
-							? tr(
-									'Cuenta offline. La skin por nombre es solo una vista cosmética; no cambia el acceso a servidores.',
-									'Offline account. A name-based skin is a cosmetic preview; it does not change server access.'
-								)
-							: tr(
-									'La vista del personaje es independiente de tu sesión.',
-									'The character preview is independent of your session.'
-								)}
-					</p>
-					{#if appState.currentUser?.user_type === 'Microsoft'}<button
-							type="button"
-							class="action-btn"
-							disabled={loading}
-							onclick={() => load(true)}
-							>{tr('Administrar skin y capa oficiales', 'Manage official skin and cape')}</button
-						>{/if}
-				{:else}
-					<div class="tabs">
-						<button
-							type="button"
-							class="tab-btn"
-							class:active={tab === 'skin'}
-							onclick={() => (tab = 'skin')}
-						>
-							{t('skinManager.tabSkin')}
-						</button>
-						<button
-							type="button"
-							class="tab-btn"
-							class:active={tab === 'cape'}
-							onclick={() => (tab = 'cape')}
-						>
-							{t('skinManager.tabCape')}
-						</button>
-					</div>
+		<div class="studio-controls">
+			<span class="vr-eyebrow">TFL / {vr('account')}</span>
+			<h3 class="studio-title">{vr('wardrobe')}</h3>
+			<p class="vr-muted">{vr('wardrobeHint')}</p>
+			<StudioAccounts onChange={() => load()} />
+			{#if error}<p class="error" role="alert">{error}</p>{/if}
+			{#if !canEdit}
+				<p class="vr-muted">
+					{appState.currentUser?.user_type === 'Cracked'
+						? tr(
+								'Cuenta offline. La skin por nombre es solo una vista cosmética; no cambia el acceso a servidores.',
+								'Offline account. A name-based skin is a cosmetic preview; it does not change server access.'
+							)
+						: tr(
+								'La vista del personaje es independiente de tu sesión.',
+								'The character preview is independent of your session.'
+							)}
+				</p>
+				{#if appState.currentUser?.user_type === 'Microsoft'}<button
+						type="button"
+						class="action-btn"
+						disabled={loading}
+						onclick={() => load(true)}
+						>{tr('Administrar skin y capa oficiales', 'Manage official skin and cape')}</button
+					>{/if}
+			{:else}
+				<div class="tabs">
+					<button
+						type="button"
+						class="tab-btn"
+						class:active={tab === 'skin'}
+						onclick={() => (tab = 'skin')}
+					>
+						{t('skinManager.tabSkin')}
+					</button>
+					<button
+						type="button"
+						class="tab-btn"
+						class:active={tab === 'cape'}
+						onclick={() => (tab = 'cape')}
+					>
+						{t('skinManager.tabCape')}
+					</button>
+				</div>
 
-					{#if !loading}
-						{#if tab === 'skin'}
-							<div class="skin-controls">
-								<div class="variant-tabs">
-									<button
-										data-pixel-control
-										type="button"
-										class="variant-btn"
-										class:active={variant === 'classic'}
-										onclick={() => (variant = 'classic')}
-									>
-										{t('skinManager.variantClassic')}
-									</button>
-									<button
-										data-pixel-control
-										type="button"
-										class="variant-btn"
-										class:active={variant === 'slim'}
-										onclick={() => (variant = 'slim')}
-									>
-										{t('skinManager.variantSlim')}
-									</button>
-								</div>
+				{#if !loading}
+					{#if tab === 'skin'}
+						<div class="skin-controls">
+							<div class="variant-tabs">
 								<button
-									data-pixel-control="primary"
+									data-pixel-control
 									type="button"
-									class="action-btn primary"
-									disabled={busy === 'upload'}
-									onclick={uploadSkin}
+									class="variant-btn"
+									class:active={variant === 'classic'}
+									onclick={() => (variant = 'classic')}
 								>
-									{#if busy === 'upload'}<Loader2 size={14} class="spin" />{:else}<Upload
-											size={14}
-										/>{/if}
-									{t('skinManager.uploadSkin')}
+									{t('skinManager.variantClassic')}
 								</button>
 								<button
 									data-pixel-control
 									type="button"
-									class="action-btn"
-									disabled={busy === 'reset'}
-									onclick={doResetSkin}
+									class="variant-btn"
+									class:active={variant === 'slim'}
+									onclick={() => (variant = 'slim')}
 								>
-									{#if busy === 'reset'}<Loader2 size={14} class="spin" />{:else}<RotateCcw
-											size={14}
-										/>{/if}
-									{t('skinManager.resetSkin')}
+									{t('skinManager.variantSlim')}
 								</button>
 							</div>
-						{:else if profile && profile.capes.length === 0}
-							<p class="hint">{t('skinManager.noCapes')}</p>
-						{:else if profile}
-							<div class="cape-grid">
+							<button
+								data-pixel-control="primary"
+								type="button"
+								class="action-btn primary"
+								disabled={busy === 'upload'}
+								onclick={uploadSkin}
+							>
+								{#if busy === 'upload'}<Loader2 size={14} class="spin" />{:else}<Upload
+										size={14}
+									/>{/if}
+								{t('skinManager.uploadSkin')}
+							</button>
+							<button
+								data-pixel-control
+								type="button"
+								class="action-btn"
+								disabled={busy === 'reset'}
+								onclick={doResetSkin}
+							>
+								{#if busy === 'reset'}<Loader2 size={14} class="spin" />{:else}<RotateCcw
+										size={14}
+									/>{/if}
+								{t('skinManager.resetSkin')}
+							</button>
+						</div>
+					{:else if profile && profile.capes.length === 0}
+						<p class="hint">{t('skinManager.noCapes')}</p>
+					{:else if profile}
+						<div class="cape-grid">
+							<button
+								type="button"
+								class="cape-swatch none"
+								class:active={!activeCape}
+								disabled={busy === 'none'}
+								onclick={removeCape}
+							>
+								{#if busy === 'none'}<Loader2 size={16} class="spin" />{:else}<Ban size={20} />{/if}
+								<span>{t('skinManager.noCape')}</span>
+							</button>
+							{#each profile.capes as cape (cape.id)}
 								<button
 									type="button"
-									class="cape-swatch none"
-									class:active={!activeCape}
-									disabled={busy === 'none'}
-									onclick={removeCape}
+									class="cape-swatch"
+									class:active={cape.state === 'ACTIVE'}
+									disabled={busy === cape.id}
+									onclick={() => chooseCape(cape.id)}
 								>
-									{#if busy === 'none'}<Loader2 size={16} class="spin" />{:else}<Ban
-											size={20}
-										/>{/if}
-									<span>{t('skinManager.noCape')}</span>
+									{#if busy === cape.id}
+										<Loader2 size={16} class="spin" />
+									{:else}
+										<img src={cape.url} alt={cape.alias ?? ''} />
+									{/if}
+									<span>{cape.alias ?? '—'}</span>
 								</button>
-								{#each profile.capes as cape (cape.id)}
-									<button
-										type="button"
-										class="cape-swatch"
-										class:active={cape.state === 'ACTIVE'}
-										disabled={busy === cape.id}
-										onclick={() => chooseCape(cape.id)}
-									>
-										{#if busy === cape.id}
-											<Loader2 size={16} class="spin" />
-										{:else}
-											<img src={cape.url} alt={cape.alias ?? ''} />
-										{/if}
-										<span>{cape.alias ?? '—'}</span>
-									</button>
-								{/each}
-							</div>
-						{/if}
+							{/each}
+						</div>
 					{/if}
 				{/if}
-			</div>
+			{/if}
 		</div>
 	</div>
-</div>
+{/snippet}
+
+{#if workspace}
+	<section class="panel studio-refresh workspace-panel" aria-label={vr('studio')}>
+		{@render content()}
+	</section>
+{:else}
+	<div
+		class="overlay"
+		onclick={onClose}
+		onkeydown={(e) => e.key === 'Escape' && onClose()}
+		role="button"
+		tabindex="-1"
+	>
+		<div
+			class="panel studio-refresh"
+			onclick={(e) => e.stopPropagation()}
+			onkeydown={(e) => e.stopPropagation()}
+			role="dialog"
+			use:modalFocus={onClose}
+			aria-modal="true"
+			tabindex="-1"
+		>
+			{@render content()}
+		</div>
+	</div>
+{/if}
 
 <style>
 	.account-offline :global(canvas),
@@ -663,5 +674,31 @@
 			max-width: 200px;
 			height: 280px !important;
 		}
+	}
+
+	.panel.workspace-panel {
+		width: auto;
+		max-width: none;
+		min-width: 0;
+		box-shadow: none;
+		background: var(--surface-elevated);
+		border-color: var(--border);
+	}
+
+	.studio-refresh.workspace-panel {
+		margin: 16px;
+		padding: clamp(14px, 2vw, 24px);
+		max-height: none;
+	}
+	.workspace-panel .studio-layout {
+		grid-template-columns: minmax(210px, 0.9fr) minmax(0, 1.2fr);
+		align-items: start;
+		gap: clamp(14px, 2vw, 24px);
+	}
+	.workspace-panel .viewer-row {
+		background: color-mix(in srgb, var(--accent) 8%, var(--surface-canvas));
+	}
+	.workspace-panel .studio-controls {
+		gap: 14px;
 	}
 </style>

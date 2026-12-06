@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
+	import { connectionIntent } from '$lib/state/uiState.svelte';
 	import { modalFocus } from '$lib/visual/modalFocus';
 	import {
 		getAvailableVersions,
@@ -40,7 +42,7 @@
 	const joinableInstances = $derived(instances.filter((i) => !i.server_type));
 
 	let mode = $state<'existing' | 'quick'>('quick');
-	let address = $state('');
+	let address = $state(untrack(() => connectionIntent.address));
 	let selectedInstance = $state('');
 	let modeInitialized = $state(false);
 	$effect(() => {

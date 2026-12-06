@@ -1,10 +1,11 @@
 .hero {
 	position: relative;
-	display: flex;
-	align-items: center;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-rows: minmax(225px, 1fr) auto;
 	isolation: isolate;
-	min-height: 320px;
-	padding: 32px 36px;
+	min-height: 425px;
+	padding: 18px;
 	border: 1px solid var(--border);
 	border-radius: var(--border-radius-lg);
 	overflow: hidden;
@@ -25,9 +26,7 @@
 	position: absolute;
 	inset: 0;
 	z-index: -2;
-	background:
-		linear-gradient(90deg, #091019f5 0%, #091019c7 43%, #09101938 100%),
-		linear-gradient(0deg, #091019ba, transparent 65%);
+	background: linear-gradient(0deg, #091019e8 0%, #09101947 65%, #09101955 100%);
 }
 .hero-light {
 	position: absolute;
@@ -50,21 +49,19 @@
 	);
 }
 .hero-identity {
-	flex: 1;
 	min-width: 0;
 	z-index: 1;
-	max-width: 65%;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	gap: 5px 16px;
+	align-items: center;
+	padding: clamp(12px, 2vw, 22px);
+	border-radius: var(--border-radius);
+	border: 1px solid #b8d0f43b;
+	background: #101b2de8;
 }
-.hero .vr-eyebrow {
-	color: #e2e5ec;
-	font-size: 11px;
-	letter-spacing: 0.18em;
-}
-.hero-dot {
-	width: 6px;
-	height: 6px;
-	border-radius: 50%;
-	background: var(--accent);
+.hero-identity > :not(.hero-actions) {
+	grid-column: 1;
 }
 .hero-edition {
 	display: flex;
@@ -85,13 +82,12 @@
 	opacity: 0.5;
 }
 .hero-name {
-	font-size: clamp(2.2rem, 4.5vw, 4.6rem);
+	font-size: clamp(1.45rem, 2.9vw, 2.8rem);
 	line-height: 1.04;
 	letter-spacing: -0.065em;
-	margin: 14px 0 18px;
+	margin: 2px 0 3px;
 	font-weight: 700;
 	overflow-wrap: anywhere;
-	max-width: 15ch;
 }
 .hero-meta {
 	display: flex;
@@ -109,18 +105,19 @@
 .hero-actions {
 	display: flex;
 	align-items: center;
-	gap: 12px;
-	margin-top: 30px;
+	gap: 8px;
+	grid-column: 2;
+	grid-row: 1 / span 3;
 }
 .hero-actions .tfl-btn {
-	min-width: 180px;
-	min-height: 52px;
+	min-width: clamp(90px, 11vw, 154px);
+	min-height: 44px;
 	letter-spacing: 0.01em;
 	font-size: 1.1rem;
 }
 .hero-detail {
-	height: 52px;
-	width: 52px;
+	height: 44px;
+	width: 44px;
 	display: grid;
 	place-items: center;
 	border: 1px solid #ffffff30;
@@ -133,18 +130,18 @@
 }
 .hero-character {
 	position: relative;
-	width: 32%;
+	grid-row: 1;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
-	min-height: 290px;
+	min-height: 225px;
 }
 .character-stage {
 	pointer-events: none;
 	position: absolute;
 	bottom: 20px;
-	width: 90%;
+	width: min(62%, 270px);
 	height: 32px;
 	border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
 	border-radius: 50%;
@@ -154,15 +151,6 @@
 		transparent 65%
 	);
 	transform: perspective(200px) rotateX(30deg);
-}
-.hero-coordinate {
-	position: absolute;
-	bottom: 14px;
-	right: 22px;
-	color: #d1d9e67a;
-	font-family: 'JetBrains Mono', monospace;
-	font-size: 10px;
-	letter-spacing: 0.12em;
 }
 .launch-error {
 	color: #ffb4b4;
@@ -189,47 +177,14 @@ html[data-visual='pixel'] .character-stage {
 	border-radius: 0;
 	transform: perspective(200px) rotateX(50deg) rotateZ(10deg);
 }
-@media (max-width: 1100px) {
-	.hero {
-		padding: 30px;
-		min-height: 320px;
-	}
-	.hero-name {
-		font-size: 2.7rem;
-	}
-	.hero-identity {
-		max-width: 67%;
-	}
-	.hero-character {
-		width: 30%;
-	}
-}
 @media (max-width: 850px) {
 	.hero {
-		padding: 24px;
-		min-height: 300px;
-	}
-	.hero-name {
-		font-size: 2.5rem;
-	}
-	.hero-edition {
-		margin-top: 0;
-	}
-	.hero-character {
-		min-height: 220px;
-		transform: scale(0.85);
-		transform-origin: center;
+		padding: 12px;
+		min-height: 380px;
 	}
 	.hero-meta {
-		gap: 8px;
+		gap: 6px;
 		font-size: 12px;
-	}
-	.hero-actions {
-		margin-top: 22px;
-	}
-	.hero-actions .tfl-btn {
-		min-width: 140px;
-		min-height: 46px;
 	}
 }
 .home-shell {
@@ -247,6 +202,15 @@ html[data-visual='pixel'] .character-stage {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
 	gap: 12px;
+}
+@media (min-width: 1180px) {
+	.home-rich.has-dashboard {
+		grid-template-columns: minmax(0, 1fr) minmax(230px, 27%);
+		align-items: start;
+	}
+	.home-rich.has-dashboard .dash-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
 }
 .home-customize {
 	position: absolute;

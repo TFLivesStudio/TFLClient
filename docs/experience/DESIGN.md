@@ -37,3 +37,11 @@ La escena dinámica se monta una vez debajo de la navegación y el contenido. El
 | Automático | Alterna entre Lite y Balanced. Reduce la calidad con Minecraft abierto, movimiento reducido o recursos limitados. |
 
 Automático se guarda en las preferencias visuales. Su política usa procesadores lógicos, memoria aproximada si el navegador la expone, soporte de desenfoque y estado real del juego. El perfil manual subyacente conserva su valor. Seleccionar manualmente un perfil retoma el comportamiento tradicional. El resto de operaciones, incluidas descargas e IPC, sigue su ciclo de vida normal.
+
+## Espacios de trabajo
+
+Inicio centra la vista del personaje encima de la franja de instancia y Jugar. En ventanas anchas, los paneles de servidores, actividad y sistema forman una columna lateral. En compacto fluyen debajo de la vista principal.
+
+Configuración y Estudio de personaje se abren desde la navegación principal con espacio propio para categorías, controles y vista previa. Las aperturas contextuales siguen disponibles donde el flujo necesita un diálogo. Servidores separa los guardados de las instancias locales. Seleccionar un servidor guardado rellena su dirección en el flujo de conexión.
+
+Las [capturas de comprobación](../qa/frontend-reimagined/workspaces.webp) se obtuvieron con IPC simulado en Chromium a 800 × 600 y 1280 × 720.

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties } from 'react';
+import { Suspense, useEffect, useRef, type CSSProperties } from 'react';
 import { useStore } from 'zustand';
 import { startServerTasks } from '$lib/state/serverTasks.svelte';
 import { contentExplorer, flow, modals, ui } from '$lib/state/uiState.svelte';
@@ -30,6 +30,8 @@ import { LegacyView } from './LegacyView';
 import { projectLegacyState } from './legacy.svelte';
 import { LibraryView } from './LibraryView';
 import { DiscoverView } from './DiscoverView';
+import { PreferencesWorkspace, StudioWorkspace } from './WorkspacePanels';
+import { tr } from '$lib/i18n/experience';
 
 const shell = projectLegacyState(() => ({
 	instances: appState.instances.slice(),
@@ -127,6 +129,16 @@ export function AppShell() {
 							<LibraryView key={state.section} serversOnly={state.section === 'servers'} />
 						) : state.section === 'discover' ? (
 							<DiscoverView />
+						) : state.section === 'preferences' || state.section === 'studio' ? (
+							<Suspense
+								fallback={
+									<p className="workspace-loading" role="status">
+										{tr('Cargando…', 'Loading…')}
+									</p>
+								}
+							>
+								{state.section === 'preferences' ? <PreferencesWorkspace /> : <StudioWorkspace />}
+							</Suspense>
 						) : (
 							<HomeView />
 						)}

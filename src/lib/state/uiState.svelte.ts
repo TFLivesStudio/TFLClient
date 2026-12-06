@@ -1,3 +1,4 @@
+import { navigation } from '$lib/visual/navigation.svelte';
 import { appState } from '$lib/state/state.svelte';
 import type { InstanceData } from '$lib/types/types';
 
@@ -43,11 +44,25 @@ export const modals = $state({
 export type ModalName = keyof typeof modals;
 
 export function openModal(name: ModalName) {
+	if (
+		!appState.selectedInstance &&
+		((name === 'settings' && navigation.section === 'preferences') ||
+			(name === 'skinManager' && navigation.section === 'studio'))
+	)
+		return;
 	modals[name] = true;
 }
 
 export function closeModal(name: ModalName) {
 	modals[name] = false;
+	if (name === 'joinServer') connectionIntent.address = '';
+}
+
+export const connectionIntent = $state({ address: '' });
+
+export function openSavedServer(address: string) {
+	connectionIntent.address = address;
+	openModal('joinServer');
 }
 
 /** Tipo de contenido que el explorador amplio puede mostrar — espejo del

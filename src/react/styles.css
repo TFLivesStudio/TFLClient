@@ -634,3 +634,55 @@ html[data-visual='pixel'] [data-tfl-material] {
 	background: var(--surface-card);
 	color: var(--text-primary);
 }
+
+.workspace-loading {
+	margin: 24px;
+	color: var(--text-secondary);
+}
+
+.saved-servers {
+	margin: 0 0 18px;
+}
+.saved-servers h2,
+.server-instances-heading {
+	margin: 0 0 10px;
+	font-size: 1rem;
+}
+.saved-servers ul {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 205px), 1fr));
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.saved-servers button {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	align-items: center;
+	width: 100%;
+	gap: 10px;
+	padding: 11px;
+	text-align: left;
+	color: var(--text-primary);
+	background: var(--tfl-panel);
+	border: 1px solid var(--tfl-panel-edge);
+	border-inline-start: 3px solid var(--accent);
+	border-radius: var(--border-radius-sm);
+}
+.saved-servers button:hover {
+	background: var(--surface-interactive);
+}
+.saved-servers span {
+	display: grid;
+	gap: 3px;
+}
+.saved-servers strong,
+.saved-servers small {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.saved-servers small {
+	color: var(--text-secondary);
+}

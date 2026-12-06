@@ -184,11 +184,12 @@ export function HomeView() {
 		}
 	}
 
+	const showDashboard = panels.servers || panels.activity || panels.system;
 	const customize = tr('Personalizar Inicio', 'Customize Home');
 	return (
 		<div className="home-shell">
 			{featured ? (
-				<div className="home-rich vr-stagger">
+				<div className={`home-rich vr-stagger${showDashboard ? ' has-dashboard' : ''}`}>
 					<HomeHero
 						instance={featured}
 						artwork={artwork}
@@ -212,38 +213,40 @@ export function HomeView() {
 							}
 						}}
 					/>
-					<div className="dash-grid">
-						{panels.servers && (
-							<LegacyView
-								component={FavoriteServersPanel}
-								props={{
-									servers,
-									onSeeAll: () => openModal('joinServer')
-								}}
-							/>
-						)}
-						{panels.activity && (
-							<LegacyView
-								component={RecentActivityPanel}
-								props={{
-									activity,
-									iconUrls: activityIcons,
-									relativeDayLabel,
-									durationLabel
-								}}
-							/>
-						)}
-						{panels.system && (
-							<LegacyView
-								component={SystemStatusPanel}
-								props={{
-									status: systemStatus,
-									loading: loadingSystem,
-									onRetry: () => retrySystem((attempt) => attempt + 1)
-								}}
-							/>
-						)}
-					</div>
+					{showDashboard && (
+						<div className="dash-grid">
+							{panels.servers && (
+								<LegacyView
+									component={FavoriteServersPanel}
+									props={{
+										servers,
+										onSeeAll: () => openModal('joinServer')
+									}}
+								/>
+							)}
+							{panels.activity && (
+								<LegacyView
+									component={RecentActivityPanel}
+									props={{
+										activity,
+										iconUrls: activityIcons,
+										relativeDayLabel,
+										durationLabel
+									}}
+								/>
+							)}
+							{panels.system && (
+								<LegacyView
+									component={SystemStatusPanel}
+									props={{
+										status: systemStatus,
+										loading: loadingSystem,
+										onRetry: () => retrySystem((attempt) => attempt + 1)
+									}}
+								/>
+							)}
+						</div>
+					)}
 					{confirm && (
 						<LegacyView
 							component={ConfirmDialog}

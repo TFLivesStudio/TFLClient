@@ -42,8 +42,13 @@ try {
 		await page.locator('.vr-library-row').waitFor();
 		assert.equal(await search.inputValue(), '');
 
-		await page.getByRole('button', { name: 'Conectarse', exact: true }).click();
+		await page
+			.getByRole('region', { name: 'Servidores guardados' })
+			.getByRole('button')
+			.first()
+			.click();
 		await page.getByRole('dialog').waitFor();
+		assert.equal(await page.locator('#join-address').inputValue(), 'play.example.test');
 		await page.keyboard.press('Escape');
 		await page.getByRole('dialog').waitFor({ state: 'hidden' });
 
@@ -68,13 +73,21 @@ try {
 		await page.locator('.tfl-editorial-art').evaluate((image) => image.decode());
 		await page.screenshot({ path: `${output}/discover-${width}.png` });
 		await navigation.getByRole('button', { name: 'Estudio de personaje' }).click();
-		await page.getByRole('dialog').waitFor();
+		const studio = page.getByRole('region', { name: 'Estudio de personaje' });
+		await studio.waitFor();
+		assert.equal(await page.getByRole('dialog').count(), 0);
 		await page.screenshot({ path: `${output}/studio-${width}.png` });
-		await page.keyboard.press('Escape');
-		await page.getByRole('dialog').waitFor({ state: 'hidden' });
-		await page.getByRole('button', { name: 'Ajustes', exact: true }).click();
+		await navigation.getByRole('button', { name: 'Configuración' }).click();
+		await page.getByRole('region', { name: 'Ajustes' }).waitFor();
+		assert.equal(await page.getByRole('dialog').count(), 0);
 		await page.getByRole('button', { name: 'Apariencia', exact: true }).click();
 		await page.screenshot({ path: `${output}/settings-${width}.png` });
+		assert.equal(
+			await page
+				.getByRole('button', { name: 'Configuración', exact: true })
+				.getAttribute('aria-current'),
+			'page'
+		);
 		await page.emulateMedia({ reducedMotion: 'reduce' });
 		const automatic = page.getByRole('button', { name: /^Automático/ });
 		await automatic.click();

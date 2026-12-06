@@ -32,6 +32,7 @@ import {
 } from '$lib/visual/preferences.svelte';
 import { vr } from '$lib/i18n/refresh';
 import { i18nState } from '$lib/i18n/index.svelte';
+import { SavedServers } from './SavedServers';
 import { InstanceMark } from './InstanceMark';
 import { LaunchControl } from './LaunchControl';
 import { resolveBanner } from '$lib/visual/banners';
@@ -89,6 +90,14 @@ export function LibraryView({ serversOnly = false }: { serversOnly?: boolean }) 
 			<header className="tfl-workspace-heading">
 				<h1 id="library-heading">{pageTitle}</h1>
 			</header>
+			{serversOnly && (
+				<>
+					<SavedServers />
+					<h2 className="server-instances-heading">
+						{tr('Instancias de servidor', 'Server instances')}
+					</h2>
+				</>
+			)}
 			<div className="tfl-workspace-actions" data-tfl-material="toolbar">
 				<label className="library-search" data-search-control>
 					<Search size={17} aria-hidden="true" />
