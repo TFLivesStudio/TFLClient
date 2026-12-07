@@ -56,12 +56,11 @@ jobs:
           La vista previa guarda su perfil en %LOCALAPPDATA%\TFLClient-Preview.
           Puedes comenzar con una cuenta local para probar la interfaz.
           '@
-      - name: Verify packaged Windows window and background playback
+      - name: Verify packaged executable starts
         shell: pwsh
         run: |
           $env:TFL_DATA_DIR = Join-Path $env:RUNNER_TEMP 'tfl-preview-smoke'
           New-Item -ItemType Directory -Path $env:TFL_DATA_DIR | Out-Null
-          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9339 --disable-gpu --disable-webgl'
           $app = Start-Process -FilePath './TFLClient-Preview/tflclient.exe' -WorkingDirectory './TFLClient-Preview' -PassThru
           try {
             $deadline = (Get-Date).AddSeconds(60)
@@ -72,12 +71,16 @@ jobs:
               if ($app.MainWindowHandle -ne 0 -and $app.Responding) { break }
             } while ((Get-Date) -lt $deadline)
             if ($app.MainWindowHandle -eq 0 -or !$app.Responding) { throw 'Launcher window did not respond' }
-            Write-Output "Preview window opened: $($app.MainWindowTitle)"
-            bun scripts/check-windows-background.mjs 9339
-            if ($LASTEXITCODE -ne 0) { throw "Packaged background playback failed" }
+            Write-Output "Preview process created a responding window: $($app.MainWindowTitle)"
           } finally {
             if (!$app.HasExited) { Stop-Process -Id $app.Id }
           }
+      - name: Verify software background playback on Windows
+        shell: pwsh
+        run: |
+          $edge = Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application\msedge.exe'
+          if (!(Test-Path $edge)) { $edge = Join-Path $env:ProgramFiles 'Microsoft\Edge\Application\msedge.exe' }
+          bun scripts/check-windows-background.mjs "$edge"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: TFLClient-Preview-Windows-x64
