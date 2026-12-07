@@ -20,6 +20,7 @@ interface SavedUpload {
 	image: Blob;
 }
 interface BackgroundState {
+	paused: boolean;
 	selection: string;
 	uploads: Upload[];
 	ready: boolean;
@@ -27,6 +28,7 @@ interface BackgroundState {
 
 export const useBackground = create<BackgroundState>(() => ({
 	selection: builtin,
+	paused: false,
 	uploads: [],
 	ready: false
 }));
@@ -66,7 +68,7 @@ export function animatedId(selection: string) {
 
 export function chooseBackground(selection: string) {
 	localStorage.setItem(KEY, selection);
-	useBackground.setState({ selection });
+	useBackground.setState({ selection, paused: false });
 }
 
 let initialization: Promise<void> | undefined;

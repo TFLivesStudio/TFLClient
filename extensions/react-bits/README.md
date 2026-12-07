@@ -1,12 +1,18 @@
-# React Bits background renderer
+# React Bits background captures
 
-The launcher displays the background renderer as a standalone document in a
-sandboxed iframe. The only input is a component ID in the URL fragment. The
-renderer receives no launcher state and has no Tauri API dependency.
+The launcher plays local WebM loops and displays full-size posters. One video is
+mounted at a time and decoding stops while the animation is off screen. The
+separate renderer is a development tool for baking the assets; the launcher
+never executes shaders or starts an iframe for background playback.
 
-`bun run build:backgrounds` fetches the pinned upstream commit and builds the
-document into `static/react-bits/`. The renderer and original components retain
-the [upstream license](https://github.com/DavidHDev/react-bits/blob/5427a690fb5f489113f83cbfbde0f29e7f345e0c/LICENSE.md),
-which is included with the generated files. Launcher source and its license
-live separately from the fetched code. The background gallery atlas shows
-frames captured from that renderer. Aero Shards and Shape Waves use WebGPU.
+The source components and captured imagery are based on the pinned React Bits
+revision listed in `scripts/prepare-react-bits.mjs`. The upstream license is
+included with the shipped media. Aero Shards and Shape Waves use the
+Canvas 2D adaptations in `software-preview.jsx` for the offline captures.
+Other loops are rendered by the upstream components.
+
+To recapture the loops, run `bun run build:backgrounds` and serve `static/`
+on port 1494. Run `node scripts/capture-react-bits.mjs` with FFmpeg and
+Playwright Chromium installed. Set `PLAYWRIGHT_MODULE` to the module path when
+Playwright is installed outside the repository. Pass component IDs as
+arguments to recapture individual loops.

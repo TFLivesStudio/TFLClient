@@ -5,7 +5,8 @@
 .deck-backdrop::after,
 .deck-backdrop > *,
 .background-live,
-.background-live iframe {
+.background-playback,
+.background-playback > * {
 	position: absolute;
 	inset: 0;
 	width: 100%;
@@ -26,10 +27,6 @@
 }
 .deck-backdrop .pixel-artwork {
 	image-rendering: pixelated;
-}
-.deck-backdrop iframe,
-.background-live iframe {
-	border: 0;
 }
 .deck-backdrop.is-animated {
 	background: #0d1423;
@@ -338,103 +335,6 @@ html[data-surface='oled'] .deck-flyout {
 	border-color: #282d38;
 }
 
-html[data-visual='pixel'],
-.style-option.pixel-demo {
-	--pixel-step: polygon(
-		0 8px,
-		2px 8px,
-		2px 4px,
-		4px 4px,
-		4px 2px,
-		8px 2px,
-		8px 0,
-		calc(100% - 8px) 0,
-		calc(100% - 8px) 2px,
-		calc(100% - 4px) 2px,
-		calc(100% - 4px) 4px,
-		calc(100% - 2px) 4px,
-		calc(100% - 2px) 8px,
-		100% 8px,
-		100% calc(100% - 8px),
-		calc(100% - 2px) calc(100% - 8px),
-		calc(100% - 2px) calc(100% - 4px),
-		calc(100% - 4px) calc(100% - 4px),
-		calc(100% - 4px) calc(100% - 2px),
-		calc(100% - 8px) calc(100% - 2px),
-		calc(100% - 8px) 100%,
-		8px 100%,
-		8px calc(100% - 2px),
-		4px calc(100% - 2px),
-		4px calc(100% - 4px),
-		2px calc(100% - 4px),
-		2px calc(100% - 8px),
-		0 calc(100% - 8px)
-	);
-}
-html[data-visual='pixel']
-	:is(
-		.deck-stage,
-		.deck-panel,
-		.deck-feature,
-		.deck-config,
-		.deck-account,
-		.deck-flyout,
-		.deck-confirm-panel,
-		.deck-outfit,
-		.deck-rail button,
-		.deck-first,
-		.deck-launch,
-		.vr-library-row,
-		.background-card,
-		.background-upload,
-		.style-option,
-		.theme-card,
-		.accent-swatch,
-		.home-organization-control
-	),
-.style-option.pixel-demo :is(.style-art, .style-art span, .style-art i, .style-art b) {
-	clip-path: var(--pixel-step);
-	border-radius: 0;
-}
-html[data-visual='pixel']
-	:is(
-		.deck-panel,
-		.deck-config,
-		.deck-account,
-		.deck-outfit,
-		.deck-rail button,
-		.vr-library-row,
-		.background-card,
-		.theme-card,
-		.style-option,
-		.accent-swatch
-	) {
-	box-shadow:
-		inset 0 2px #ffffff24,
-		inset 2px 0 #ffffff15,
-		inset 0 -3px #0006,
-		inset -2px 0 #0004;
-}
-html[data-visual='pixel'] :is(.deck-rail button:not([aria-current]):not(.deck-add):not(:hover)) {
-	box-shadow: none;
-}
-html[data-visual='pixel'] :is(.deck-launch .vr-control.primary, .deck-first) {
-	box-shadow:
-		inset 0 3px #ffffff9e,
-		inset 0 -4px #526f9e91;
-}
-html[data-visual='pixel'] .deck-launch {
-	clip-path: none;
-}
-html[data-visual='pixel'] .deck-launch :is(.vr-control.primary, .deck-picker) {
-	border-radius: 0;
-	clip-path: var(--pixel-step);
-}
-html[data-visual='pixel']
-	:is(.deck-rail button, .background-card, .deck-outfit, .deck-config):focus-visible {
-	outline: 0;
-	box-shadow: inset 0 0 0 2px var(--accent);
-}
 @media (max-width: 760px) {
 	.background-grid {
 		gap: 6px;
@@ -462,28 +362,6 @@ html[data-visual='pixel']
 .deck-backdrop .background-thumb-placeholder svg {
 	display: none;
 }
-.background-live iframe {
-	z-index: 1;
-}
-html[data-visual='pixel']
-	:is(.background-tabs button, .workspace-panel .ptab, .home-switch, .deck-quick button) {
-	clip-path: var(--pixel-step);
-	border-radius: 0;
-}
-html[data-visual='pixel'] .workspace-panel .ptab {
-	box-shadow:
-		inset 0 1px #ffffff15,
-		inset 0 -2px #0004;
-}
-html[data-visual='pixel'] .deck-launch-copy > span {
-	color: inherit;
-	opacity: 0.86;
-}
-html[data-visual='pixel'] .deck-quick button {
-	box-shadow:
-		inset 0 1px #ffffff25,
-		inset 0 -2px #0005;
-}
 html:not([data-visual='pixel'])
 	:is(.background-card, .background-tabs button, .home-organization-control) {
 	transition:
@@ -496,7 +374,52 @@ html:not([data-visual='pixel'])
 		transition: none;
 	}
 }
-.deck-backdrop iframe,
-.background-live iframe {
-	pointer-events: auto;
+.background-playback {
+	overflow: hidden;
+	background: #101622;
+}
+.background-playback > :is(img, video) {
+	object-fit: cover;
+	image-rendering: auto;
+}
+.background-playback video {
+	opacity: 0;
+}
+.background-playback video.is-playing {
+	opacity: 1;
+}
+.background-motion-fallback {
+	animation: background-pan 18s ease-in-out infinite alternate;
+}
+@keyframes background-pan {
+	to {
+		transform: scale(1.08) translateX(1.5%);
+	}
+}
+.deck-motion-toggle {
+	position: absolute;
+	z-index: 2;
+	top: 11px;
+	left: 11px;
+	display: grid;
+	place-items: center;
+	width: 37px;
+	height: 35px;
+	color: #eff5ff;
+	background: #172b46e6;
+	border: 1px solid #7a93b4;
+	border-radius: 4px;
+}
+.deck-motion-toggle:hover {
+	background: #304d75;
+}
+.background-live {
+	pointer-events: none;
+}
+.background-tool {
+	z-index: 2;
+}
+
+.deck-backdrop.is-animated::after {
+	background: linear-gradient(0deg, #0d19385c, transparent 42%, #070e244f);
 }

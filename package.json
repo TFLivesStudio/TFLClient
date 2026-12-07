@@ -5,8 +5,8 @@
 	"license": "GPL-3.0-only",
 	"type": "module",
 	"scripts": {
-		"dev": "bun run build:backgrounds && vite dev",
-		"build": "bun run build:backgrounds && vite build",
+		"dev": "vite dev",
+		"build": "vite build",
 		"preview": "vite preview",
 		"check": "tsc --noEmit && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "tsc --noEmit --watch",

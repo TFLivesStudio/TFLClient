@@ -30,7 +30,7 @@ if (git(source, ['rev-parse', 'HEAD']) !== revision)
 
 rmSync(work, { recursive: true, force: true });
 mkdirSync(work);
-for (const file of ['frame.jsx', 'frame.css'])
+for (const file of ['frame.jsx', 'frame.css', 'software-preview.jsx'])
 	cpSync(resolve(templates, file), resolve(work, file));
 const imports = catalog.map(({ id }) => `${id}: () => import('./backgrounds/${id}/${id}.jsx')`);
 const backgroundSource = resolve(source, 'src/content/Backgrounds');

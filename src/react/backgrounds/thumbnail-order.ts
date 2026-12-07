@@ -8,6 +8,8 @@ export const thumbnailOrder: string[] = [
 	'FluxLines',
 	'PatternWaves',
 	'MicroSlats',
+	'ShapeWaves',
+	'AeroShards',
 	'GhostFibers',
 	'CRTWarp',
 	'MoltenMetal',

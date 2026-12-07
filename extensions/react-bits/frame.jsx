@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client';
 import { Component, lazy, Suspense } from 'react';
 import { backgrounds } from './registry.js';
 import './frame.css';
+import { SoftwarePreview } from './software-preview.jsx';
 
 const id = new URLSearchParams(location.hash.slice(1)).get('background');
 const loader = Object.hasOwn(backgrounds, id) ? backgrounds[id] : null;
@@ -50,7 +51,10 @@ const presets = {
 	GridMotion: { items: Array.from({ length: 28 }, (_, index) => images[index % images.length]) }
 };
 
-if (loader && (!needsGpu || navigator.gpu)) {
+const captureFallback = new URLSearchParams(location.search).get('software') === '1';
+if (loader && needsGpu && (captureFallback || !navigator.gpu)) {
+	createRoot(document.getElementById('background')).render(<SoftwarePreview id={id} />);
+} else if (loader) {
 	const Background = lazy(loader);
 	createRoot(document.getElementById('background')).render(
 		<RenderingBoundary>

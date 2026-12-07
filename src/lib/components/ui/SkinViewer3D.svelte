@@ -40,6 +40,7 @@
 	let manual = $state(false),
 		intersecting = $state(true),
 		failed = $state(false),
+		skinMissing = $state(false),
 		legacySkin = $state(false);
 	const character = new CharacterController();
 	let dragPointer: number | null = null,
@@ -56,6 +57,7 @@
 	$effect(() => {
 		void skinUrl;
 		failed = false;
+		skinMissing = false;
 		character.resetView();
 	});
 	$effect(() => {
@@ -70,6 +72,7 @@
 		image.onerror = () => {
 			if (!disposed) {
 				failed = true;
+				skinMissing = true;
 				onSkinError?.(new Error('Skin image unavailable'));
 			}
 		};
@@ -120,16 +123,12 @@
 					created.autoRotate = false;
 					created.playerWrapper.rotation.y = character.yaw;
 					viewer = created;
-				} catch (error) {
+				} catch {
 					failed = true;
-					onSkinError?.(error);
 				}
 			})
-			.catch((error) => {
-				if (!disposed) {
-					failed = true;
-					onSkinError?.(error);
-				}
+			.catch(() => {
+				if (!disposed) failed = true;
 			});
 		return () => {
 			disposed = true;
@@ -312,7 +311,7 @@
 			onclick={() => (manual = !manual)}
 			><Box size={14} />{manual ? vr('disable3d') : vr('enable3d')}</button
 		>{/if}
-	{#if failed}<p class="vr-muted">{vr('noSkin')}</p>{/if}
+	{#if skinMissing}<p class="vr-muted">{vr('noSkin')}</p>{/if}
 	{#if enabled && viewer}<div class="character-actions">
 			<button
 				type="button"

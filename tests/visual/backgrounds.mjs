@@ -5,7 +5,7 @@ import { withFixture } from './fixture.mjs';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const browser = await chromium.launch({
 	headless: true,
-	args: ['--enable-unsafe-swiftshader'],
+	args: ['--disable-gpu', '--disable-webgl'],
 	...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
 });
 const output = process.env.VISUAL_OUTPUT || 'artifacts/background-settings';
@@ -15,7 +15,7 @@ try {
 	page.setDefaultTimeout(12000);
 	const failures = [];
 	page.on('pageerror', (error) => failures.push(error.message));
-	await page.addInitScript(withFixture({ quality: 'Lite' }));
+	await page.addInitScript(withFixture({ quality: 'Lite', theme: 'light' }));
 	await page.goto(process.env.VISUAL_URL || 'http://localhost:1423');
 	const rail = page.getByRole('navigation', { name: 'Espacios de trabajo' });
 	const settings = page.getByRole('region', { name: 'Ajustes' });
@@ -53,7 +53,13 @@ try {
 	const aurora = page.getByRole('button', { name: 'Soft Aurora', exact: true });
 	await aurora.click();
 	assert.equal(await aurora.getAttribute('aria-pressed'), 'true');
-	await page.frameLocator('iframe[title="React Bits"]').locator('canvas').waitFor();
+	await checkPlayback(page, '.background-live video');
+	const aero = page.getByRole('button', { name: 'Aero Shards', exact: true });
+	await aero.click();
+	await checkPlayback(page, '.background-live video');
+	assert.equal(await page.locator('.background-live video').count(), 1);
+	await page.getByRole('button', { name: 'Pausar Aero Shards', exact: true }).click();
+	await page.locator('.background-live video').waitFor({ state: 'detached' });
 
 	await settings.getByRole('button', { name: 'Apariencia', exact: true }).click();
 	await settings.getByRole('button', { name: /^Pixel/ }).click();
@@ -67,19 +73,47 @@ try {
 	assert.equal(await page.locator('.home-organization-preview .deck-quick').count(), 1);
 	await page.screenshot({ path: `${output}/home-organization-800.png`, animations: 'disabled' });
 	await rail.getByRole('button', { name: 'Inicio', exact: true }).click();
-	await page.locator('.deck-backdrop iframe').waitFor();
-	await page.frameLocator('.deck-backdrop iframe').locator('canvas').waitFor();
+	await checkPlayback(page, '.deck-backdrop video');
 	assert.notEqual(
 		await page.locator('.deck-stage').evaluate((element) => getComputedStyle(element).clipPath),
 		'none'
 	);
 	await page.screenshot({ path: `${output}/pixel-oled-800.png`, animations: 'disabled' });
-	await page.emulateMedia({ reducedMotion: 'reduce' });
-	await page.locator('.deck-backdrop iframe').waitFor({ state: 'detached' });
+	await page.getByRole('button', { name: 'Pausar fondo', exact: true }).click();
+	await page.locator('.deck-backdrop video').waitFor({ state: 'detached' });
+	const dimensions = await page
+		.locator('.deck-backdrop img')
+		.evaluate((image) => [image.naturalWidth, image.naturalHeight]);
+	assert.deepEqual(dimensions, [960, 540]);
+	await page.getByRole('button', { name: 'Reproducir fondo', exact: true }).click();
+	await checkPlayback(page, '.deck-backdrop video');
+	const launch = page.locator('.deck-launch .vr-control.primary');
+	const picker = page.locator('.deck-launch .deck-picker');
+	const cuts = await launch.evaluate((node) => getComputedStyle(node).clipPath);
+	assert.match(cuts, /^polygon\(2px 0px,/);
+	const launchBounds = await launch.boundingBox();
+	const pickerBounds = await picker.boundingBox();
+	assert.ok(pickerBounds.x - (launchBounds.x + launchBounds.width) >= 6);
+
+	await rail.getByRole('button', { name: 'Configuración' }).click();
+	await settings.getByRole('button', { name: 'Apariencia', exact: true }).click();
+	await settings.getByRole('button', { name: 'Claro', exact: true }).click();
+	await page.locator('html[data-theme="light"]').waitFor({ state: 'attached' });
+	await page.screenshot({ path: `${output}/pixel-light-settings-800.png`, animations: 'disabled' });
+	await rail.getByRole('button', { name: 'Inicio', exact: true }).click();
+	await checkPlayback(page, '.deck-backdrop video');
+	await page.screenshot({ path: `${output}/pixel-light-800.png`, animations: 'disabled' });
 	assert.deepEqual(failures, []);
 	console.log(
-		'PASS: visual defaults, layout preview, image import and persistence, static and animated backgrounds, Pixel and OLED.'
+		'PASS: images persist, gallery and Home play 960×540 loops without WebGL, only one clip plays, Pixel actions are spaced, Light and OLED render.'
 	);
 } finally {
 	await browser.close();
+}
+
+async function checkPlayback(page, selector) {
+	await page.waitForFunction((query) => {
+		const video = document.querySelector(query);
+		return video?.videoWidth === 960 && video.videoHeight === 540 && video.currentTime > 0.12;
+	}, selector);
 }

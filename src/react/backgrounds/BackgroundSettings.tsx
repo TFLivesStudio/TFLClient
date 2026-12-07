@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type ChangeEvent } from 'react';
 import { Tab, TabGroup, TabList, TabPanel, TabPanels } from '@headlessui/react';
-import { Check, ImagePlus, Play, Trash2 } from 'lucide-react';
+import { Check, ImagePlus, Pause, Play, Trash2 } from 'lucide-react';
 import { tr } from '$lib/i18n/experience';
 import catalog from './catalog.json';
 import { AnimatedBackground } from './BackgroundLayer';
@@ -146,28 +146,27 @@ export function BackgroundSettings({ activeTab }: { activeTab?: BackgroundTab })
 										<Thumbnail id={id} />
 									</span>
 									<span className="background-caption">
-										<strong
-											title={id === 'AeroShards' || id === 'ShapeWaves' ? name + ' · WebGPU' : name}
-										>
-											{name}
-										</strong>
+										<strong>{name}</strong>
 										{activeAnimation === id && <Check size={14} />}
 									</span>
 								</button>
-								{preview === id ? (
+								{preview === id && (
 									<div className="background-live">
 										<AnimatedBackground id={id} />
 									</div>
-								) : (
-									<button
-										type="button"
-										className="background-tool"
-										aria-label={tr('Previsualizar', 'Preview') + ' ' + name}
-										onClick={() => setPreview(id)}
-									>
-										<Play size={13} />
-									</button>
 								)}
+								<button
+									type="button"
+									className="background-tool"
+									aria-label={
+										(preview === id ? tr('Pausar', 'Pause') : tr('Previsualizar', 'Preview')) +
+										' ' +
+										name
+									}
+									onClick={() => setPreview(preview === id ? null : id)}
+								>
+									{preview === id ? <Pause size={13} /> : <Play size={13} />}
+								</button>
 							</div>
 						))}
 					</div>
