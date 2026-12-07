@@ -39,6 +39,8 @@
 		{#key accountUuid}
 			<SkinViewer3D
 				priority="hero"
+				interactive={false}
+				showControls={false}
 				{launching}
 				working={downloading}
 				width={220}

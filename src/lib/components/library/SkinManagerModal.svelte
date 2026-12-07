@@ -180,6 +180,7 @@
 				{#if appState.currentUser}
 					{#key appState.currentUser.uuid}
 						<SkinViewer3D
+							showControls={false}
 							width={280}
 							height={360}
 							zoom={0.85}
@@ -196,29 +197,14 @@
 			</div>
 			{#if skinLoadError}
 				<p class="hint viewer-hint error">{t('skinManager.skinLoadError')}</p>
-			{:else}
-				<p class="hint viewer-hint">{vr('skinPreviewHint')}</p>
 			{/if}
 		</div>
 
 		<div class="studio-controls">
-			<span class="vr-eyebrow">TFL / {vr('account')}</span>
-			<h3 class="studio-title">{vr('wardrobe')}</h3>
-			<p class="vr-muted">{vr('wardrobeHint')}</p>
+			<h3 class="studio-title">{tr('Skins y capas', 'Skins & capes')}</h3>
 			<StudioAccounts onChange={() => load()} />
 			{#if error}<p class="error" role="alert">{error}</p>{/if}
 			{#if !canEdit}
-				<p class="vr-muted">
-					{appState.currentUser?.user_type === 'Cracked'
-						? tr(
-								'Cuenta offline. La skin por nombre es solo una vista cosmética; no cambia el acceso a servidores.',
-								'Offline account. A name-based skin is a cosmetic preview; it does not change server access.'
-							)
-						: tr(
-								'La vista del personaje es independiente de tu sesión.',
-								'The character preview is independent of your session.'
-							)}
-				</p>
 				{#if appState.currentUser?.user_type === 'Microsoft'}<button
 						type="button"
 						class="action-btn"

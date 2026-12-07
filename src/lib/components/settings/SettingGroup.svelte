@@ -3,7 +3,12 @@
 	import { setting, isSettingVisible, type SettingId } from '$lib/settings/catalog';
 	import { experience } from '$lib/state/experience.svelte';
 	import { tr } from '$lib/i18n/experience';
-	let { id, hint = '', children }: { id: SettingId; hint?: string; children: Snippet } = $props();
+	let {
+		id,
+		hint = '',
+		hideHeading = false,
+		children
+	}: { id: SettingId; hint?: string; hideHeading?: boolean; children: Snippet } = $props();
 	const item = $derived(setting(id));
 </script>
 
@@ -13,14 +18,23 @@
 		tabindex="-1"
 		aria-labelledby={`setting-${id}`}
 	>
-		<header>
+		<header class:visually-hidden={hideHeading}>
 			<h4 id={`setting-${id}`}>{tr(item.label[0], item.label[1])}</h4>
-			{#if hint}<p>{hint}</p>{/if}
+			{#if hint && experience.mode === 'advanced'}<p>{hint}</p>{/if}
 		</header>
 		<div class="setting-content">{@render children()}</div>
 	</section>{/if}
 
 <style>
+	.visually-hidden {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		padding: 0;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
 	.setting-group {
 		min-width: 0;
 		scroll-margin-top: 20px;

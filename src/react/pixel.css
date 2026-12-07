@@ -1,14 +1,26 @@
 html[data-visual='pixel'],
 .style-option.pixel-demo {
 	--pixel-cut: polygon(
-		2px 0,
-		calc(100% - 2px) 0,
-		100% 2px,
-		100% calc(100% - 2px),
-		calc(100% - 2px) 100%,
-		2px 100%,
-		0 calc(100% - 2px),
-		0 2px
+		0 6px,
+		3px 6px,
+		3px 3px,
+		6px 3px,
+		6px 0,
+		calc(100% - 6px) 0,
+		calc(100% - 6px) 3px,
+		calc(100% - 3px) 3px,
+		calc(100% - 3px) 6px,
+		100% 6px,
+		100% calc(100% - 6px),
+		calc(100% - 3px) calc(100% - 6px),
+		calc(100% - 3px) calc(100% - 3px),
+		calc(100% - 6px) calc(100% - 3px),
+		calc(100% - 6px) 100%,
+		6px 100%,
+		6px calc(100% - 3px),
+		3px calc(100% - 3px),
+		3px calc(100% - 6px),
+		0 calc(100% - 6px)
 	);
 	--pixel-highlight: #ffffff36;
 	--pixel-shade: #05091291;

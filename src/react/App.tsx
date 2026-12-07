@@ -1,3 +1,4 @@
+import { navigate } from '$lib/visual/navigation.svelte';
 import { useEffect } from 'react';
 import { useStore } from 'zustand';
 import { ModalHost } from './ModalHost';
@@ -47,7 +48,10 @@ export function App() {
 							instances,
 							blocked,
 							onSelectInstance: selectInstance,
-							onCreate: () => openModal('createChooser'),
+							onCreate: () => {
+								navigate('library');
+								openModal('createChooser');
+							},
 							onOpenSettings: () => openModal('settings'),
 							onOpenTflSelection: () => openModal('tflSelection'),
 							onJoinServer: () => openModal('joinServer'),

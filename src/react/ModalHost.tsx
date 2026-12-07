@@ -4,7 +4,7 @@ import { modalFocus } from '$lib/visual/modalFocus';
 import { useStore } from 'zustand';
 import type { Component } from 'svelte';
 import Activities from '$lib/components/library/Activities.svelte';
-import CreateInstanceChooser from '$lib/components/library/CreateInstanceChooser.svelte';
+import { CreateClientDialog } from './CreateClientDialog';
 import ContextMenu from '$lib/components/ui/ContextMenu.svelte';
 import { buildInstanceContextMenuItems } from '$lib/app/instanceContextMenu';
 import { appState } from '$lib/state/state.svelte';
@@ -19,9 +19,7 @@ import {
 	closeContentExplorer,
 	contentExplorer,
 	modals,
-	openModal,
-	ui,
-	type ModalName
+	ui
 } from '$lib/state/uiState.svelte';
 import { LegacyView } from './LegacyView';
 import { projectLegacyState } from './legacy.svelte';
@@ -31,7 +29,13 @@ function lazyView<Props extends Record<string, unknown>>(
 ) {
 	return lazy(async () => {
 		const { default: component } = await load();
-		return { default: (props: Props) => <LegacyView component={component} props={props} /> };
+		return {
+			default: (props: Props) => (
+				<div className="launcher-form-scope">
+					<LegacyView component={component} props={props} />
+				</div>
+			)
+		};
 	});
 }
 
@@ -123,11 +127,6 @@ const modalState = projectLegacyState(() => ({
 	user: appState.currentUser
 }));
 
-function choose(target: ModalName) {
-	closeModal('createChooser');
-	openModal(target);
-}
-
 export function ModalHost() {
 	const { open, contextMenu, explorer, instances, user } = useStore(
 		modalState,
@@ -139,19 +138,7 @@ export function ModalHost() {
 				<LegacyView component={Activities} props={{ onClose: () => closeModal('activities') }} />
 			)}
 			{/* DOM order determines the stacking of dialogs at the same z-index. */}
-			{open.createChooser && (
-				<LegacyView
-					component={CreateInstanceChooser}
-					props={{
-						onClose: () => closeModal('createChooser'),
-						onChooseCustom: () => choose('create'),
-						onChooseTflSelection: () => choose('tflSelection'),
-						onChooseModrinth: () => choose('modrinthModpacks'),
-						onChooseServer: () => choose('createServer'),
-						onChooseImport: () => choose('importInstance')
-					}}
-				/>
-			)}
+			{open.createChooser && <CreateClientDialog />}
 			<Suspense fallback={<LoadingDialog close={() => closeModal('importInstance')} />}>
 				{open.importInstance && (
 					<ImportInstanceModal

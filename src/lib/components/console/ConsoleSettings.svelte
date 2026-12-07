@@ -150,15 +150,16 @@
 					><span class={`mold-art ${id}`}><i></i><i></i><b></b></span>{label}</button
 				>{/each}
 		</div>
-		<div class="demo-label">
-			<strong>{tr('VISTA PREVIA · DATOS DE DEMOSTRACIÓN', 'PREVIEW · DEMONSTRATION DATA')}</strong
-			><span
-				>{tr(
-					'Sin consultar procesos ni iniciar Minecraft',
-					'No process polling or Minecraft launch'
-				)}</span
-			>
-		</div>
+		{#if advanced}
+			<div class="demo-label">
+				<strong>{tr('VISTA PREVIA · DATOS DE DEMOSTRACIÓN', 'PREVIEW · DEMONSTRATION DATA')}</strong
+				><span
+					>{tr(
+						'Sin consultar procesos ni iniciar Minecraft',
+						'No process polling or Minecraft launch'
+					)}</span
+				>
+			</div>{/if}
 		<div class="designer-preview" style:--log-size={`${draft.fontSize}px`}>
 			<ConsoleLayout dock={draft.dock}>
 				{#snippet charts()}<MetricCards
@@ -211,6 +212,23 @@
 				)}
 			</p>{/if}
 	</SettingGroup>
+	{#if !advanced}
+		<SettingGroup id="console-metrics">
+			<div class="simple-metric-grid">
+				{#each metrics as metric (metric)}
+					<label
+						><input
+							type="checkbox"
+							checked={draft.visible[metric]}
+							onchange={(e) =>
+								patch({ visible: { ...draft.visible, [metric]: e.currentTarget.checked } })}
+						/>{metricLabel(metric)}</label
+					>
+				{/each}
+			</div>
+		</SettingGroup>
+	{/if}
+
 	{#if advanced}<SettingGroup
 			id="console-metrics"
 			hint={tr(
@@ -378,6 +396,20 @@
 </div>
 
 <style>
+	.simple-metric-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(108px, 1fr));
+		gap: 8px;
+	}
+	.simple-metric-grid label {
+		display: flex;
+		gap: 8px;
+		align-items: center;
+		padding: 8px;
+		background: var(--surface-interactive);
+		border: 1px solid var(--border);
+		border-radius: var(--border-radius-sm);
+	}
 	.console-designer {
 		display: grid;
 		gap: 24px;

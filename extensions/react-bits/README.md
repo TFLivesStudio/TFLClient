@@ -1,18 +1,8 @@
-# React Bits background captures
+# React Bits background renderer
 
-The launcher plays local WebM loops and displays full-size posters. One video is
-mounted at a time and decoding stops while the animation is off screen. The
-separate renderer is a development tool for baking the assets; the launcher
-never executes shaders or starts an iframe for background playback.
-
-The source components and captured imagery are based on the pinned React Bits
-revision listed in `scripts/prepare-react-bits.mjs`. The upstream license is
-included with the shipped media. Aero Shards and Shape Waves use the
-Canvas 2D adaptations in `software-preview.jsx` for the offline captures.
-Other loops are rendered by the upstream components.
-
-To recapture the loops, run `bun run build:backgrounds` and serve `static/`
-on port 1494. Run `node scripts/capture-react-bits.mjs` with FFmpeg and
-Playwright Chromium installed. Set `PLAYWRIGHT_MODULE` to the module path when
-Playwright is installed outside the repository. Pass component IDs as
-arguments to recapture individual loops.
+Each catalog entry bundles the original React Bits component from the pinned
+source revision and has its own sandboxed document. The launcher only opens
+that document while the background is visible. The frame uses the original
+pointer events and scales its final canvas to the window's device pixels.
+The shaders, intermediate textures, and deliberate pixel-art effects are
+preserved. The generated assets include the upstream license.

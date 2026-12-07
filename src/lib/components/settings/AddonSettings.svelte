@@ -85,23 +85,23 @@
 			<ShieldCheck size={22} />
 			<div>
 				<h3>{tr('Personalización local', 'Local customization')}</h3>
-				<p>
-					{tr(
-						'Instala temas, escenas e idiomas desde un archivo .tfl. Funcionan sin conexión y no son plugins de servidores Minecraft.',
-						'Install themes, scenes and languages from a .tfl file. They work offline and are separate from Minecraft server plugins.'
-					)}
-				</p>
+				{#if experience.mode === 'advanced'}<p>
+						{tr(
+							'Instala temas, escenas e idiomas desde un archivo .tfl. Funcionan sin conexión y no son plugins de servidores Minecraft.',
+							'Install themes, scenes and languages from a .tfl file. They work offline and are separate from Minecraft server plugins.'
+						)}
+					</p>{/if}
 			</div>
 		</div>
-		<p class="trust">
-			{tr(
-				'Los addons no ejecutan código ni acceden a tus cuentas, archivos personales, red o procesos. Sus autores son declarados, no verificados.',
-				'Addons do not execute code or access your accounts, personal files, network or processes. Authors are self-declared, not verified.'
-			)}
-		</p>
+		{#if experience.mode === 'advanced'}<p class="trust">
+				{tr(
+					'Los addons no ejecutan código ni acceden a tus cuentas, archivos personales, red o procesos. Sus autores son declarados, no verificados.',
+					'Addons do not execute code or access your accounts, personal files, network or processes. Authors are self-declared, not verified.'
+				)}
+			</p>{/if}
 		<div class="import-row">
 			<button type="button" class="vr-control" disabled={busy} onclick={pick}
-				><FileUp size={16} />{tr('Seleccionar .tfl', 'Choose .tfl')}</button
+				><FileUp size={16} />{tr('Añadir addon', 'Add addon')}</button
 			><button type="button" class="vr-control" disabled={busy} onclick={() => run(refreshAddons)}
 				><RefreshCw size={15} />{tr('Actualizar lista', 'Refresh list')}</button
 			>
@@ -221,29 +221,27 @@
 					'Safe profile: disable all addons'
 				)}</strong
 			></label
-		>
-		<p>
-			{tr(
-				'Suspende las contribuciones sin desinstalar los paquetes. La apariencia, las escenas y el idioma activo usan una opción de respaldo.',
-				'Suspends contributions without uninstalling packages. Active appearance, scenes and language use fallback options.'
-			)}
-		</p>
+		>{#if experience.mode === 'advanced'}
+			<p>
+				{tr(
+					'Suspende las contribuciones sin desinstalar los paquetes. La apariencia, las escenas y el idioma activo usan una opción de respaldo.',
+					'Suspends contributions without uninstalling packages. Active appearance, scenes and language use fallback options.'
+				)}
+			</p>{/if}
 	</section>
 	<section aria-label={tr('Addons instalados', 'Installed addons')} class="installed">
 		<h3>{tr('Instalados', 'Installed')} <small>({addonState.catalog.addons.length})</small></h3>
-		<p>
-			{tr(
-				'Para actualizar un addon, selecciona su nuevo archivo .tfl y revisa el paquete antes de confirmar.',
-				'To update an addon, choose its new .tfl file and review the package before confirming.'
-			)}
-		</p>
+		{#if experience.mode === 'advanced'}
+			<p>
+				{tr(
+					'Para actualizar un addon, selecciona su nuevo archivo .tfl y revisa el paquete antes de confirmar.',
+					'To update an addon, choose its new .tfl file and review the package before confirming.'
+				)}
+			</p>{/if}
 		{#if !addonState.loaded && !addonState.error}<p role="status">
 				{tr('Cargando addons…', 'Loading addons…')}
 			</p>{:else if addonState.loaded && !addonState.catalog.addons.length}<p class="empty">
-				{tr(
-					'Todavía no hay addons. Selecciona un .tfl para revisar su contenido antes de instalarlo.',
-					'No addons yet. Choose a .tfl to review its contents before installing.'
-				)}
+				{tr('Sin addons instalados.', 'No addons installed.')}
 			</p>{/if}
 		{#each addonState.catalog.addons as addon (addon.manifest.id)}
 			<article class="installed-addon">
@@ -270,20 +268,21 @@
 						/>{tr('Activo', 'Enabled')}</label
 					>
 				</div>
-				<p>{addon.manifest.description}</p>
-				<p class="counts">
-					{addon.manifest.themes.length}
-					{tr('temas', 'themes')} · {addon.manifest.scenes.length}
-					{tr('escenas', 'scenes')} · {tr('sin código ejecutable', 'no executable code')}
-					{#if addon.manifest.languages?.length}
-						· {addon.manifest.languages.length} {tr('idiomas', 'languages')}{/if}
-				</p>
-				<p>
-					{tr(
-						'Permisos: ninguno; solo contribuciones declarativas.',
-						'Permissions: none; declarative contributions only.'
-					)}
-				</p>
+				{#if experience.mode === 'advanced'}
+					<p>{addon.manifest.description}</p>
+					<p class="counts">
+						{addon.manifest.themes.length}
+						{tr('temas', 'themes')} · {addon.manifest.scenes.length}
+						{tr('escenas', 'scenes')} · {tr('sin código ejecutable', 'no executable code')}
+						{#if addon.manifest.languages?.length}
+							· {addon.manifest.languages.length} {tr('idiomas', 'languages')}{/if}
+					</p>
+					<p>
+						{tr(
+							'Permisos: ninguno; solo contribuciones declarativas.',
+							'Permissions: none; declarative contributions only.'
+						)}
+					</p>{/if}
 				<div class="import-row">
 					{#if addon.rollbackAvailable}<button
 							type="button"

@@ -382,6 +382,15 @@ function installFixture({
 						ended_at: 1729000000
 					}
 				];
+			if (cmd === 'ping_server' && args.address === 'mc.hypixel.net')
+				return {
+					online: true,
+					players_online: 12_003,
+					players_max: 50_000,
+					latency_ms: 42,
+					favicon:
+						'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/aA0AAAAASUVORK5CYII='
+				};
 			if (cmd === 'ping_server')
 				return {
 					online: false,

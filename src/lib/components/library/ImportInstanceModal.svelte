@@ -13,7 +13,8 @@
 	import { tr } from '$lib/i18n/experience';
 	import { cancelInstanceImport, pickImportDirectory } from '$lib/api/importSources';
 	import ImportSourceReview from './ImportSourceReview.svelte';
-	import { Loader2, Download, FolderInput } from 'lucide-svelte';
+	import { experience } from '$lib/state/experience.svelte';
+	import { Archive, Loader2, Download, FolderInput, PackageOpen } from 'lucide-svelte';
 
 	let {
 		onClose,
@@ -202,7 +203,9 @@
 	>
 		{#if view === 'list'}
 			<h2>{t('importInstance.title')}</h2>
-			<p class="subtitle">{t('importInstance.subtitle')}</p>
+			{#if experience.mode === 'advanced'}<p class="subtitle">
+					{t('importInstance.subtitle')}
+				</p>{/if}
 
 			{#if loading}
 				<div class="state">
@@ -241,50 +244,45 @@
 
 			{#if error}<p class="error">{error}</p>{/if}
 
-			<div class="divider"><span>{t('importInstance.orDivider')}</span></div>
-			<button
-				data-pixel-control
-				type="button"
-				class="mrpack-btn"
-				disabled={importing}
-				onclick={() => pickSource(true)}
-				><FolderInput size={14} />{tr(
-					'Seleccionar carpeta de instancia',
-					'Choose instance folder'
-				)}</button
-			>
-			<button
-				data-pixel-control
-				type="button"
-				class="mrpack-btn"
-				disabled={importing}
-				onclick={() => pickSource(false)}
-				><FolderInput size={14} />{tr(
-					'Seleccionar ZIP MultiMC o servidor TFL',
-					'Choose MultiMC or TFL server ZIP'
-				)}</button
-			>
-			<p class="hint">
-				{tr(
-					'Prism, MultiMC, PolyMC y Freesm comparten una familia de formato. Otros forks se inspeccionan por su estructura; los formatos desconocidos no se importan.',
-					'Prism, MultiMC, PolyMC and Freesm share a format family. Other forks are inspected by structure; unknown formats are not imported.'
-				)}
-			</p>
+			<div class="import-sources">
+				<button
+					data-pixel-control
+					type="button"
+					class="mrpack-btn"
+					disabled={importing}
+					onclick={() => pickSource(true)}
+					><FolderInput size={21} />{tr('Carpeta', 'Folder')}</button
+				>
+				<button
+					data-pixel-control
+					type="button"
+					class="mrpack-btn"
+					disabled={importing}
+					onclick={() => pickSource(false)}><Archive size={21} />ZIP</button
+				>
 
-			<button
-				data-pixel-control
-				type="button"
-				class="mrpack-btn"
-				disabled={!!mrpackBusy}
-				onclick={pickMrpack}
-			>
-				{#if mrpackBusy === 'pick' || mrpackBusy === 'inspect'}
-					<Loader2 size={14} class="spin" />
-				{:else}
-					<FolderInput size={14} />
-				{/if}
-				{t('importInstance.mrpackButton')}
-			</button>
+				<button
+					data-pixel-control
+					type="button"
+					class="mrpack-btn"
+					disabled={!!mrpackBusy}
+					onclick={pickMrpack}
+				>
+					{#if mrpackBusy === 'pick' || mrpackBusy === 'inspect'}
+						<Loader2 size={14} class="spin" />
+					{:else}
+						<PackageOpen size={21} />
+					{/if}
+					.mrpack
+				</button>
+			</div>
+			{#if experience.mode === 'advanced'}
+				<p class="hint">
+					{tr(
+						'Prism, MultiMC, PolyMC y Freesm comparten una familia de formato. Otros forks se inspeccionan por su estructura; los formatos desconocidos no se importan.',
+						'Prism, MultiMC, PolyMC and Freesm share a format family. Other forks are inspected by structure; unknown formats are not imported.'
+					)}
+				</p>{/if}
 			{#if mrpackError}<p class="error">{mrpackError}</p>{/if}
 
 			<div class="actions">
@@ -468,23 +466,22 @@
 		color: var(--text-muted);
 	}
 
-	.divider {
-		display: flex;
-		align-items: center;
+	.import-sources {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: 8px;
-		margin: 6px 0;
-		font-size: 0.68rem;
-		text-transform: uppercase;
-		letter-spacing: 0.04em;
-		color: var(--text-muted);
+		margin-block: 8px;
 	}
 
-	.divider::before,
-	.divider::after {
-		content: '';
-		flex: 1;
-		height: 1px;
-		background: var(--border);
+	.import-sources .mrpack-btn {
+		flex-direction: column;
+		min-height: 70px;
+		border-style: solid;
+		background: var(--surface-card);
+	}
+
+	.import-sources .mrpack-btn :global(svg) {
+		color: var(--accent);
 	}
 
 	.mrpack-btn {

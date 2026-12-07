@@ -21,7 +21,7 @@ import { handleInstanceChanged, instanceNav } from '$lib/state/instanceState.sve
 import { LegacyView } from './LegacyView';
 import { projectLegacyState } from './legacy.svelte';
 import { LibraryView } from './LibraryView';
-import { DiscoverView } from './DiscoverView';
+import { ServersWorkspace } from './ServersWorkspace';
 import { PreferencesWorkspace, StudioWorkspace } from './WorkspacePanels';
 import { tr } from '$lib/i18n/experience';
 
@@ -89,10 +89,10 @@ export function AppShell() {
 									onChanged: handleInstanceChanged
 								}}
 							/>
-						) : state.section === 'library' || state.section === 'servers' ? (
-							<LibraryView key={state.section} serversOnly={state.section === 'servers'} />
-						) : state.section === 'discover' ? (
-							<DiscoverView />
+						) : state.section === 'library' ? (
+							<LibraryView />
+						) : state.section === 'servers' ? (
+							<ServersWorkspace />
 						) : state.section === 'preferences' || state.section === 'studio' ? (
 							<Suspense
 								fallback={

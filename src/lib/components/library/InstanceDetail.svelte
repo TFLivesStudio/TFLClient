@@ -506,8 +506,10 @@
 </script>
 
 <div class="instance-detail vr-tools" class:server-detail={isServer}>
-	<button data-pixel-control class="detail-back" onclick={() => navigate('library')}
-		>← {vr('back')}</button
+	<button
+		data-pixel-control
+		class="detail-back"
+		onclick={() => navigate(isServer ? 'servers' : 'library')}>← {vr('back')}</button
 	>
 	<div
 		class="hero"

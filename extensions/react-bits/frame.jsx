@@ -1,12 +1,23 @@
 import { createRoot } from 'react-dom/client';
-import { Component, lazy, Suspense } from 'react';
-import { backgrounds } from './registry.js';
+import { Component, useState } from 'react';
 import './frame.css';
-import { SoftwarePreview } from './software-preview.jsx';
 
-const id = new URLSearchParams(location.hash.slice(1)).get('background');
-const loader = Object.hasOwn(backgrounds, id) ? backgrounds[id] : null;
-const needsGpu = id === 'AeroShards' || id === 'ShapeWaves';
+const lang = new URLSearchParams(location.search).get('lang');
+const spanish = (lang || navigator.language).startsWith('es');
+
+function Unavailable({ webgpu }) {
+	return (
+		<p className="render-status" role="status">
+			{webgpu
+				? spanish
+					? 'Este fondo requiere WebGPU.'
+					: 'This background requires WebGPU.'
+				: spanish
+					? 'No se pudo inicializar el fondo.'
+					: 'Could not start this background.'}
+		</p>
+	);
+}
 
 class RenderingBoundary extends Component {
 	state = { failed: false };
@@ -14,7 +25,7 @@ class RenderingBoundary extends Component {
 		return { failed: true };
 	}
 	render() {
-		return this.state.failed ? null : this.props.children;
+		return this.state.failed ? <Unavailable webgpu={this.props.webgpu} /> : this.props.children;
 	}
 }
 
@@ -29,6 +40,10 @@ const images = [
 ].map((name) => '/wallpapers/' + name);
 
 const presets = {
+	SoftAurora: { intro: false },
+	Prism: { resolution: 1 },
+	Threads: { enableMouseInteraction: true },
+	MagicRings: { followMouse: true },
 	Heatwave: { intro: false, source: 'center', fill: 0.53 },
 	FluxLines: { intro: false, colors: ['#3653a9', '#9781f5', '#6ee7ff'] },
 	ShapeWaves: { intro: false, color: '#8776ea', brightness: 0.8 },
@@ -51,16 +66,16 @@ const presets = {
 	GridMotion: { items: Array.from({ length: 28 }, (_, index) => images[index % images.length]) }
 };
 
-const captureFallback = new URLSearchParams(location.search).get('software') === '1';
-if (loader && needsGpu && (captureFallback || !navigator.gpu)) {
-	createRoot(document.getElementById('background')).render(<SoftwarePreview id={id} />);
-} else if (loader) {
-	const Background = lazy(loader);
+export function mountBackground(id, Background) {
+	const webgpu = id === 'AeroShards' || id === 'ShapeWaves';
+	function Scene() {
+		const [failed, setFailed] = useState(false);
+		if (failed) return <Unavailable webgpu={webgpu} />;
+		return <Background {...presets[id]} onError={() => setFailed(true)} />;
+	}
 	createRoot(document.getElementById('background')).render(
-		<RenderingBoundary>
-			<Suspense fallback={null}>
-				<Background {...presets[id]} />
-			</Suspense>
+		<RenderingBoundary webgpu={webgpu}>
+			<Scene />
 		</RenderingBoundary>
 	);
 }

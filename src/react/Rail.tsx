@@ -1,14 +1,14 @@
-import { Gamepad2, Boxes, Globe2, Compass, Shirt, Settings2, Plus } from 'lucide-react';
+import { Gamepad2, Boxes, Globe2, Shirt, Settings2 } from 'lucide-react';
 import { navigate, type Section } from '$lib/visual/navigation.svelte';
 import { tr } from '$lib/i18n/experience';
 import { vr } from '$lib/i18n/refresh';
-import { openModal } from '$lib/state/uiState.svelte';
+import Tfl from '$lib/icons/Tfl.svelte';
+import { LegacyView } from './LegacyView';
 
 const routes = [
 	['home', Gamepad2],
 	['library', Boxes],
 	['servers', Globe2],
-	['discover', Compass],
 	['studio', Shirt],
 	['preferences', Settings2]
 ] as const;
@@ -36,14 +36,9 @@ export function Rail({ current }: { current: Section | null }) {
 					</span>
 				</button>
 			))}
-			<button
-				className="deck-add"
-				title={vr('create')}
-				aria-label={vr('create')}
-				onClick={() => openModal('createChooser')}
-			>
-				<Plus size={21} />
-			</button>
+			<div className="deck-footer-logo" aria-label="TFL Client">
+				<LegacyView component={Tfl} props={{ width: 24, height: 24 }} />
+			</div>
 		</nav>
 	);
 }

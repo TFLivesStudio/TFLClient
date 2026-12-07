@@ -19,6 +19,8 @@
 		onSkinError,
 		onCapeError,
 		priority = 'studio',
+		interactive = true,
+		showControls = true,
 		launching = false,
 		working = false
 	}: {
@@ -31,6 +33,8 @@
 		onSkinError?: (error: unknown) => void;
 		onCapeError?: (error: unknown) => void;
 		priority?: 'hero' | 'studio';
+		interactive?: boolean;
+		showControls?: boolean;
 		launching?: boolean;
 		working?: boolean;
 	} = $props();
@@ -47,7 +51,10 @@
 		dragX = 0,
 		dragStartX = 0,
 		dragged = false;
-	const enabled = $derived(!!skinUrl && !failed && (effects.current.viewer || manual));
+	const studioViewer = $derived(priority === 'studio' && interactive && !showControls);
+	const enabled = $derived(
+		!!skinUrl && !failed && (effects.current.viewer || manual || studioViewer)
+	);
 	const visible = $derived(
 		intersecting &&
 			runtime.visible &&
@@ -205,6 +212,7 @@
 		applyCharacterPose(current, character);
 	}
 	function look(e: PointerEvent) {
+		if (!interactive) return;
 		if (dragPointer === e.pointerId) {
 			character.yaw += (e.clientX - dragX) * 0.012;
 			dragX = e.clientX;
@@ -219,7 +227,7 @@
 		if (dragPointer === e.pointerId) draw();
 	}
 	function pointerDown(e: PointerEvent) {
-		if (e.button !== 0) return;
+		if (!interactive || e.button !== 0) return;
 		dragPointer = e.pointerId;
 		dragX = dragStartX = e.clientX;
 		dragged = false;
@@ -262,28 +270,32 @@
 <div class="skin-view" bind:this={container} style:width={`${width}px`}>
 	{#if enabled}<canvas
 			bind:this={canvas}
-			role="button"
-			tabindex="0"
-			aria-label={tr(
-				'Personaje 3D: Enter para saludar, flechas para girar, Inicio para vista frontal',
-				'3D character: Enter to wave, arrows to turn, Home for front view'
-			)}
+			role={interactive ? 'button' : 'img'}
+			tabindex={interactive ? 0 : -1}
+			aria-label={interactive
+				? tr(
+						'Personaje 3D: Enter para saludar, flechas para girar, Inicio para vista frontal',
+						'3D character: Enter to wave, arrows to turn, Home for front view'
+					)
+				: tr('Personaje 3D', '3D character')}
 			onpointermove={look}
 			onpointerdown={pointerDown}
 			onpointerup={pointerUp}
 			onpointercancel={pointerUp}
 			onclick={(event) => {
-				if (event.detail === 0 || !dragged) greet();
+				if (interactive && (event.detail === 0 || !dragged)) greet();
 			}}
 			onlostpointercapture={() => {
 				dragPointer = null;
 				character.dragging = false;
 			}}
 			onpointerenter={() => {
-				if (effects.current.animateViewer) character.hover();
+				if (interactive && effects.current.animateViewer) character.hover();
 			}}
 			onpointerleave={() => character.releaseLook()}
-			onkeydown={key}
+			onkeydown={(e) => {
+				if (interactive) key(e);
+			}}
 			style:height={`${height}px`}
 		></canvas>
 	{:else}<div
@@ -306,13 +318,13 @@
 					<span class="leg right"></span><span class="leg right outer"></span>
 				</div>{:else}<UserRound size={64} strokeWidth={1} />{/if}
 		</div>{/if}
-	{#if !effects.current.viewer && skinUrl}<button
+	{#if showControls && !effects.current.viewer && skinUrl}<button
 			class="viewer-toggle"
 			onclick={() => (manual = !manual)}
 			><Box size={14} />{manual ? vr('disable3d') : vr('enable3d')}</button
 		>{/if}
 	{#if skinMissing}<p class="vr-muted">{vr('noSkin')}</p>{/if}
-	{#if enabled && viewer}<div class="character-actions">
+	{#if showControls && enabled && viewer}<div class="character-actions">
 			<button
 				type="button"
 				class="vr-control"

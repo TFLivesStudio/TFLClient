@@ -5,6 +5,7 @@ import { withFixture } from './fixture.mjs';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const browser = await chromium.launch({
 	headless: true,
+	args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
 	...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
 });
 const output = process.env.VISUAL_OUTPUT || 'artifacts/reimagined';
@@ -56,11 +57,7 @@ try {
 		await page.keyboard.press('Escape');
 		assert.ok(await account.evaluate((element) => element === document.activeElement));
 
-		const system = page.getByRole('button', { name: 'Estado del equipo' });
-		await system.click();
-		assert.equal(await system.getAttribute('aria-expanded'), 'true');
-		await system.click();
-		assert.equal(await system.getAttribute('aria-expanded'), 'false');
+		await page.getByText('Información del equipo', { exact: true }).waitFor();
 		const navigation = page.getByRole('navigation', { name: 'Espacios de trabajo' });
 		await navigation.getByRole('button', { name: 'Servidores' }).click();
 		await page.getByRole('heading', { name: 'Servidores', exact: true }).waitFor();
@@ -68,33 +65,48 @@ try {
 			await navigation.getByRole('button', { name: 'Servidores' }).getAttribute('aria-current'),
 			'page'
 		);
-		assert.equal(await page.locator('.vr-library-row').count(), 1);
-		await page.screenshot({ path: `${output}/servers-${width}.png` });
-
-		const toolbar = page.locator('[data-tfl-material="toolbar"]');
-		const blur = await toolbar.evaluate((element) => getComputedStyle(element).backdropFilter);
-		assert.notEqual(blur, 'none');
-
-		const search = page.getByRole('searchbox');
-		await search.fill('No existing server');
-		await page.getByRole('heading', { name: 'No hay servidores en esta vista' }).waitFor();
-		await page.getByRole('button', { name: 'Restablecer filtros' }).click();
-		await page.locator('.vr-library-row').waitFor();
-		assert.equal(await search.inputValue(), '');
-
-		await page
-			.getByRole('region', { name: 'Servidores guardados' })
-			.getByRole('button')
-			.first()
-			.click();
+		const directory = page.getByRole('tabpanel');
+		const search = directory.getByRole('searchbox');
+		await search.fill('hypixel');
+		await directory.getByRole('button', { name: /Hypixel.*42 ms.*12003/ }).click();
 		await page.getByRole('dialog').waitFor();
-		assert.equal(await page.locator('#join-address').inputValue(), 'play.example.test');
+		assert.equal(await page.locator('#join-address').inputValue(), 'mc.hypixel.net');
 		await page.keyboard.press('Escape');
 		await page.getByRole('dialog').waitFor({ state: 'hidden' });
-
+		await search.fill('');
+		await directory
+			.getByRole('button', { name: /Hypixel/ })
+			.locator('img')
+			.waitFor();
+		const next = directory.getByRole('button', { name: 'Página siguiente' });
+		await next.click();
+		assert.equal(await directory.getByRole('button', { name: /Hypixel/ }).count(), 0);
+		await page.screenshot({ path: `${output}/servers-${width}.png` });
+		await page.getByRole('tab', { name: 'Mis instancias' }).click();
+		assert.equal(await page.locator('.vr-library-row').count(), 1);
+		const toolbar = page.locator('[data-tfl-material="toolbar"]');
+		assert.notEqual(
+			await toolbar.evaluate((element) => getComputedStyle(element).backdropFilter),
+			'none'
+		);
+		assert.equal(
+			await page.getByRole('button', { name: 'Crear servidor', exact: true }).count(),
+			1
+		);
 		await navigation.getByRole('button', { name: 'Biblioteca' }).click();
 		await page.getByRole('heading', { name: 'Biblioteca', exact: true }).waitFor();
-		assert.equal(await page.locator('.vr-library-row').count(), 5);
+		await page.waitForFunction(() => document.querySelectorAll('.vr-library-row').length === 4);
+		await page.getByRole('button', { name: 'Crear instancia', exact: true }).click();
+		const dialog = page.getByRole('dialog');
+		assert.deepEqual(await dialog.getByRole('tab').allTextContents(), [
+			'Personalizada',
+			'Modpack',
+			'TFL Selection'
+		]);
+		await dialog.getByRole('tab', { name: 'Modpack' }).click();
+		await dialog.getByRole('button', { name: 'Buscar en Modrinth' }).waitFor();
+		await page.keyboard.press('Escape');
+		await dialog.waitFor({ state: 'hidden' });
 		await page.screenshot({ path: `${output}/library-${width}.png` });
 		await page.getByRole('button', { name: 'Cuadrícula', exact: true }).click();
 		const tile = page
@@ -110,13 +122,22 @@ try {
 				(entry) => entry.cmd === 'launch' && entry.args.instanceName === 'Horizontes'
 			)
 		);
-		await navigation.getByRole('button', { name: 'Explorar' }).click();
-		await page.locator('.tfl-editorial-art').evaluate((image) => image.decode());
-		await page.screenshot({ path: `${output}/discover-${width}.png` });
+		assert.equal(await navigation.getByRole('button', { name: 'Explorar' }).count(), 0);
 		await navigation.getByRole('button', { name: 'Estudio de personaje' }).click();
 		const studio = page.getByRole('region', { name: 'Estudio de personaje' });
 		await studio.waitFor();
 		assert.equal(await page.getByRole('dialog').count(), 0);
+		const studioCanvas = studio.locator('canvas');
+		await studioCanvas.waitFor();
+		assert.equal(
+			await studioCanvas.evaluate((element) => getComputedStyle(element).cursor),
+			'grab'
+		);
+		assert.equal(await studio.getByText('Arrastra para girar').count(), 0);
+		assert.equal(
+			await page.locator('main').evaluate((element) => getComputedStyle(element).overflowY),
+			'hidden'
+		);
 		await page.screenshot({ path: `${output}/studio-${width}.png` });
 		await navigation.getByRole('button', { name: 'Configuración' }).click();
 		await page.getByRole('region', { name: 'Ajustes' }).waitFor();

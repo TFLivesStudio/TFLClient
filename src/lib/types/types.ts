@@ -361,6 +361,7 @@ export interface FavoriteServer {
 }
 
 export interface ServerStatus {
+	favicon?: string | null;
 	online: boolean;
 	motd: string | null;
 	players_online: number | null;

@@ -1,10 +1,10 @@
 import { useEffect, useId, useState, type ChangeEvent } from 'react';
 import { Tab, TabGroup, TabList, TabPanel, TabPanels } from '@headlessui/react';
-import { Check, ImagePlus, Pause, Play, Trash2 } from 'lucide-react';
+import { Check, ImagePlus, Play, Trash2, X } from 'lucide-react';
 import { tr } from '$lib/i18n/experience';
 import catalog from './catalog.json';
 import { AnimatedBackground } from './BackgroundLayer';
-import { Thumbnail } from './Thumbnail';
+
 import {
 	animatedId,
 	builtinBackground,
@@ -131,7 +131,7 @@ export function BackgroundSettings({ activeTab }: { activeTab?: BackgroundTab })
 				<TabPanel className="background-panel" tabIndex={-1} data-setting="background-animated">
 					<div className="background-grid">
 						{catalog.map(({ id, name }) => (
-							<div className="background-tile" key={id}>
+							<div className="background-tile is-animated" key={id}>
 								<button
 									type="button"
 									className="background-card"
@@ -143,7 +143,11 @@ export function BackgroundSettings({ activeTab }: { activeTab?: BackgroundTab })
 									}}
 								>
 									<span className="background-thumb">
-										<Thumbnail id={id} />
+										{preview !== id && (
+											<span className="background-play-icon">
+												<Play size={18} aria-hidden="true" />
+											</span>
+										)}
 									</span>
 									<span className="background-caption">
 										<strong>{name}</strong>
@@ -155,18 +159,16 @@ export function BackgroundSettings({ activeTab }: { activeTab?: BackgroundTab })
 										<AnimatedBackground id={id} />
 									</div>
 								)}
-								<button
-									type="button"
-									className="background-tool"
-									aria-label={
-										(preview === id ? tr('Pausar', 'Pause') : tr('Previsualizar', 'Preview')) +
-										' ' +
-										name
-									}
-									onClick={() => setPreview(preview === id ? null : id)}
-								>
-									{preview === id ? <Pause size={13} /> : <Play size={13} />}
-								</button>
+								{preview === id && (
+									<button
+										type="button"
+										className="background-tool"
+										aria-label={tr('Cerrar vista previa', 'Close preview') + ' ' + name}
+										onClick={() => setPreview(null)}
+									>
+										<X size={14} />
+									</button>
+								)}
 							</div>
 						))}
 					</div>

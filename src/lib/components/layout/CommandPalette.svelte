@@ -64,7 +64,7 @@
 	}
 
 	const actionItems = $derived<PaletteItem[]>([
-		...(['home', 'library', 'discover'] as const).map((section) => ({
+		...(['home', 'library'] as const).map((section) => ({
 			id: `nav:${section}`,
 			label: vr(section),
 			hint: t('commandPalette.action'),

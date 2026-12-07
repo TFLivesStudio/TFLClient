@@ -5,7 +5,7 @@ import { withFixture } from './fixture.mjs';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const browser = await chromium.launch({
 	headless: true,
-	args: ['--disable-gpu', '--disable-webgl'],
+	args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
 	...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
 });
 const output = process.env.VISUAL_OUTPUT || 'artifacts/background-settings';
@@ -16,6 +16,41 @@ try {
 	const failures = [];
 	page.on('pageerror', (error) => failures.push(error.message));
 	await page.addInitScript(withFixture({ quality: 'Lite', theme: 'light' }));
+	await page.addInitScript(() => {
+		if (window === window.top) return;
+		window.addEventListener('pointermove', (event) => {
+			if (event.isTrusted) window.__pointer = [event.clientX, event.clientY];
+		});
+		const locations = new WeakMap();
+		const proto = WebGL2RenderingContext.prototype;
+		const getUniformLocation = proto.getUniformLocation;
+		const uniform4f = proto.uniform4f;
+		proto.getUniformLocation = function (program, name) {
+			const location = getUniformLocation.call(this, program, name);
+			if (location) locations.set(location, name);
+			return location;
+		};
+		proto.uniform4f = function (location, ...values) {
+			if (locations.get(location) === 'uCursor') window.__shaderCursor = values;
+			return uniform4f.call(this, location, ...values);
+		};
+		const drawArrays = proto.drawArrays;
+		proto.drawArrays = function (...args) {
+			drawArrays.apply(this, args);
+			if (!window.__shaderCursor || window.__painted) return;
+			const center = new Uint8Array(4);
+			this.readPixels(
+				Math.floor(this.drawingBufferWidth / 2),
+				Math.floor(this.drawingBufferHeight / 2),
+				1,
+				1,
+				this.RGBA,
+				this.UNSIGNED_BYTE,
+				center
+			);
+			window.__painted = center[3] > 25;
+		};
+	});
 	await page.goto(process.env.VISUAL_URL || 'http://localhost:1423');
 	const rail = page.getByRole('navigation', { name: 'Espacios de trabajo' });
 	const settings = page.getByRole('region', { name: 'Ajustes' });
@@ -50,16 +85,19 @@ try {
 		.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length);
 	assert.equal(threeColumns, 3);
 	await page.screenshot({ path: `${output}/animated-800.png`, animations: 'disabled' });
+	assert.equal(await page.locator('iframe').count(), 0);
 	const aurora = page.getByRole('button', { name: 'Soft Aurora', exact: true });
 	await aurora.click();
 	assert.equal(await aurora.getAttribute('aria-pressed'), 'true');
-	await checkPlayback(page, '.background-live video');
-	const aero = page.getByRole('button', { name: 'Aero Shards', exact: true });
-	await aero.click();
-	await checkPlayback(page, '.background-live video');
-	assert.equal(await page.locator('.background-live video').count(), 1);
-	await page.getByRole('button', { name: 'Pausar Aero Shards', exact: true }).click();
-	await page.locator('.background-live video').waitFor({ state: 'detached' });
+	await checkPlayback(page, '.background-live iframe');
+	await page.getByRole('button', { name: 'Cerrar vista previa Soft Aurora', exact: true }).click();
+	await page.locator('.background-live iframe').waitFor({ state: 'detached' });
+	await aurora.click();
+	await checkPlayback(page, '.background-live iframe');
+	await page.locator('.background-panels').evaluate((node) => {
+		node.scrollTop = 0;
+	});
+	await page.locator('.background-live iframe').waitFor({ state: 'detached' });
 
 	await settings.getByRole('button', { name: 'Apariencia', exact: true }).click();
 	await settings.getByRole('button', { name: /^Pixel/ }).click();
@@ -73,24 +111,18 @@ try {
 	assert.equal(await page.locator('.home-organization-preview .deck-quick').count(), 1);
 	await page.screenshot({ path: `${output}/home-organization-800.png`, animations: 'disabled' });
 	await rail.getByRole('button', { name: 'Inicio', exact: true }).click();
-	await checkPlayback(page, '.deck-backdrop video');
+	await checkPlayback(page, '.deck-backdrop iframe');
 	assert.notEqual(
 		await page.locator('.deck-stage').evaluate((element) => getComputedStyle(element).clipPath),
 		'none'
 	);
 	await page.screenshot({ path: `${output}/pixel-oled-800.png`, animations: 'disabled' });
-	await page.getByRole('button', { name: 'Pausar fondo', exact: true }).click();
-	await page.locator('.deck-backdrop video').waitFor({ state: 'detached' });
-	const dimensions = await page
-		.locator('.deck-backdrop img')
-		.evaluate((image) => [image.naturalWidth, image.naturalHeight]);
-	assert.deepEqual(dimensions, [960, 540]);
-	await page.getByRole('button', { name: 'Reproducir fondo', exact: true }).click();
-	await checkPlayback(page, '.deck-backdrop video');
+	assert.equal(await page.locator('video').count(), 0);
+	assert.equal(await page.getByRole('button', { name: 'Pausar fondo', exact: true }).count(), 0);
 	const launch = page.locator('.deck-launch .vr-control.primary');
 	const picker = page.locator('.deck-launch .deck-picker');
 	const cuts = await launch.evaluate((node) => getComputedStyle(node).clipPath);
-	assert.match(cuts, /^polygon\(2px 0px,/);
+	assert.match(cuts, /^polygon\(0px 6px, 3px 6px, 3px 3px, 6px 3px, 6px 0px,/);
 	const launchBounds = await launch.boundingBox();
 	const pickerBounds = await picker.boundingBox();
 	assert.ok(pickerBounds.x - (launchBounds.x + launchBounds.width) >= 6);
@@ -101,19 +133,27 @@ try {
 	await page.locator('html[data-theme="light"]').waitFor({ state: 'attached' });
 	await page.screenshot({ path: `${output}/pixel-light-settings-800.png`, animations: 'disabled' });
 	await rail.getByRole('button', { name: 'Inicio', exact: true }).click();
-	await checkPlayback(page, '.deck-backdrop video');
+	await checkPlayback(page, '.deck-backdrop iframe');
 	await page.screenshot({ path: `${output}/pixel-light-800.png`, animations: 'disabled' });
 	assert.deepEqual(failures, []);
 	console.log(
-		'PASS: images persist, gallery and Home play 960×540 loops without WebGL, only one clip plays, Pixel actions are spaced, Light and OLED render.'
+		'PASS: uploads persist, the original Soft Aurora shader resizes and reacts to a trusted pointer in the gallery and Home, hidden effects unmount, Pixel and Light render.'
 	);
 } finally {
 	await browser.close();
 }
 
 async function checkPlayback(page, selector) {
-	await page.waitForFunction((query) => {
-		const video = document.querySelector(query);
-		return video?.videoWidth === 960 && video.videoHeight === 540 && video.currentTime > 0.12;
-	}, selector);
+	const iframe = page.locator(selector);
+	const effect = page.frameLocator(selector);
+	const canvas = effect.locator('canvas');
+	await canvas.waitFor();
+	const frame = await (await iframe.elementHandle()).contentFrame();
+	await frame.waitForFunction(() => {
+		const canvas = document.querySelector('canvas');
+		return canvas?.width >= innerWidth && canvas?.height >= innerHeight && window.__painted;
+	});
+	const rect = await iframe.boundingBox();
+	await page.mouse.move(rect.x + rect.width * 0.24, rect.y + rect.height * 0.3);
+	await frame.waitForFunction(() => window.__pointer && window.__shaderCursor?.[2] > 0.03);
 }

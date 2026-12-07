@@ -9,13 +9,15 @@
 	let {
 		status,
 		loading,
-		onRetry
+		onRetry,
+		compact = false
 	}: {
 		status: SystemStatus | null;
 		loading: boolean;
 		onRetry: () => void;
+		compact?: boolean;
 	} = $props();
-	const advanced = $derived(experience.mode === 'advanced');
+	const advanced = $derived(!compact && experience.mode === 'advanced');
 	const unavailable = $derived(tr('No disponible', 'Unavailable'));
 	function gib(value: number | null | undefined): string {
 		return typeof value === 'number' && Number.isFinite(value) && value >= 0
@@ -25,11 +27,12 @@
 </script>
 
 <Surface level="card" as="section">
-	<div class="panel">
-		<div class="panel-title">
-			<Cpu size={14} /><span>{t('home.systemStatus')}</span><small>{tr('Equipo', 'Computer')}</small
-			>
-		</div>
+	<div class="panel" class:compact>
+		{#if !compact}<div class="panel-title">
+				<Cpu size={14} /><span>{t('home.systemStatus')}</span><small
+					>{tr('Equipo', 'Computer')}</small
+				>
+			</div>{/if}
 		{#if loading}
 			<div
 				class="status-list"
@@ -55,7 +58,7 @@
 					<div>
 						<dt>GPU</dt>
 						{#if status.gpu_adapters?.length}
-							{#each status.gpu_adapters as adapter, index (`${adapter.name}:${index}`)}
+							{#each status.gpu_adapters.slice(0, compact ? 2 : undefined) as adapter, index (`${adapter.name}:${index}`)}
 								<dd>
 									{adapter.name}{#if advanced}<small
 											>{adapter.provider}{#if adapter.vram_bytes != null}
@@ -72,7 +75,7 @@
 						<dt>{tr('Memoria', 'Memory')}</dt>
 						<dd>
 							{status.ram_total_mb > 0
-								? `${gib(status.ram_available_mb / 1024)} ${tr('disponibles de', 'available of')} ${gib(status.ram_total_mb / 1024)}`
+								? `${gib(status.ram_available_mb / 1024)} ${compact ? '/' : tr('disponibles de', 'available of')} ${gib(status.ram_total_mb / 1024)}`
 								: unavailable}
 						</dd>
 						{#if advanced}<dd class="context">
@@ -85,10 +88,14 @@
 				<div class="hardware-row">
 					<HardDrive size={16} />
 					<div>
-						<dt>{tr('Almacenamiento de instancias', 'Instance storage')}</dt>
+						<dt>
+							{compact
+								? tr('Disco', 'Storage')
+								: tr('Almacenamiento de instancias', 'Instance storage')}
+						</dt>
 						<dd>
 							{status.disk_free_gb != null && status.disk_total_gb != null
-								? `${gib(status.disk_free_gb)} ${tr('libres de', 'free of')} ${gib(status.disk_total_gb)}`
+								? `${gib(status.disk_free_gb)} ${compact ? '/' : tr('libres de', 'free of')} ${gib(status.disk_total_gb)}`
 								: unavailable}
 						</dd>
 						{#if advanced && status.instances_dir}<dd
@@ -100,7 +107,7 @@
 					</div>
 				</div>
 			</dl>
-			{#if status.hardware_error}<p class="hardware-notice" role="status">
+			{#if status.hardware_error && !compact}<p class="hardware-notice" role="status">
 					{tr(
 						'Algunos datos de hardware no están disponibles.',
 						'Some hardware information is unavailable.'
@@ -119,6 +126,30 @@
 </Surface>
 
 <style>
+	.compact {
+		padding: 8px 10px !important;
+	}
+	.compact .status-list {
+		display: grid;
+		gap: 5px;
+	}
+	.compact .hardware-row {
+		display: grid;
+		grid-template-columns: 15px minmax(0, 1fr);
+		gap: 6px;
+		padding: 0;
+	}
+	.compact .hardware-row div {
+		min-width: 0;
+	}
+	.compact .hardware-row dd {
+		margin: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		font-size: 11px;
+	}
+
 	.panel {
 		display: flex;
 		flex-direction: column;

@@ -16,3 +16,16 @@ html {
 	width: 100%;
 	height: 100%;
 }
+
+#background > .render-status {
+	display: grid;
+	place-content: center;
+	box-sizing: border-box;
+	margin: 0;
+	padding: 12px;
+	text-align: center;
+	color: #c3cee3;
+	font:
+		12px system-ui,
+		sans-serif;
+}

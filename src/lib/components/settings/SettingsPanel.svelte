@@ -38,7 +38,6 @@
 	import {
 		patchSettings,
 		getRecommendedRam,
-		clearTempCache,
 		getJavaStatus,
 		getUserList,
 		switchUser,
@@ -296,22 +295,6 @@
 		}
 	}
 
-	let clearingCache = $state(false);
-	let cacheClearedMsg = $state<string | null>(null);
-	async function handleClearCache() {
-		clearingCache = true;
-		cacheClearedMsg = null;
-		try {
-			const freedBytes = await clearTempCache();
-			const freedMb = (freedBytes / 1024 / 1024).toFixed(1);
-			cacheClearedMsg = t('settings.storage.cacheCleared', { mb: freedMb });
-		} catch (e) {
-			cacheClearedMsg = t('settings.storage.clearCacheFailed', { error: String(e) });
-		} finally {
-			clearingCache = false;
-		}
-	}
-
 	async function loadAccounts() {
 		try {
 			users = await getUserList();
@@ -477,24 +460,12 @@
 				>{/if}
 			<header class="settings-page-heading">
 				<h3>{tr(...currentPage.label)}</h3>
-				<p>{tr(...currentPage.description)}</p>
+				{#if experience.mode === 'advanced'}<p>{tr(...currentPage.description)}</p>{/if}
 			</header>
-			{#if tab === 'general'}<SettingGroup id="language"><LanguagePicker /></SettingGroup
-				><SettingGroup id="storage"
-					><section>
-						<span class="section-label">{t('settings.storage.label')}</span>
-						<button
-							type="button"
-							class="save-btn"
-							disabled={clearingCache}
-							onclick={handleClearCache}
-						>
-							{#if clearingCache}<Loader2 size={13} class="spin" />{:else}<Trash2 size={13} />{/if}
-							{t('settings.storage.clearCache')}
-						</button>
-						{#if cacheClearedMsg}<p class="hint">{cacheClearedMsg}</p>{/if}
-					</section></SettingGroup
-				>{:else if tab === 'appearance'}<AppearanceSettings
+			{#if tab === 'general'}<SettingGroup id="language" hideHeading
+					><LanguagePicker /></SettingGroup
+				>
+			{:else if tab === 'appearance'}<AppearanceSettings
 					onTheme={setTheme}
 					onSurface={applySurface}
 					onFont={applyFont}
@@ -544,12 +515,12 @@
 								/>
 							</label>
 						</div>
-						<p class="hint">
-							{tr(
-								'La RAM residente del sistema también necesita espacio. Los ajustes de cada instancia pueden reemplazar estos valores.',
-								'Leave memory available for the operating system. Individual instance settings can override these values.'
-							)}
-						</p>
+						{#if experience.mode === 'advanced'}<p class="hint">
+								{tr(
+									'La RAM residente del sistema también necesita espacio. Los ajustes de cada instancia pueden reemplazar estos valores.',
+									'Leave memory available for the operating system. Individual instance settings can override these values.'
+								)}
+							</p>{/if}
 						<label class="ram-slider"
 							>{tr('Límite máximo (MB)', 'Maximum limit (MB)')}<input
 								type="range"
@@ -676,7 +647,9 @@
 								<Plus size={13} />
 							</button>
 						</div>
-						<p class="hint">{t('onboarding.offlineHint')}</p>
+						{#if experience.mode === 'advanced'}<p class="hint">
+								{t('onboarding.offlineHint')}
+							</p>{/if}
 					</section></SettingGroup
 				><SettingGroup
 					id="account-skin"

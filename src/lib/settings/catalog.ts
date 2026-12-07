@@ -38,19 +38,6 @@ export const SETTINGS = [
 		reason: 'Primary: language belongs to application behavior.'
 	},
 	{
-		id: 'storage',
-		page: 'general',
-		label: ['Almacenamiento temporal', 'Temporary storage'],
-		keywords: 'cache caché espacio disco limpiar almacenamiento storage cache',
-		current: 'clear_temp_cache',
-		default: 'action',
-		control: 'action',
-		storage: 'shared/temp',
-		profiles: 'All',
-		behavior: 'explicit',
-		reason: 'Maintenance belongs with application files; does not delete games.'
-	},
-	{
 		id: 'style',
 		page: 'appearance',
 		label: ['Estilo visual', 'Visual style'],
@@ -339,7 +326,6 @@ export const SETTINGS = [
 ] as const;
 export type SettingId = (typeof SETTINGS)[number]['id'];
 const advancedSettings = new Set<SettingId>([
-	'storage',
 	'font',
 	'density',
 	'java',
@@ -384,11 +370,8 @@ export const PAGES: { id: SettingsPage; label: [string, string]; description: [s
 	[
 		{
 			id: 'general',
-			label: ['General', 'General'],
-			description: [
-				'Idioma, archivos e integración con tu equipo.',
-				'Language, files and integration with your computer.'
-			]
+			label: ['Idiomas', 'Languages'],
+			description: ['Idioma de la interfaz del launcher.', 'Launcher interface language.']
 		},
 		{
 			id: 'appearance',

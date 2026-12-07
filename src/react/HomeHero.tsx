@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { ArrowUpRight, Play, Plus, Shirt } from 'lucide-react';
+import { ArrowUpRight, Play, Plus } from 'lucide-react';
 import { useStore } from 'zustand';
 import { getCharacterProfile } from '$lib/api';
 import CharacterPanel from '$lib/components/home/CharacterPanel.svelte';
 import { tr } from '$lib/i18n/experience';
 import { appState } from '$lib/state/state.svelte';
-import { openModal, openSavedServer } from '$lib/state/uiState.svelte';
 import { navigate } from '$lib/visual/navigation.svelte';
+import { openModal, openSavedServer } from '$lib/state/uiState.svelte';
 import { instanceDisplayName } from '$lib/selection-identity';
 import { selectInstance } from '$lib/state/instanceState.svelte';
 import { InstancePicker } from './InstancePicker';
@@ -53,13 +53,6 @@ export function HomeHero({
 		<section className="deck-stage">
 			<div className="deck-sky">
 				<BackgroundLayer preview={preview} />
-				<button
-					className="deck-outfit"
-					aria-label={tr('Cambiar apariencia', 'Change appearance')}
-					onClick={() => navigate('studio')}
-				>
-					<Shirt size={17} />
-				</button>
 				<h1>{user?.username ?? 'TFL Client'}</h1>
 				<div className="deck-avatar">
 					<LegacyView
@@ -69,7 +62,7 @@ export function HomeHero({
 							showSkinShortcuts: false,
 							isPremium: user?.user_type !== 'Cracked' && !!user,
 							profile,
-							onOpenSkinManager: () => navigate('studio')
+							onOpenSkinManager: () => openModal('skinManager')
 						}}
 					/>
 				</div>
@@ -84,9 +77,9 @@ export function HomeHero({
 							</button>
 						</>
 					) : (
-						<button className="deck-first" onClick={() => openModal('createChooser')}>
+						<button className="deck-first" onClick={() => navigate('library')}>
 							<Plus size={20} />
-							{tr('Crear primera instancia', 'Create first instance')}
+							{tr('Abrir Biblioteca', 'Open Library')}
 						</button>
 					)}
 				</div>

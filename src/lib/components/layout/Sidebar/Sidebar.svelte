@@ -36,7 +36,6 @@
 		Boxes,
 		WifiOff,
 		Globe,
-		Compass,
 		Shirt,
 		Home,
 		ChevronLeft,
@@ -184,7 +183,7 @@
 		aria-label={tr('Navegación principal', 'Main navigation')}
 	>
 		<nav class="primary-nav" aria-label={tr('Espacios de trabajo', 'Workspaces')}>
-			{#each ['home', 'library', 'discover', 'servers', 'studio', 'preferences'] as const as section (section)}
+			{#each ['home', 'library', 'servers', 'studio', 'preferences'] as const as section (section)}
 				<Tooltip content={vr(section)} position="right" disabled={!collapsed}>
 					<button
 						type="button"
@@ -199,7 +198,7 @@
 						{:else if section === 'servers'}<Server size={18} />
 						{:else if section === 'studio'}<Shirt size={18} />
 						{:else if section === 'preferences'}<Settings size={18} />
-						{:else}<Compass size={18} />{/if}
+						{/if}
 						{#if !collapsed}<span>{vr(section)}</span>{/if}
 					</button>
 				</Tooltip>

@@ -4,6 +4,7 @@
 //! del juego, sin depender de ningún servicio de terceros.
 
 use crate::core::PathManager;
+use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -189,6 +190,7 @@ pub async fn remove_favorite_server(id: String) -> Result<(), String> {
 
 #[derive(Debug, Serialize, Default)]
 pub struct ServerStatus {
+    pub favicon: Option<String>,
     pub online: bool,
     pub motd: Option<String>,
     pub players_online: Option<u32>,
@@ -268,6 +270,19 @@ fn flatten_description(value: &serde_json::Value) -> String {
     }
 }
 
+fn server_icon(status: &serde_json::Value) -> Option<String> {
+    let data = status.get("favicon")?.as_str()?;
+    if data.len() > 24 * 1024 {
+        return None;
+    }
+    let png = STANDARD
+        .decode(data.strip_prefix("data:image/png;base64,")?)
+        .ok()?;
+    // Java server icons are 64 by 64 PNGs. Restrict both the media type and dimensions.
+    let header = b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR\x00\x00\x00\x40\x00\x00\x00\x40";
+    png.starts_with(header).then(|| data.to_owned())
+}
+
 async fn ping_inner(host: &str, port: u16) -> Result<ServerStatus, String> {
     let mut stream = tokio::time::timeout(CONNECT_TIMEOUT, TcpStream::connect((host, port)))
         .await
@@ -320,17 +335,25 @@ async fn ping_inner(host: &str, port: u16) -> Result<ServerStatus, String> {
     let started = Instant::now();
     if stream.write_all(&framed(ping)).await.is_ok() {
         let pong = tokio::time::timeout(IO_TIMEOUT, async {
-            read_varint(&mut stream).await?;
-            read_varint(&mut stream).await
+            if read_varint(&mut stream).await? != 9 || read_varint(&mut stream).await? != 0x01 {
+                return Ok::<bool, String>(false);
+            }
+            let mut payload = [0u8; 8];
+            stream
+                .read_exact(&mut payload)
+                .await
+                .map_err(|e| e.to_string())?;
+            Ok(payload == 0i64.to_be_bytes())
         })
         .await;
-        if matches!(pong, Ok(Ok(0x01))) {
+        if matches!(pong, Ok(Ok(true))) {
             latency_ms = Some(started.elapsed().as_millis() as u64);
         }
     }
 
     Ok(ServerStatus {
         online: true,
+        favicon: server_icon(&parsed),
         motd: parsed
             .get("description")
             .map(|d| {

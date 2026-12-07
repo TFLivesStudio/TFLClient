@@ -1,14 +1,5 @@
-import { Disclosure, DisclosureButton, DisclosurePanel } from '@headlessui/react';
 import { useEffect, useState } from 'react';
-import {
-	ArrowUpRight,
-	ChevronDown,
-	ChevronRight,
-	Cpu,
-	Globe2,
-	History,
-	SlidersHorizontal
-} from 'lucide-react';
+import { ArrowUpRight, ChevronRight, Cpu, Globe2, History, SlidersHorizontal } from 'lucide-react';
 import { useStore } from 'zustand';
 import { getFavoriteServers, getRecentActivity, getSystemStatus } from '$lib/api';
 import { tr } from '$lib/i18n/experience';
@@ -91,10 +82,15 @@ export function HomeView({ preview = false }: { preview?: boolean }) {
 							</button>
 						</header>
 						{servers.length ? (
-							servers.slice(0, 4).map((s) => (
-								<button className="deck-line" key={s.id} onClick={() => openSavedServer(s.address)}>
+							servers.slice(0, 2).map((s) => (
+								<button
+									className="deck-line"
+									key={s.id}
+									title={s.address}
+									onClick={() => openSavedServer(s.address)}
+								>
 									<b>{s.name}</b>
-									<small>{s.address}</small>
+									<ChevronRight size={14} aria-hidden="true" />
 								</button>
 							))
 						) : (
@@ -104,13 +100,6 @@ export function HomeView({ preview = false }: { preview?: boolean }) {
 						)}
 					</section>
 				)}
-				<button className="deck-feature" onClick={() => openModal('tflSelection')}>
-					<span className="deck-feature-arrow">
-						<ArrowUpRight size={17} />
-					</span>
-					<span>TFL Selection</span>
-					<b>{tr('Explorar clientes', 'Explore clients')}</b>
-				</button>
 				{prefsValue.activity && (
 					<section className="deck-panel">
 						<header>
@@ -118,7 +107,7 @@ export function HomeView({ preview = false }: { preview?: boolean }) {
 							{tr('Actividad reciente', 'Recent activity')}
 						</header>
 						{history.length ? (
-							history.map((entry) => (
+							history.slice(0, 3).map((entry) => (
 								<div className="deck-line" key={entry.id}>
 									<b>{entry.instance_name}</b>
 									<small>
@@ -132,19 +121,21 @@ export function HomeView({ preview = false }: { preview?: boolean }) {
 					</section>
 				)}
 				{prefsValue.system && (
-					<Disclosure as="section" className="deck-panel deck-system">
-						<DisclosureButton className="deck-system-toggle">
-							<Cpu size={16} />
-							{tr('Estado del equipo', 'System status')}
-							<ChevronDown size={14} />
-						</DisclosureButton>
-						<DisclosurePanel>
-							<LegacyView
-								component={SystemStatusPanel}
-								props={{ status: system, loading: fetching, onRetry: () => retry((n) => n + 1) }}
-							/>
-						</DisclosurePanel>
-					</Disclosure>
+					<section className="deck-panel deck-hardware">
+						<header>
+							<Cpu />
+							{tr('Información del equipo', 'Computer information')}
+						</header>
+						<LegacyView
+							component={SystemStatusPanel}
+							props={{
+								status: system,
+								loading: fetching,
+								onRetry: () => retry((n) => n + 1),
+								compact: true
+							}}
+						/>
+					</section>
 				)}
 				<button className="deck-config" onClick={() => openSettingsAt('home')}>
 					<SlidersHorizontal size={14} />

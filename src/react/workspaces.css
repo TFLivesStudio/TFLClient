@@ -1,0 +1,399 @@
+.deck-footer-logo {
+	display: grid;
+	place-items: center;
+	min-height: 40px;
+	margin-top: auto;
+	color: var(--accent);
+}
+.app-shell
+	.main-content:has(> :is(.settings-refresh.workspace-panel, .studio-refresh.workspace-panel)),
+.app-shell
+	.main-content:has(
+		> .tfl-legacy-view > :is(.settings-refresh.workspace-panel, .studio-refresh.workspace-panel)
+	) {
+	background: var(--surface-elevated);
+	border-color: var(--border);
+	overflow: hidden;
+}
+.app-shell .main-content:has(.workspace-panel) {
+	background: var(--surface-elevated);
+	overflow: hidden;
+}
+.app-shell .workspace-panel.settings-refresh,
+.app-shell .workspace-panel.studio-refresh {
+	margin: 0;
+	border: 0;
+	border-radius: 0;
+	box-shadow: none;
+	height: 100%;
+	max-height: none;
+	min-height: 0;
+	background: var(--surface-elevated);
+}
+.app-shell .workspace-panel.studio-refresh {
+	display: grid;
+	grid-template-rows: auto minmax(0, 1fr);
+	gap: 14px;
+	padding: clamp(10px, 2vw, 24px);
+	overflow: hidden;
+}
+.app-shell .workspace-panel.studio-refresh .panel-header {
+	margin: 0;
+	padding: 0 4px 4px;
+	background: transparent;
+}
+.app-shell .workspace-panel .studio-layout {
+	min-height: 0;
+	height: 100%;
+	overflow: hidden;
+	align-items: stretch;
+	grid-template-columns: minmax(180px, 1fr) minmax(0, 1.2fr);
+}
+.app-shell .workspace-panel .viewer-row {
+	align-self: stretch;
+	display: grid;
+	place-content: center;
+	min-height: 0;
+	overflow: hidden;
+	background: radial-gradient(ellipse at 50% 53%, #45618a, #141e31 76%);
+}
+html[data-theme='light'] .app-shell .workspace-panel .viewer-row {
+	background: radial-gradient(ellipse at 50% 48%, #fff, #d6e2f3 72%);
+}
+.app-shell .workspace-panel .viewer-wrap {
+	background: transparent;
+	min-height: 0;
+	border: 0;
+	box-shadow: none;
+}
+.app-shell .workspace-panel .studio-controls {
+	align-self: stretch;
+	overflow: auto;
+	min-height: 0;
+	padding: 14px;
+	background: var(--surface-card);
+	scrollbar-width: thin;
+}
+.app-shell .workspace-panel .studio-title {
+	font-size: 17px;
+}
+.app-shell .workspace-panel .studio-layout canvas {
+	cursor: grab;
+}
+.app-shell .workspace-panel .studio-layout canvas:active {
+	cursor: grabbing;
+}
+.app-shell .workspace-panel .studio-controls :is(.tab-btn, .action-btn, .variant-btn) {
+	border: 1px solid var(--border);
+	border-radius: var(--border-radius-sm);
+	background: var(--surface-interactive);
+	color: var(--text-primary);
+}
+.app-shell .workspace-panel .studio-controls :is(.tab-btn, .variant-btn).active,
+.app-shell .workspace-panel .studio-controls .action-btn.primary {
+	border-color: var(--accent);
+	background: color-mix(in srgb, var(--accent) 20%, var(--surface-card));
+}
+.deck-feed {
+	overflow: hidden;
+	gap: clamp(5px, 1.05vh, 10px);
+}
+.deck-feed .deck-panel header {
+	padding: 7px 10px;
+	min-height: 29px;
+}
+.deck-feed .deck-line {
+	min-height: 28px;
+	padding: 5px 10px;
+}
+.deck-feed .deck-panel p {
+	padding: 8px 10px;
+}
+.deck-feed .deck-config {
+	padding: 7px 8px;
+	min-height: 33px;
+}
+.deck-feed .deck-empty {
+	min-height: 36px;
+}
+.deck-hardware .tfl-surface {
+	border: 0;
+	background: transparent;
+	box-shadow: none;
+}
+
+.app-shell .main-content:has(.paged-results),
+.app-shell .main-content:has(.servers-workspace) {
+	overflow: hidden;
+}
+.app-shell .library-view,
+.app-shell .servers-workspace,
+.server-tabs,
+.server-tab-panels,
+.paged-workspace {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	height: 100%;
+	overflow: hidden;
+}
+.app-shell .library-view {
+	min-height: 0;
+}
+.server-tabs,
+.server-tab-panels,
+.paged-workspace {
+	flex: 1;
+}
+.server-tab-panels {
+	padding-top: 11px;
+}
+.server-tab-panels .library-view {
+	padding: 0;
+	background: none;
+}
+.server-tabs > .background-tabs,
+.launcher-dialog .background-tabs {
+	flex: none;
+	border: 1px solid var(--border);
+	border-radius: var(--border-radius);
+}
+:is(.server-tabs, .launcher-dialog) .background-tabs button {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+}
+.paged-workspace > .tfl-workspace-actions {
+	flex: none;
+	margin-bottom: 8px;
+}
+.paged-results {
+	flex: 1;
+	min-height: 0;
+	overflow: hidden;
+}
+.app-shell .library-view .library-items {
+	gap: 8px;
+}
+.app-shell .library-view .library-items:not(.grid) .vr-library-row {
+	height: 68px;
+	min-height: 0;
+	flex-wrap: nowrap;
+}
+.app-shell .library-view .library-items.grid .vr-library-row {
+	height: 126px;
+	min-height: 0;
+}
+.app-shell .library-view .vr-library-row select {
+	max-width: 100px;
+}
+.app-shell .library-view .instance-copy {
+	min-width: 0;
+}
+.app-shell .library-view .instance-copy strong {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.workspace-pager {
+	min-height: 35px;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	color: var(--text-secondary);
+	font-size: 12px;
+	margin-top: 8px;
+}
+.workspace-pager nav {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+.workspace-pager button {
+	min-width: 30px;
+	padding: 4px 7px;
+}
+.public-server-grid {
+	display: grid;
+	gap: 8px;
+}
+.public-server-card {
+	display: grid;
+	align-items: center;
+	grid-template-columns: 40px minmax(0, 1fr) auto;
+	gap: 10px;
+	height: 62px;
+	min-width: 0;
+	padding: 8px 11px;
+	color: var(--text-primary);
+	text-align: left;
+	background: var(--surface-card);
+	border: 1px solid var(--border);
+	border-radius: var(--border-radius);
+}
+.public-server-card:hover {
+	border-color: var(--accent);
+	background: var(--surface-interactive);
+}
+.public-server-icon {
+	display: grid;
+	place-items: center;
+	width: 40px;
+	height: 40px;
+	overflow: hidden;
+	border-radius: var(--border-radius-sm);
+	color: var(--accent);
+	background: var(--surface-interactive);
+}
+.public-server-icon img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	image-rendering: pixelated;
+}
+.public-server-copy,
+.public-server-stats {
+	display: grid;
+	gap: 2px;
+	min-width: 0;
+}
+.public-server-stats {
+	text-align: right;
+}
+.public-server-card strong {
+	font-size: 13px;
+}
+.public-server-card small {
+	font-size: 11px;
+	color: var(--text-secondary);
+}
+.public-server-copy > * {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.directory-language {
+	color: var(--text-primary);
+	background: var(--surface-interactive);
+	border: 1px solid var(--border);
+	padding: 6px 8px;
+	border-radius: var(--border-radius-sm);
+}
+.directory-empty {
+	padding: 16px;
+	color: var(--text-secondary);
+	font-size: 13px;
+}
+
+.launcher-dialog {
+	position: fixed;
+	z-index: 700;
+	inset: 0;
+}
+.launcher-dialog-backdrop {
+	position: fixed;
+	inset: 0;
+	background: #050914aa;
+}
+.launcher-dialog-position {
+	position: fixed;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	padding: 16px;
+	pointer-events: none;
+}
+.launcher-dialog-panel {
+	width: min(560px, 100%);
+	max-height: 90vh;
+	overflow: auto;
+	padding: 18px;
+	pointer-events: auto;
+	background: var(--surface-elevated);
+	color: var(--text-primary);
+	border: 1px solid var(--border);
+	border-radius: var(--border-radius-lg);
+	box-shadow: var(--shadow-lg);
+}
+.launcher-dialog-panel header {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 12px;
+	margin-bottom: 14px;
+}
+.launcher-dialog-panel h2 {
+	font-size: 18px;
+}
+.client-create-action {
+	min-height: 100px;
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 14px 0 0;
+	flex-wrap: wrap;
+}
+.client-create-icon {
+	display: grid;
+	place-items: center;
+	width: 48px;
+	height: 48px;
+	background: var(--surface-interactive);
+	color: var(--accent);
+	border-radius: var(--border-radius);
+}
+.client-create-action button {
+	margin-left: auto;
+}
+.launcher-form-scope {
+	display: contents;
+}
+.launcher-form-scope [role='dialog'] {
+	background: var(--surface-elevated);
+	border: 1px solid var(--border);
+	color: var(--text-primary);
+	border-radius: var(--border-radius);
+	box-shadow: var(--shadow-lg);
+}
+.launcher-form-scope [role='dialog'] :is(.candidate, .mrpack-btn, .secondary, .choice) {
+	background: var(--surface-interactive);
+	color: var(--text-primary);
+	border: 1px solid var(--border);
+	border-radius: var(--border-radius-sm);
+}
+.launcher-form-scope [role='dialog'] :is(.candidate, .mrpack-btn, .secondary, .choice):hover {
+	border-color: var(--accent);
+}
+html[data-visual='pixel']
+	:is(.launcher-form-scope [role='dialog'], .launcher-dialog-panel, .launcher-dialog button) {
+	clip-path: var(--pixel-cut);
+	border-radius: 0;
+}
+html[data-visual='pixel'] .launcher-dialog .background-tabs {
+	gap: var(--pixel-gap);
+}
+
+.deck-sky:has(.deck-backdrop.is-animated) {
+	background: #101622;
+}
+.background-tile.is-animated .background-thumb {
+	background: linear-gradient(140deg, var(--surface-interactive), var(--surface-card));
+}
+.background-play-icon {
+	display: grid;
+	place-items: center;
+	width: 40px;
+	height: 40px;
+	border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--border));
+	border-radius: 50%;
+	background: color-mix(in srgb, var(--accent) 12%, var(--surface-workspace));
+	color: var(--accent);
+}
+html[data-visual='pixel'] .background-play-icon {
+	border-radius: 0;
+	clip-path: var(--pixel-cut);
+}
+.background-card:hover .background-play-icon {
+	border-color: var(--accent);
+}

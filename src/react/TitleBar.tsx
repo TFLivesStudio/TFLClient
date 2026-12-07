@@ -3,7 +3,6 @@ import { Copy, ListTodo, Minus, Search, Square, X } from 'lucide-react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useStore } from 'zustand';
 import NotificationCenter from '$lib/components/refresh/NotificationCenter.svelte';
-import Tfl from '$lib/icons/Tfl.svelte';
 import { i18nState, t } from '$lib/i18n/index.svelte';
 import { tr } from '$lib/i18n/experience';
 import { vr } from '$lib/i18n/refresh';
@@ -45,7 +44,6 @@ export function TitleBar() {
 	return (
 		<div className="titlebar" data-tauri-drag-region>
 			<div className="deck-brand" data-tauri-drag-region>
-				<LegacyView component={Tfl} props={{ width: 23, height: 23 }} />
 				<span>
 					<b>TFL</b> Client
 				</span>
