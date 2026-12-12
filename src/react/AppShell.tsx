@@ -13,7 +13,7 @@ import { Rail } from './Rail';
 import Onboarding from '$lib/components/onboarding/Onboarding.svelte';
 import InstanceDetail from '$lib/components/library/InstanceDetail.svelte';
 import { HomeView } from './HomeView';
-import Tfl from '$lib/icons/Tfl.svelte';
+import { TflLogo } from './TflLogo';
 import { appState } from '$lib/state/state.svelte';
 import { initViewportListener } from '$lib/state/viewport.svelte';
 import { handleOnboardingDone } from '$lib/state/accountState.svelte';
@@ -71,7 +71,7 @@ export function AppShell() {
 			<TitleBar />
 			{state.loading ? (
 				<div className="tfl-loading" role="status" aria-label="TFL Client">
-					<LegacyView component={Tfl} props={{ width: '28', height: '28' }} />
+					<TflLogo />
 				</div>
 			) : state.onboarding ? (
 				<LegacyView component={Onboarding} props={{ onDone: handleOnboardingDone }} />

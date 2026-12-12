@@ -1,0 +1,656 @@
+.react-drag-scope { display: contents; }
+
+.react-drag-scope .drag-overlay {
+	position: fixed;
+	inset: 0;
+	z-index: var(--z-toast);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: color-mix(in srgb, black 55%, transparent);
+	backdrop-filter: blur(2px);
+	pointer-events: none;
+}
+
+.react-drag-scope .drag-card {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 12px;
+	padding: 32px 48px;
+	border: 2px dashed var(--accent);
+	border-radius: 16px;
+	background: var(--surface-elevated);
+	color: var(--text-primary);
+}
+
+.react-drag-scope .drag-card p {
+	margin: 0;
+	font-size: 15px;
+	font-weight: 600;
+}
+
+.react-download-scope { display: contents; }
+
+.react-download-scope .progress-stack {
+	position: fixed;
+	right: 16px;
+	bottom: 16px;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	z-index: 200;
+	width: 300px;
+}
+
+.react-download-scope .progress-card {
+	background: var(--bg-card);
+	border: 1px solid var(--border);
+	border-radius: var(--border-radius);
+	padding: 12px 14px;
+	box-shadow: var(--shadow-md);
+}
+
+.react-download-scope .progress-card.failed {
+	border-color: var(--color-error);
+}
+
+.react-download-scope .progress-header {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	color: var(--accent);
+}
+
+.react-download-scope .progress-card.failed .progress-header {
+	color: var(--color-error);
+}
+
+.react-download-scope .progress-title {
+	font-size: 0.78rem;
+	font-weight: 700;
+	color: var(--text-primary);
+}
+
+.react-download-scope .progress-sub {
+	font-size: 0.7rem;
+	color: var(--text-secondary);
+	margin: 4px 0 8px;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.react-download-scope .progress-error {
+	font-size: 0.72rem;
+	color: var(--color-error);
+	margin-top: 4px;
+}
+
+.react-download-scope .progress-track {
+	height: 5px;
+	border-radius: 4px;
+	background: rgba(255, 255, 255, 0.08);
+	overflow: hidden;
+}
+
+.react-download-scope .progress-fill {
+	height: 100%;
+	background: var(--accent);
+	border-radius: 4px;
+	transition: width 0.2s ease;
+}
+
+.react-download-scope .progress-fill.indeterminate {
+	width: 40%;
+	animation: tfl-indeterminate 1.1s ease-in-out infinite;
+}
+
+.react-download-scope .progress-count {
+	font-size: 0.65rem;
+	color: var(--text-muted);
+	margin-top: 4px;
+	text-align: right;
+}
+
+@keyframes tfl-indeterminate {
+	0% {
+		transform: translateX(-100%);
+	}
+	100% {
+		transform: translateX(250%);
+	}
+}
+
+.react-update-scope { display: contents; }
+
+.react-update-scope .update-badge {
+	position: fixed;
+	left: 16px;
+	bottom: 16px;
+	z-index: 200;
+	max-width: min(420px, calc(100vw - 270px));
+	background: var(--bg-card);
+	border: 1px solid var(--accent);
+	border-radius: var(--border-radius);
+	box-shadow: var(--shadow-md);
+	padding: 8px 6px 8px 12px;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	animation: tfl-badge-in 0.25s ease;
+}
+
+.react-update-scope .update-badge.is-error {
+	border-color: var(--color-error);
+}
+
+.react-update-scope .badge-icon {
+	display: inline-flex;
+	flex-shrink: 0;
+	color: var(--accent);
+}
+
+.react-update-scope .is-error .badge-icon {
+	color: var(--color-error);
+}
+
+.react-update-scope .badge-text {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+
+.react-update-scope .badge-title {
+	font-size: 0.78rem;
+	font-weight: 700;
+	color: var(--text-primary);
+}
+
+.react-update-scope .badge-sub {
+	font-size: 0.68rem;
+	color: var(--text-secondary);
+}
+
+.react-update-scope .badge-error {
+	color: var(--color-error);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	max-width: 240px;
+}
+
+.react-update-scope .badge-progress {
+	position: relative;
+	display: block;
+	width: 160px;
+	max-width: 100%;
+	height: 3px;
+	margin-top: 4px;
+	border-radius: 2px;
+	background: var(--border);
+	overflow: hidden;
+}
+
+.react-update-scope .badge-progress-fill {
+	display: block;
+	height: 100%;
+	width: 0;
+	border-radius: 2px;
+	background: var(--accent);
+	transition: width 0.2s ease;
+}
+
+.react-update-scope .badge-progress.indeterminate .badge-progress-fill {
+	width: 40%;
+	animation: tfl-badge-slide 1.2s ease-in-out infinite;
+}
+
+.react-update-scope .badge-action {
+	flex-shrink: 0;
+	padding: 6px 12px;
+	border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--border));
+	border-radius: var(--border-radius-sm);
+	background: transparent;
+	color: var(--accent);
+	font-size: 0.72rem;
+	font-weight: 700;
+	cursor: pointer;
+	white-space: nowrap;
+	transition:
+		background 0.16s,
+		transform 0.16s;
+}
+
+.react-update-scope .badge-action:hover {
+	background: color-mix(in srgb, var(--accent) 14%, transparent);
+	transform: translateY(-1px);
+}
+
+.react-update-scope .badge-action.primary {
+	border-color: transparent;
+	background: var(--accent);
+	color: var(--accent-text);
+}
+
+.react-update-scope .badge-action.primary:hover {
+	background: var(--accent);
+	box-shadow: 0 6px 18px rgba(var(--accent-rgb), 0.26);
+}
+
+.react-update-scope .is-error .badge-action {
+	border-color: color-mix(in srgb, var(--color-error) 55%, var(--border));
+	color: var(--color-error);
+}
+
+.react-update-scope .is-error .badge-action:hover {
+	background: color-mix(in srgb, var(--color-error) 14%, transparent);
+}
+
+.react-update-scope .badge-close {
+	align-self: flex-start;
+	background: none;
+	border: none;
+	color: var(--text-muted);
+	cursor: pointer;
+	padding: 4px;
+	border-radius: 4px;
+}
+
+.react-update-scope .badge-close:hover:not(:disabled) {
+	color: var(--text-primary);
+	background: rgba(255, 255, 255, 0.08);
+}
+
+.react-update-scope .badge-close:disabled {
+	visibility: hidden;
+}
+
+@keyframes tfl-badge-in {
+	from {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+@keyframes tfl-badge-slide {
+	0% {
+		transform: translateX(-100%);
+	}
+	100% {
+		transform: translateX(260%);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.react-update-scope .update-badge,
+	.react-update-scope .badge-progress.indeterminate .badge-progress-fill {
+		animation: none;
+	}
+}
+
+.react-notice-scope { display: contents; }
+
+.react-notice-scope .notice-trigger {
+	position: relative;
+	display: grid;
+	place-items: center;
+	width: 40px;
+	height: 32px;
+	border: 0;
+	background: none;
+	color: var(--text-secondary);
+}
+.react-notice-scope .notice-dot {
+	position: absolute;
+	top: 0;
+	right: 0;
+	min-width: 14px;
+	height: 14px;
+	border-radius: 8px;
+	background: var(--accent);
+	color: var(--accent-text);
+	font-size: 9px;
+	display: grid;
+	place-items: center;
+}
+.react-notice-scope .notice-scrim {
+	position: fixed;
+	inset: 42px 0 0;
+	background: #0004;
+	z-index: var(--z-modal);
+	display: flex;
+	justify-content: flex-end;
+	align-items: flex-start;
+	padding: 16px;
+}
+.react-notice-scope .notice-center {
+	width: 410px;
+	max-width: calc(100vw - 32px);
+	max-height: calc(100vh - 80px);
+	overflow: auto;
+	border: 1px solid var(--border);
+	border-radius: var(--border-radius-lg);
+	background: var(--surface-elevated);
+	padding: 22px;
+}
+.react-notice-scope .notice-center header {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 12px;
+	margin-bottom: 22px;
+}
+.react-notice-scope .notice-center h2 {
+	font-size: 1.3rem;
+	margin: 0 0 8px;
+}
+.react-notice-scope .notice-center p {
+	font-size: var(--text-small);
+	line-height: 1.5;
+	color: var(--text-secondary);
+}
+.react-notice-scope .notice-list article {
+	display: flex;
+	gap: 12px;
+	padding: 16px 0;
+	border-top: 1px solid var(--border);
+	color: var(--accent);
+}
+.react-notice-scope .notice-list article > div {
+	min-width: 0;
+	flex: 1;
+	color: var(--text-primary);
+}
+.react-notice-scope .notice-list p {
+	margin: 8px 0;
+	overflow-wrap: anywhere;
+}
+.react-notice-scope .notice-list small {
+	color: var(--text-muted);
+}
+.react-notice-scope .notice-empty {
+	padding: 28px 6px;
+	text-align: center;
+	color: var(--text-muted);
+}
+.react-notice-scope .notice-empty h3 {
+	color: var(--text-primary);
+	margin: 14px 0;
+}
+.react-notice-scope .notice-toasts {
+	position: fixed;
+	right: 20px;
+	top: 62px;
+	z-index: var(--z-toast);
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	pointer-events: none;
+	width: min(380px, calc(100vw - 40px));
+}
+.react-notice-scope .notice-toast {
+	display: flex;
+	align-items: flex-start;
+	gap: 12px;
+	background: var(--surface-elevated);
+	border: 1px solid var(--border);
+	border-left: 3px solid var(--accent);
+	border-radius: var(--border-radius);
+	padding: 18px;
+	box-shadow: var(--shadow-md);
+	pointer-events: auto;
+	animation: vr-reveal var(--duration-panel) var(--easing-decelerate);
+}
+.react-notice-scope .notice-toast > span {
+	color: var(--accent);
+}
+.react-notice-scope .notice-toast > div {
+	flex: 1;
+	min-width: 0;
+}
+.react-notice-scope .notice-toast strong {
+	font-size: var(--text-small);
+}
+.react-notice-scope .notice-toast p {
+	font-size: var(--text-caption);
+	color: var(--text-secondary);
+	margin-top: 8px;
+	overflow-wrap: anywhere;
+}
+.react-notice-scope .notice-toast button {
+	background: none;
+	border: 0;
+	color: var(--text-muted);
+}
+.react-notice-scope .notice-toast.error {
+	border-left-color: var(--color-error);
+}
+
+.react-palette-scope { display: contents; }
+
+.react-palette-scope .overlay {
+	position: fixed;
+	inset: 0;
+	background: var(--bg-overlay);
+	display: flex;
+	align-items: flex-start;
+	justify-content: center;
+	padding-top: 14vh;
+	z-index: 300;
+}
+
+.react-palette-scope .palette {
+	width: min(520px, calc(100vw - 32px));
+	max-height: 60vh;
+	background: var(--bg-card);
+	border: 1px solid var(--border);
+	border-radius: var(--border-radius-lg);
+	box-shadow: var(--shadow-lg);
+	overflow: hidden;
+	display: flex;
+	flex-direction: column;
+}
+
+.react-palette-scope .input-row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 14px 16px;
+	border-bottom: 1px solid var(--border);
+	flex-shrink: 0;
+}
+
+.react-palette-scope .input-row .search-icon {
+	color: var(--text-muted);
+	flex-shrink: 0;
+}
+
+.react-palette-scope .input-row input {
+	flex: 1;
+	border: none;
+	background: transparent;
+	outline: none;
+	font-size: 0.88rem;
+	color: var(--text-primary);
+}
+
+.react-palette-scope .input-row input::placeholder {
+	color: var(--text-muted);
+}
+
+.react-palette-scope .input-row kbd {
+	font-size: 0.65rem;
+	font-weight: 700;
+	color: var(--text-muted);
+	background: var(--bg-input);
+	border: 1px solid var(--border);
+	border-radius: 4px;
+	padding: 2px 6px;
+	flex-shrink: 0;
+}
+
+.react-palette-scope .items {
+	overflow-y: auto;
+	padding: 6px;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.react-palette-scope .empty {
+	padding: 20px;
+	text-align: center;
+	font-size: 0.8rem;
+	color: var(--text-muted);
+}
+
+.react-palette-scope .item {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	width: 100%;
+	padding: 9px 10px;
+	border: none;
+	border-radius: var(--border-radius-sm);
+	background: transparent;
+	color: var(--text-primary);
+	font-size: 0.82rem;
+	text-align: left;
+	cursor: pointer;
+}
+
+.react-palette-scope .item .item-icon {
+	color: var(--text-muted);
+	flex-shrink: 0;
+}
+
+.react-palette-scope .item.active {
+	background: color-mix(in srgb, var(--accent) 16%, var(--bg-input));
+}
+
+.react-palette-scope .item.active .item-icon {
+	color: var(--accent);
+}
+
+.react-palette-scope .item-label {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.react-palette-scope .item-hint {
+	font-size: 0.68rem;
+	color: var(--text-muted);
+	flex-shrink: 0;
+}
+
+.react-palette-scope .item .item-enter {
+	color: var(--accent);
+	flex-shrink: 0;
+}
+
+.react-tips-scope { display: contents; }
+
+.react-tips-scope .overlay {
+	position: fixed;
+	inset: 0;
+	background: var(--bg-overlay);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	z-index: 250;
+}
+
+.react-tips-scope .panel {
+	width: min(420px, calc(100vw - 32px));
+	background: var(--bg-card);
+	border: 1px solid var(--border);
+	border-radius: var(--border-radius-lg);
+	padding: 20px;
+	box-shadow: var(--shadow-lg);
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+
+.react-tips-scope .panel-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.react-tips-scope .title-row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.react-tips-scope .title-row svg {
+	color: var(--accent);
+}
+
+.react-tips-scope .panel-header h2 {
+	font-size: 0.95rem;
+}
+
+.react-tips-scope .close-btn {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 26px;
+	height: 26px;
+	border-radius: var(--border-radius-sm);
+	border: none;
+	background: transparent;
+	color: var(--text-muted);
+	cursor: pointer;
+}
+
+.react-tips-scope .tips {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	padding-left: 18px;
+	font-size: 0.8rem;
+	color: var(--text-secondary);
+	line-height: 1.5;
+}
+
+.react-tips-scope .update-text {
+	font-size: 0.82rem;
+	color: var(--text-secondary);
+	line-height: 1.5;
+}
+
+.react-tips-scope .release-link {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	padding: 8px;
+	border-radius: var(--border-radius-sm);
+	border: 1px solid var(--border);
+	background: var(--bg-input);
+	color: var(--text-primary);
+	font-size: 0.78rem;
+	cursor: pointer;
+}
+
+.react-tips-scope .got-it-btn {
+	padding: 9px;
+	border-radius: var(--border-radius-sm);
+	border: 1px solid var(--accent);
+	background: var(--accent);
+	color: var(--accent-text);
+	font-size: 0.82rem;
+	font-weight: 700;
+	cursor: pointer;
+}

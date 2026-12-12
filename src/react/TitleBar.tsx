@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, ChevronRight, Copy, ListTodo, Minus, Search, Square, X } from 'lucide-react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useStore } from 'zustand';
-import NotificationCenter from '$lib/components/refresh/NotificationCenter.svelte';
+import { NotificationCenter } from './NotificationCenter';
 import { i18nState, t } from '$lib/i18n/index.svelte';
 import { tr } from '$lib/i18n/experience';
 import { vr } from '$lib/i18n/refresh';
@@ -12,7 +12,6 @@ import { serverTasks } from '$lib/state/serverTasks.svelte';
 import { navigate } from '$lib/visual/navigation.svelte';
 import { instanceDisplayName } from '$lib/selection-identity';
 import { AccountMenu } from './AccountMenu';
-import { LegacyView } from './LegacyView';
 import { projectLegacyState } from './legacy.svelte';
 
 const titleBar = projectLegacyState(() => ({
@@ -76,7 +75,7 @@ export function TitleBar() {
 				<Search size={15} />
 				<kbd>{shortcut}</kbd>
 			</button>
-			<LegacyView component={NotificationCenter} props={{}} />
+			<NotificationCenter />
 			<button
 				type="button"
 				className="titlebar-search"
