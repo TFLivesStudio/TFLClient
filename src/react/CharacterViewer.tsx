@@ -86,6 +86,8 @@ export function CharacterViewer({
 		let stop: (() => void) | undefined;
 		let intersecting = true;
 		let frames = 0;
+		let sampleStarted = performance.now();
+		let sampleFrames = 0;
 		let lastError = false;
 		let observer: IntersectionObserver | undefined;
 		const media = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -107,6 +109,14 @@ export function CharacterViewer({
 			apply(current);
 			current.render();
 			element.dataset.characterFrame = String(++frames);
+			element.dataset.characterPose = [controller.pose.chest, controller.pose.headY, controller.pose.rightArmX].map((v) => v.toFixed(5)).join(',');
+			const now = performance.now();
+			sampleFrames++;
+			if (now - sampleStarted >= 1000) {
+				element.dataset.characterFps = (sampleFrames * 1000 / (now - sampleStarted)).toFixed(1);
+				sampleStarted = now;
+				sampleFrames = 0;
+			}
 		};
 		const sync = () => {
 			stop?.();
@@ -114,7 +124,10 @@ export function CharacterViewer({
 			if (!current || disposed || lastError) return;
 			const reason = document.hidden ? 'document-hidden' : !intersecting ? 'offscreen' : media.matches ? 'reduced-motion' : '';
 			element.dataset.characterReason = reason;
+			sampleStarted = performance.now();
+			sampleFrames = 0;
 			if (reason) {
+				element.dataset.characterFps = '0';
 				if (reason === 'reduced-motion') {
 					controller.step(0, false, false, false);
 					try { paint(); } catch (error) { fail('render-error', error); }
