@@ -1,0 +1,461 @@
+.react-studio-scope { display: contents; }
+
+.react-studio-scope .studio-overlay {
+	position: fixed;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	z-index: 100;
+	background: var(--bg-overlay);
+}
+.react-studio-scope .studio-overlay .character-studio {
+	width: min(1100px, calc(100vw - 36px));
+	height: min(680px, calc(100vh - 36px));
+	border: 1px solid var(--border);
+	border-radius: var(--border-radius-lg);
+	box-shadow: var(--shadow-lg);
+}
+.react-studio-scope .character-studio,
+.react-studio-scope .character-studio.studio-refresh.workspace-panel {
+	display: grid;
+	grid-template-rows: auto minmax(0, 1fr);
+	gap: 12px;
+	min-width: 0;
+	min-height: 0;
+	padding: clamp(12px, 1.6vw, 20px);
+	background: var(--surface-workspace);
+	color: var(--text-primary);
+	overflow: hidden;
+}
+.react-studio-scope .studio-head,
+.react-studio-scope .studio-body {
+	display: grid;
+	grid-template-columns: clamp(255px, 34vw, 420px) minmax(0, 1fr);
+	gap: clamp(12px, 1.8vw, 24px);
+	min-height: 0;
+}
+.react-studio-scope .studio-head {
+	align-items: center;
+}
+.react-studio-scope .studio-heading {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+.react-studio-scope h2 {
+	font-size: 14px;
+	font-weight: 650;
+	margin: 0;
+}
+.react-studio-scope .switcher,
+.react-studio-scope .tool,
+.react-studio-scope .switcher button,
+.react-studio-scope .item {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	border-radius: var(--border-radius-sm);
+	font-size: 12px;
+	color: var(--text-primary);
+	font-weight: 550;
+}
+.react-studio-scope .switcher {
+	width: fit-content;
+	padding: 4px;
+	gap: 3px;
+	border: 1px solid var(--border);
+	background: var(--bg-input);
+}
+.react-studio-scope .switcher button {
+	color: var(--text-secondary);
+	padding: 0 clamp(8px, 1vw, 15px);
+	height: 30px;
+	border: none;
+	background: transparent;
+}
+.react-studio-scope .switcher.model button {
+	padding: 0 10px;
+	height: 24px;
+}
+.react-studio-scope .switcher button:hover:not(:disabled),
+.react-studio-scope .tool:hover:not(:disabled) {
+	background: var(--surface-interactive);
+	color: var(--text-primary);
+}
+.react-studio-scope .tool {
+	background: var(--surface-card);
+	padding: 7px 11px;
+	min-height: 34px;
+	border: 1px solid var(--border);
+}
+.react-studio-scope .tool.primary,
+.react-studio-scope .switcher button[aria-pressed='true'],
+.react-studio-scope .switcher button[aria-pressed='true']:hover:not(:disabled),
+.react-studio-scope .tool.primary:hover:not(:disabled) {
+	background: var(--accent);
+	color: var(--accent-text, #fff);
+}
+.react-studio-scope button:hover:not(:disabled) {
+	cursor: pointer;
+	filter: brightness(1.1);
+}
+.react-studio-scope button:focus-visible {
+	outline: 2px solid var(--text-accent);
+	outline-offset: -3px;
+}
+.react-studio-scope button:disabled {
+	opacity: 0.54;
+	cursor: default;
+}
+.react-studio-scope .look,
+.react-studio-scope .wardrobe {
+	min-width: 0;
+	min-height: 0;
+	overflow: auto;
+	scrollbar-width: thin;
+}
+.react-studio-scope .look,
+.react-studio-scope .item {
+	border: 1px solid var(--border);
+	border-radius: var(--border-radius);
+	background: var(--surface-workspace);
+}
+.react-studio-scope .look {
+	display: flex;
+	flex-direction: column;
+}
+.react-studio-scope .stage {
+	display: grid;
+	place-items: center;
+	position: relative;
+	min-height: 235px;
+	flex: 0 1 clamp(245px, 39vh, 310px);
+	background: linear-gradient(to bottom, var(--bg-input), transparent 26%);
+	border-bottom: 1px solid var(--border);
+}
+.react-studio-scope h3 {
+	position: absolute;
+	top: 11px;
+	left: 13px;
+	margin: 0;
+	font-size: 12px;
+	letter-spacing: 1px;
+	text-transform: uppercase;
+	font-weight: 550;
+	pointer-events: none;
+}
+.react-studio-scope .stage .skin-view {
+	margin-top: 16px;
+}
+.react-studio-scope .stage canvas {
+	max-height: clamp(210px, 35vh, 276px);
+	object-fit: contain;
+}
+.react-studio-scope .loading {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	background: color-mix(in srgb, var(--surface-workspace) 45%, transparent);
+}
+.react-studio-scope .loading .spin {
+	animation: tflStudioTurn 1s linear infinite;
+}
+@keyframes tflStudioTurn {
+	to {
+		transform: rotate(360deg);
+	}
+}
+.react-studio-scope .look-actions {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding: 12px;
+}
+.react-studio-scope .look-footer {
+	display: grid;
+	gap: 6px;
+	margin-top: auto;
+}
+.react-studio-scope p {
+	font-size: 12px;
+	line-height: 1.45;
+	color: var(--text-secondary);
+	overflow-wrap: anywhere;
+	margin: 0;
+}
+.react-studio-scope p.error {
+	color: var(--color-error);
+}
+.react-studio-scope .wardrobe {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+.react-studio-scope .wardrobe .studio-accounts {
+	max-width: 450px;
+}
+.react-studio-scope .inventory {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(130px, 140px));
+	align-content: start;
+	gap: 10px;
+}
+.react-studio-scope .item {
+	height: 180px;
+	min-width: 0;
+	padding: 10px;
+	flex-direction: column;
+	gap: 9px;
+	position: relative;
+}
+.react-studio-scope .item:hover:not(:disabled),
+.react-studio-scope .item.dragging {
+	background-color: var(--surface-card);
+	border-color: var(--text-accent);
+}
+.react-studio-scope .item[aria-pressed='true'] {
+	border-color: var(--accent);
+	background: color-mix(in srgb, var(--surface-workspace) 94%, var(--accent));
+}
+.react-studio-scope .item > span:not(.miniature, .plus) {
+	display: block;
+	max-width: 100%;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	overflow: hidden;
+}
+.react-studio-scope .item.add {
+	border: 2px dashed color-mix(in srgb, var(--text-secondary) 40%, transparent);
+	color: var(--text-secondary);
+	font-size: 11px;
+}
+.react-studio-scope .add .plus {
+	display: grid;
+	place-items: center;
+	width: 50px;
+	height: 50px;
+	border-radius: 50%;
+	border: 2px dashed color-mix(in srgb, var(--text-secondary) 40%, transparent);
+	pointer-events: none;
+}
+.react-studio-scope .item.add span {
+	pointer-events: none;
+}
+.react-studio-scope .empty-cape {
+	display: grid;
+	place-items: center;
+	height: 128px;
+	color: var(--text-muted);
+}
+.react-studio-scope .miniature {
+	position: relative;
+	width: 64px;
+	height: 128px;
+	image-rendering: pixelated;
+	filter: drop-shadow(0 7px 4px #0003);
+	pointer-events: none;
+}
+.react-studio-scope .miniature i {
+	position: absolute;
+	background-image: var(--atlas);
+	background-size: 256px auto;
+	background-repeat: no-repeat;
+}
+.react-studio-scope .head {
+	width: 32px;
+	height: 32px;
+	left: 16px;
+	top: 0;
+}
+.react-studio-scope .miniature i:not(.cape) {
+	background-image: var(--atlas), var(--atlas);
+}
+.react-studio-scope .miniature .head {
+	background-position:
+		-160px -32px,
+		-32px -32px;
+}
+.react-studio-scope .miniature .body {
+	width: 32px;
+	height: 48px;
+	left: 16px;
+	top: 32px;
+	background-position:
+		-80px -144px,
+		-80px -80px;
+}
+.react-studio-scope .arm,
+.react-studio-scope .leg {
+	width: 16px;
+	height: 48px;
+}
+.react-studio-scope .arm {
+	top: 32px;
+	background-position:
+		-176px -144px,
+		-176px -80px;
+}
+.react-studio-scope .slim .arm {
+	width: 12px;
+}
+.react-studio-scope .arm.left {
+	right: 48px;
+}
+.react-studio-scope .arm.right {
+	left: 48px;
+}
+.react-studio-scope .leg {
+	top: 80px;
+	background-position:
+		-16px -144px,
+		-16px -80px;
+}
+.react-studio-scope .leg.left {
+	left: 16px;
+}
+.react-studio-scope .leg.right {
+	right: 16px;
+}
+.react-studio-scope .back .head {
+	background-position:
+		-224px -32px,
+		-96px -32px;
+}
+.react-studio-scope .back .body {
+	background-position:
+		-128px -144px,
+		-128px -80px;
+}
+.react-studio-scope .back .arm {
+	background-position:
+		-208px -144px,
+		-208px -80px;
+}
+.react-studio-scope .back .leg {
+	background-position:
+		-48px -144px,
+		-48px -80px;
+}
+/* The third layer is visible on old 64×32 skins, which lack left limb textures. */
+.miniature:not(.back) i.right,
+.miniature.back i.left {
+	background-image: var(--atlas), var(--atlas), var(--atlas);
+}
+.react-studio-scope .miniature:not(.back) .arm.right {
+	background-position:
+		-208px -208px,
+		-144px -208px,
+		-176px -80px;
+}
+.react-studio-scope .miniature:not(.back) .leg.right {
+	background-position:
+		-16px -208px,
+		-80px -208px,
+		-16px -80px;
+}
+.react-studio-scope .back .arm.left {
+	background-position:
+		-240px -208px,
+		-176px -208px,
+		-208px -80px;
+}
+.react-studio-scope .back .leg.left {
+	background-position:
+		-48px -208px,
+		-112px -208px,
+		-48px -80px;
+}
+.react-studio-scope .miniature .cape {
+	width: 40px;
+	height: 64px;
+	left: 12px;
+	top: 32px;
+	background-position: -4px -4px;
+}
+html[data-visual='pixel'] .react-studio-scope .character-studio
+	:is(.look,
+.react-studio-scope .switcher,
+.react-studio-scope .tool,
+.react-studio-scope .item:not(.add)) {
+	border: 2px solid var(--rim);
+	box-shadow: var(--panel-relief);
+	border-radius: 0;
+	clip-path: var(--small-cut);
+}
+html[data-visual='pixel'] .react-studio-scope .character-studio .item[aria-pressed='true'] {
+	border-color: var(--accent);
+}
+html[data-visual='pixel'] .react-studio-scope .character-studio .item:hover:not(:disabled) {
+	border-color: var(--text-accent);
+}
+html[data-visual='pixel'] .react-studio-scope .character-studio .switcher button[aria-pressed='true'] {
+	box-shadow:
+		inset 0 1px var(--pixel-highlight),
+		inset 0 -2px var(--pixel-shade);
+}
+html[data-visual='pixel'] .react-studio-scope h3 {
+	font:
+		400 12px/1.25 DeckPixel,
+		monospace;
+}
+@media (max-height: 650px) {
+	.react-studio-scope .look-actions {
+		gap: 7px;
+		padding: 9px;
+	}
+	.react-studio-scope .stage {
+		min-height: 205px;
+	}
+	.react-studio-scope .stage .static-view {
+		max-height: 186px;
+	}
+	.react-studio-scope .stage .pixel-person {
+		transform: scale(0.68);
+		transform-origin: center top;
+	}
+	.react-studio-scope .stage canvas {
+		max-height: 186px;
+	}
+	.react-studio-scope .stage .skin-view {
+		margin-top: 21px;
+	}
+}
+
+
+.studio-accounts {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+.studio-accounts button {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 14px;
+	background: var(--surface-interactive);
+	border: 1px solid var(--border);
+	border-radius: var(--border-radius);
+	color: var(--text-primary);
+	text-align: left;
+}
+.studio-accounts button[aria-pressed='true'] {
+	border-color: var(--accent);
+}
+.studio-accounts button > span {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 6px;
+	min-width: 0;
+}
+.studio-accounts small {
+	color: var(--text-muted);
+	font-size: var(--text-caption);
+}
+.studio-accounts p {
+	color: var(--color-error);
+	font-size: var(--text-small);
+}

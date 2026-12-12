@@ -12,8 +12,8 @@ export const PreferencesWorkspace = lazy(async () => {
 });
 
 export const StudioWorkspace = lazy(async () => {
-	const { default: Panel } = await import('$lib/components/library/SkinManagerModal.svelte');
+	const { default: Panel } = await import('./SkinStudio');
 	return {
-		default: () => <LegacyView component={Panel} props={{ onClose: goHome, workspace: true }} />
+		default: () => <Panel onClose={goHome} workspace />
 	};
 });

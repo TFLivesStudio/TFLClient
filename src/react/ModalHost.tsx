@@ -75,7 +75,7 @@ const ImportInstanceModal = lazyView(
 	() => import('$lib/components/library/ImportInstanceModal.svelte')
 );
 const JoinServerModal = lazyView(() => import('$lib/components/library/JoinServerModal.svelte'));
-const SkinManagerModal = lazyView(() => import('$lib/components/library/SkinManagerModal.svelte'));
+const SkinManagerModal = lazy(() => import('./SkinStudio'));
 const ServerConnectionInfoModal = lazyView(
 	() => import('$lib/components/library/ServerConnectionInfoModal.svelte')
 );
