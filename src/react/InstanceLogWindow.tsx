@@ -2,7 +2,7 @@ import { useEffect,useRef,useState } from 'react';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { invoke } from '@tauri-apps/api/core';
-import { t,type TranslationKey } from '$lib/i18n/index.svelte';
+import { t,type TranslationKey } from '$lib/i18n/index';
 import { diagnoseCrash,setModEnabled,rollbackModUpdate,getConsoleMetrics } from '$lib/api';
 import type { CrashSuspect } from '$lib/types/types';
 import { Square,X,Loader2 } from 'lucide-react';

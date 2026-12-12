@@ -4,19 +4,19 @@ import { useStore } from 'zustand';
 import { useCharacter } from './useCharacter';
 import { CharacterPanel } from './CharacterPanel';
 import { tr } from '$lib/i18n/experience';
-import { appState } from '$lib/state/state.svelte';
-import { navigate } from '$lib/visual/navigation.svelte';
-import { openSavedServer } from '$lib/state/uiState.svelte';
+import { appState } from '$lib/state/state';
+import { navigate } from '$lib/visual/navigation';
+import { openSavedServer } from '$lib/state/uiState';
 import { instanceDisplayName } from '$lib/selection-identity';
-import { selectInstance } from '$lib/state/instanceState.svelte';
+import { selectInstance } from '$lib/state/instanceState';
 import { directory } from './serverDirectory';
 import { InstancePicker } from './InstancePicker';
 import type { FavoriteServer } from '$lib/types/types';
-import { projectLegacyState } from './legacy.svelte';
+import { projectState } from '$lib/state/observable';
 import { LaunchControl } from './LaunchControl';
 import { BackgroundLayer } from './backgrounds/BackgroundLayer';
 
-const lobby = projectLegacyState(() => ({
+const lobby = projectState(() => ({
 	user: appState.currentUser,
 	games: appState.instances
 		.filter((i) => !i.server_type)

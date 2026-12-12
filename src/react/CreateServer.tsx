@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react';
 import { useStore } from 'zustand';
-import { experience } from '$lib/state/experience.svelte';
+import { experience } from '$lib/state/experience';
 import { tr } from '$lib/i18n/experience';
 import { openExternalUrl } from '$lib/api/system';
 import { getServerVersions, createServerInstance, getRecommendedRam } from '$lib/api';
 import type { InstanceData, ServerType } from '$lib/types/types';
-import { t } from '$lib/i18n/index.svelte';
-import { projectLegacyState } from './legacy.svelte';
+import { t } from '$lib/i18n/index';
+import { projectState } from '$lib/state/observable';
 import { VersionPicker } from './VersionPicker';
 import WakeSlider from './controls/WakeSlider';
 const types = [['vanilla','Vanilla','vanillaDesc'], ['paper','Paper','paperDesc'], ['purpur','Purpur','purpurDesc']] as const;
-const mode = projectLegacyState(() => experience.mode);
+const mode = projectState(() => experience.mode);
 export default function CreateServer({ onClose, onCreated }: { onClose: () => void; onCreated: (instance: InstanceData) => void | Promise<void> }) {
 	const advanced = useStore(mode, (s) => s.value) === 'advanced';
 	const [name, setName] = useState<string>();

@@ -2,12 +2,12 @@ import { Field, Label, Switch } from '@headlessui/react';
 import { useStore } from 'zustand';
 import { Cpu, Globe2, History, Zap } from 'lucide-react';
 import { tr } from '$lib/i18n/experience';
-import { i18nState } from '$lib/i18n/index.svelte';
-import { setVisual, visual } from '$lib/visual/preferences.svelte';
-import { projectLegacyState } from './legacy.svelte';
+import { i18nState } from '$lib/i18n/index';
+import { setVisual, visual } from '$lib/visual/preferences';
+import { projectState } from '$lib/state/observable';
 import { HomeView } from './HomeView';
 
-const homePreferences = projectLegacyState(() => ({ ...visual.home, locale: i18nState.locale }));
+const homePreferences = projectState(() => ({ ...visual.home, locale: i18nState.locale }));
 const controls = [
 	['recent', Zap, 'Acceso rápido', 'Quick play'],
 	['servers', Globe2, 'Mis servidores', 'My servers'],

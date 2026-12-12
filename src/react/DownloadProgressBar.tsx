@@ -1,8 +1,8 @@
 import { useStore } from 'zustand';
 import { Download, AlertTriangle } from 'lucide-react';
-import { downloadTasks } from '$lib/state/downloadState.svelte';
-import { t as tr, type TranslationKey, i18nState } from '$lib/i18n/index.svelte';
-import { projectLegacyState } from './legacy.svelte';
+import { downloadTasks } from '$lib/state/downloadState';
+import { t as tr, type TranslationKey, i18nState } from '$lib/i18n/index';
+import { projectState } from '$lib/state/observable';
 
 const STAGE_LABEL_KEY: Record<string, TranslationKey> = {
 	resolving: 'downloadProgressBar.resolving',
@@ -45,7 +45,7 @@ function taskLabel(task: string): string {
 			return task;
 	}
 }
-const state = projectLegacyState(() => ({ tasks: Object.values(downloadTasks).map((task) => ({ ...task })), locale: i18nState.locale }));
+const state = projectState(() => ({ tasks: Object.values(downloadTasks).map((task) => ({ ...task })), locale: i18nState.locale }));
 export function DownloadProgressBar() {
 	const { tasks } = useStore(state, (s) => s.value);
 	return tasks.length ? <div className="react-download-scope"><div className="progress-stack" aria-live="polite">

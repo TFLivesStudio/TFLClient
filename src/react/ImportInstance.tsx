@@ -4,18 +4,18 @@ import { Archive, Loader2, Download, FolderInput, PackageOpen } from 'lucide-rea
 import { modalFocus } from '$lib/visual/modalFocus';
 import type { ImportCandidate, InstanceData, MrpackPreview } from '$lib/types/types';
 import { detectImportableInstances, inspectMrpack, importMrpackFile, pickContentFiles } from '$lib/api';
-import { mrpackDropIntent } from '$lib/state/uiState.svelte';
-import { t } from '$lib/i18n/index.svelte';
+import { mrpackDropIntent } from '$lib/state/uiState';
+import { t } from '$lib/i18n/index';
 import { tr } from '$lib/i18n/experience';
 import { cancelInstanceImport, pickImportDirectory } from '$lib/api/importSources';
-import { experience } from '$lib/state/experience.svelte';
-import { projectLegacyState } from './legacy.svelte';
+import { experience } from '$lib/state/experience';
+import { projectState } from '$lib/state/observable';
 import { ImportSourceReview } from './ImportSourceReview';
 import './import-instance.css';
 
 const sourceLabels: Record<string,string> = { prism:'Prism Launcher',multimc:'MultiMC',polymc:'PolyMC',freesm:'Freesm Launcher',curseforge:'CurseForge',modrinth_app:'Modrinth App' };
 const loaderLabels: Record<MrpackPreview['loader'],string> = { vanilla:'Vanilla',fabric:'Fabric',quilt:'Quilt',forge:'Forge',neoforge:'NeoForge' };
-const shared = projectLegacyState(() => ({ path: mrpackDropIntent.path, advanced: experience.mode === 'advanced' }));
+const shared = projectState(() => ({ path: mrpackDropIntent.path, advanced: experience.mode === 'advanced' }));
 type Props = { onClose: () => void; onImported: (instance: InstanceData) => void | Promise<void> };
 export default function ImportInstance({ onClose, onImported }: Props) {
 	const { path: dropped, advanced } = useStore(shared, (s) => s.value);

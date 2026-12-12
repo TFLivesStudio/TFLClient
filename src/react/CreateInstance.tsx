@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { getAvailableVersions, createInstance } from '$lib/api';
 import type { InstanceData, MinecraftVersion, Loader } from '$lib/types/types';
 import { tr } from '$lib/i18n/experience';
-import { t } from '$lib/i18n/index.svelte';
-import { openModal } from '$lib/state/uiState.svelte';
+import { t } from '$lib/i18n/index';
+import { openModal } from '$lib/state/uiState';
 import { VersionPicker } from './VersionPicker';
 const loaders = [['vanilla','Vanilla'], ['fabric','Fabric'], ['forge','Forge'], ['neoforge','NeoForge'], ['quilt','Quilt']] as const;
 export default function CreateInstance({ onClose, onCreated }: { onClose: () => void; onCreated: (instance: InstanceData) => void | Promise<void> }) {

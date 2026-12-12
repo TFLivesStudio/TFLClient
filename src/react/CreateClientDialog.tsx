@@ -1,7 +1,7 @@
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from '@headlessui/react';
 import { Boxes, ChevronRight, FolderInput, Package, SlidersHorizontal, X } from 'lucide-react';
 import { tr } from '$lib/i18n/experience';
-import { closeModal, openModal } from '$lib/state/uiState.svelte';
+import { closeModal, openModal } from '$lib/state/uiState';
 import './creation.css';
 
 const choices = [

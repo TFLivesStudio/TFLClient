@@ -3,17 +3,17 @@ import { ArrowUpRight, ChevronRight, Cpu, Globe2, History, SlidersHorizontal } f
 import { useStore } from 'zustand';
 import { getFavoriteServers, getRecentActivity, getSystemStatus } from '$lib/api';
 import { tr } from '$lib/i18n/experience';
-import { i18nState } from '$lib/i18n/index.svelte';
-import { modals, openModal, openSavedServer, openSettingsAt } from '$lib/state/uiState.svelte';
+import { i18nState } from '$lib/i18n/index';
+import { modals, openModal, openSavedServer, openSettingsAt } from '$lib/state/uiState';
 import { resolveBanner } from '$lib/visual/banners';
-import { navigate } from '$lib/visual/navigation.svelte';
-import { visual } from '$lib/visual/preferences.svelte';
+import { navigate } from '$lib/visual/navigation';
+import { visual } from '$lib/visual/preferences';
 import type { ActivityEntry, FavoriteServer, SystemStatus } from '$lib/types/types';
 import { SystemStatusPanel } from './SystemStatusPanel';
 import { HomeHero } from './HomeHero';
-import { projectLegacyState } from './legacy.svelte';
+import { projectState } from '$lib/state/observable';
 
-const prefs = projectLegacyState(() => ({
+const prefs = projectState(() => ({
 	...visual.home,
 	locale: i18nState.locale,
 	joining: modals.joinServer
