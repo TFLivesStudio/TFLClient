@@ -2,9 +2,10 @@ import { validLanguageMessage, type LanguageMessage } from './language.ts';
 import { coreRows } from './translations/core.ts';
 import { detailRows } from './translations/details.ts';
 import { workflowRows } from './translations/workflows.ts';
+import { extraRows } from './translations/extra.ts';
 export const translatedLocales=['pt-BR','de-DE','ru-RU','hi-IN','ja-JP','fr-FR','tr-TR','ko-KR'] as const;
 const translations=new Map<string,readonly string[]>();
-for(const line of (coreRows+'\n'+detailRows+'\n'+workflowRows).split('\n')){
+for(const line of (coreRows+'\n'+detailRows+'\n'+workflowRows+'\n'+extraRows).split('\n')){
  if(!line.trim())continue;
  const [encoded,...values]=line.split('|');
  const source=encoded.replaceAll('↵','\n');
