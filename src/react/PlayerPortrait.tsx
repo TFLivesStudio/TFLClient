@@ -7,8 +7,9 @@ function ctxClear(canvas:HTMLCanvasElement){canvas.getContext('2d')?.clearRect(0
 
 // Static three-quarter portrait. One draw per texture change, no extra WebGL context.
 function paint(canvas: HTMLCanvasElement, image: HTMLImageElement, slim: boolean) {
-	const ctx = canvas.getContext('2d');
-	if (!ctx) return;
+	const context = canvas.getContext('2d');
+	if (!context) return;
+	const ctx:CanvasRenderingContext2D=context;
 	ctx.clearRect(0, 0, canvas.width, canvas.height);
 	ctx.imageSmoothingEnabled = false;
 	// The full body spans ~20 × 36 model units. Fit it without cropping feet,
