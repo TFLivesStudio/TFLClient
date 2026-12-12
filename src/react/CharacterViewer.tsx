@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type KeyboardEvent } from 'react';
 import { UserRound, Hand, RotateCcw } from 'lucide-react';
 import { SkinViewer } from 'skinview3d';
 import { subscribeFrame } from '$lib/scenes/frameClock';
 import { CharacterController, applyCharacterPose, type CharacterEvent } from '$lib/visual/character';
 import { tr } from '$lib/i18n/experience';
 import './character-view.css';
+import { characterSurface } from '$lib/visual/characterSurface';
 import { configureCharacterLighting, configureCharacterFxaa } from '$lib/visual/characterLighting';
 
 type Props = {
@@ -17,6 +18,7 @@ type Props = {
 	event?: CharacterEvent;
 	backView?: boolean;
 	interactive?: boolean;
+	fit?: 'home'|'studio';
 	showControls?: boolean;
 	active?: boolean;
 	onSkinError?: (error: unknown) => void;
@@ -27,13 +29,32 @@ const parts = ['head', 'body', 'arm left', 'arm right', 'leg left', 'leg right']
 
 export function CharacterViewer({
 	skinUrl, capeUrl = null, model = 'auto-detect', width, height, zoom = 0.9,
-	event = 'idle', backView = false, interactive = true, showControls = false, active = true,
+	event = 'idle', backView = false, interactive = true, showControls = false, active = true, fit,
 	onSkinError, onCapeError
 }: Props) {
 	const canvas = useRef<HTMLCanvasElement>(null);
 	const root = useRef<HTMLDivElement>(null);
 	const [controller] = useState(() => new CharacterController());
 	const viewer = useRef<SkinViewer | null>(null);
+	const [surface,setSurface]=useState(()=>characterSurface(width,height,width,height,window.devicePixelRatio||1));
+	const surfaceRef=useRef(surface);surfaceRef.current=surface;
+	useLayoutEffect(()=>{
+	 const host=root.current?.parentElement;if(!host)return;
+	 const measure=()=>{
+	  const bounds=host.getBoundingClientRect();if(!bounds.width||!bounds.height)return;
+	  const roomW=fit?Math.max(1,bounds.width-12):width;
+	  const roomH=fit?Math.max(1,bounds.height-(fit==='studio'?42:12)):height;
+	  const next=characterSurface(width,height,roomW,roomH,window.devicePixelRatio||1);
+	  setSurface(old=>old.width===next.width&&old.height===next.height&&Math.abs(old.ratio-next.ratio)<0.01?old:next);
+	 };
+	 const observer=new ResizeObserver(measure);observer.observe(host);
+	 window.addEventListener('resize',measure);measure();
+	 return()=>{observer.disconnect();window.removeEventListener('resize',measure);};
+	},[width,height,fit,active]);
+	useLayoutEffect(()=>{
+	 const current=viewer.current;if(!current)return;
+	 try{current.setSize(surface.width,surface.height);current.pixelRatio=surface.ratio;current.render();}catch(error){console.warn('[CharacterViewer] Resize',error);}
+	},[surface]);
 	const options = useRef({ event, backView, zoom, onSkinError, onCapeError, active });
 	const [status, setStatus] = useState<'loading' | 'ready' | 'fallback'>('loading');
 	const [legacy, setLegacy] = useState(false);
@@ -148,8 +169,8 @@ export function CharacterViewer({
 			try {
 				if (disposed || lastError) return;
 				current = new SkinViewer({
-					canvas: node, width, height,
-					pixelRatio: Math.min(2, Math.max(1, window.devicePixelRatio || 1)),
+					canvas: node, width:surfaceRef.current.width, height:surfaceRef.current.height,
+					pixelRatio:surfaceRef.current.ratio,
 					renderPaused: true
 				});
 				viewer.current = current;
@@ -239,12 +260,12 @@ export function CharacterViewer({
 		} else if (e.key === 'Home') { e.preventDefault(); reset(); }
 	}
 	return (
-		<div ref={root} className="skin-view react-skin-view" style={{ width }} data-character-state={status}>
+		<div ref={root} className="skin-view react-skin-view" style={{ width:surface.width }} data-character-state={status} data-character-render-size={surface.width+'x'+surface.height} data-character-render-ratio={surface.ratio.toFixed(2)}>
 			<canvas key={attempt} ref={canvas} role={interactive ? 'button' : 'img'}
 				tabIndex={interactive && status === 'ready' ? 0 : -1}
 				aria-label={tr('Personaje 3D', '3D character')}
 				aria-hidden={status !== 'ready'}
-				style={{ height, width, display: status === 'ready' ? 'block' : 'none' }}
+				style={{ height:surface.height, width:surface.width, display: status === 'ready' ? 'block' : 'none' }}
 				onPointerMove={move}
 				onPointerDown={(e) => {
 					if (!interactive || e.button !== 0) return;
@@ -258,8 +279,8 @@ export function CharacterViewer({
 				onPointerLeave={() => controller.releaseLook()}
 				onClick={(e) => { if (interactive && (e.detail === 0 || !dragged.current)) greet(); }}
 				onKeyDown={key} />
-			{status === 'loading' && <div className="character-loading-space" style={{height,width}} aria-busy="true" aria-label={tr('Cargando personaje','Loading character')}/>}
-			{showFallback && <div ref={fallback} className="static-view animated-fallback" style={{ height }}
+			{status === 'loading' && <div className="character-loading-space" style={{height:surface.height,width:surface.width}} aria-busy="true" aria-label={tr('Cargando personaje','Loading character')}/>}
+			{showFallback && <div ref={fallback} className="static-view animated-fallback" style={{ height:surface.height, '--fallback-scale':Math.min(surface.width/128,surface.height/256)*0.85 } as CSSProperties}
 				role="img" aria-label={tr('Vista alternativa del personaje', 'Alternative character view')}>
 				{skinUrl ? <div className={'pixel-person' + (model === 'slim' ? ' slim' : '') + (legacy ? ' legacy' : '')}
 					style={{ '--skin': 'url(' + JSON.stringify(skinUrl) + ')' } as CSSProperties}>

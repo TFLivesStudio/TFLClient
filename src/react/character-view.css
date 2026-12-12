@@ -175,3 +175,7 @@
 
 /* Keep the final avatar slot reserved during cold load; no fake character flash. */
 .character-loading-space { display:block; flex:none; max-width:100%; pointer-events:none; }
+
+/* WebGL pixels are supersampled independently from the pixel-art environment. */
+.react-skin-view canvas { image-rendering:auto!important; max-height:none; flex:none; }
+.react-skin-view .animated-fallback .pixel-person { transform:translateX(var(--pose-shift,0px)) scale(var(--fallback-scale,1));transform-origin:center; }

@@ -166,7 +166,7 @@ export default function SkinStudio({ onClose, workspace = false }: { onClose: ()
 			<div className="look">
 				<div className="stage">
 					<h3>{showLocal ? tr('Vista previa', 'Preview') : tr('Mi apariencia', 'My current look')}</h3>
-					{user ? <CharacterViewer key={user.uuid} width={260} height={258} zoom={0.87} skinUrl={texture.url}
+					{user ? <CharacterViewer key={user.uuid} width={260} height={258} zoom={0.87} fit="studio" skinUrl={texture.url}
 						model={model} capeUrl={cape?.url ?? null} backView={tab === 'cape'}
 						onSkinError={() => setBrokenUrl(preview.url)} /> : <UserRound size={64} strokeWidth={1} />}
 					{disabled && <div className="loading"><Loader2 size={22} className="spin" /></div>}

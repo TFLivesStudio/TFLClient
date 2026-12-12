@@ -561,9 +561,6 @@ html .app-shell {
 	background: #222a39;
 }
 @media (max-height: 640px) {
-	.deck-avatar .character-figure {
-		transform: scale(0.8);
-	}
 	.deck-launch .vr-control.primary,
 	.deck-first {
 		min-height: 40px;
@@ -1352,3 +1349,7 @@ html[data-theme='light']
 	:is(.deck-option[data-selected], .deck-option-copy > span, .deck-account-summary > span) {
 	color: #345475;
 }
+
+.deck-avatar .character-figure { min-width:0;min-height:0; }
+.deck-avatar .react-skin-view { flex:none;min-width:0; }
+.deck-avatar .react-skin-view canvas { image-rendering:auto!important; }
