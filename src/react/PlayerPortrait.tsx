@@ -58,13 +58,15 @@ function paint(canvas: HTMLCanvasElement, image: HTMLImageElement, slim: boolean
 			patch(u, v);
 			if (!legacy || v === 0) patch(overlayU, overlayV);
 			if (shade) {
-				ctx!.fillStyle = 'rgba(12,19,41,' + shade + ')';
+				ctx!.fillStyle = shade>0?'rgba(12,19,41,' + shade + ')':'rgba(255,246,225,' + -shade + ')';
 				ctx!.fillRect(0, 0, sw, sh);
 			}
 		}
-		face(d, 0, w, d, 1, -0.09, -0.42, 0.28, x + 0.42 * d, y - 0.28 * d, 0);
+		face(d, 0, w, d, 1, -0.09, -0.42, 0.28, x + 0.42 * d, y - 0.28 * d, -0.075);
 		face(d + w, d, d, h, 0.42, -0.28, 0, 1, x + w, y - 0.09 * w, 0.25);
 		face(d, d, w, h, 1, -0.09, 0, 1, x, y, 0);
+		// A narrow contact gradient under the head/arms makes the tiny portrait legible.
+		if(v!==0){const shadow=ctx.createLinearGradient(0,0,0,Math.min(3,h));shadow.addColorStop(0,'#111a3540');shadow.addColorStop(1,'#111a3500');ctx.fillStyle=shadow;ctx.fillRect(0,0,w,Math.min(3,h));}
 	}
 	const arm = slim ? 3 : 4;
 	box(5, 23, 4, 12, 4, 0, 16, 0, 32);

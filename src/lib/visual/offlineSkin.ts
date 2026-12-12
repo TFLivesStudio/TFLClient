@@ -83,7 +83,10 @@ const resolvedProfiles = new Map<string,MojangProfile>();
 const decodedTextures = new Map<string,HTMLImageElement>();
 export function characterTexture(url:string):HTMLImageElement {
  const cached=decodedTextures.get(url);if(cached)return cached;
- const image=new Image();image.src=url;
+ const image=new Image();
+ if(/^https?:\/\//i.test(url))image.crossOrigin='anonymous';
+ image.addEventListener('error',()=>{if(decodedTextures.get(url)===image)decodedTextures.delete(url);},{once:true});
+ image.src=url;
  if(decodedTextures.size>=24)decodedTextures.delete(decodedTextures.keys().next().value!);
  decodedTextures.set(url,image);return image;
 }

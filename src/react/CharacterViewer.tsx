@@ -206,7 +206,10 @@ export function CharacterViewer({
 				paint();
 				setStatus('ready');
 				sync();
-				if (capeUrl) void current.loadCape(capeUrl).catch(error=>{if(!disposed)options.current.onCapeError?.(error);});
+				if (capeUrl) {
+					const cape=characterTexture(capeUrl);
+					void cape.decode().then(()=>{if(!disposed&&!lastError)return current?.loadCape(cape);}).catch(error=>{if(!disposed)options.current.onCapeError?.(error);});
+				}
 			} catch (error) {
 				fail('viewer-initialization-error', error);
 			}

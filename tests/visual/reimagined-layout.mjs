@@ -67,6 +67,75 @@ try{
   console.log('PASS console '+width+'x'+height+' '+mode+' '+language);
   await page.close();
  }
+
+ // Navigation and layout regressions reported from the installed Windows preview.
+ const page=await browser.newPage({viewport:{width:1920,height:1080}});
+ page.on('pageerror',e=>errors.push(e.message));
+ await page.addInitScript(withFixture({premium:false,skin:true,username:'Dream',theme:'light',mode:'advanced'},()=>{
+  localStorage.setItem('tfl-visual-refresh-v1',JSON.stringify({style:'pixel'}));
+  const invoke=window.__TAURI_INTERNALS__.invoke;
+  window.__TAURI_INTERNALS__.invoke=async(cmd,args)=>{
+   if(cmd==='mcp_status')return {enabled:false,sidecar_path:'tflclient-mcp.exe',clients:[],plans:[],audit:[]};
+   return invoke(cmd,args);
+  };
+ }));
+ await page.goto(url);
+ const rail=page.locator('.deck-rail button');
+ await page.waitForFunction(()=>document.querySelector('.deck-avatar .react-skin-view')?.dataset.characterState==='ready',undefined,{timeout:30000,polling:100});
+ const profiles=()=>page.evaluate(()=>window.__fixtureCommands.filter(x=>x.cmd==='get_character_profile').length);
+ const first=await profiles();
+ await page.evaluate(()=>{window.__studioFallback=false;new MutationObserver(()=>{if(document.querySelector('.react-studio-scope .animated-fallback'))window.__studioFallback=true;}).observe(document,{subtree:true,childList:true});});
+ await rail.nth(3).click();
+ await page.waitForFunction(()=>document.querySelector('.react-studio-scope .react-skin-view')?.dataset.characterState==='ready',undefined,{timeout:30000,polling:100});
+ assert.equal(await profiles(),first,'Studio reuses the resolved Home profile');
+ assert.equal(await page.evaluate(()=>window.__studioFallback),false,'No temporary 2D avatar in Studio');
+ await page.screenshot({path:output+'/studio-light-pixel.png'});
+ await rail.nth(1).click();
+ await page.locator('.deck-library').waitFor();
+ const width=await page.locator('.deck-library').evaluate(el=>({library:el.getBoundingClientRect().width,available:el.parentElement.clientWidth}));
+ assert.ok(Math.abs(width.library-width.available)<4,'Library fills the complete workspace: '+JSON.stringify(width));
+ await page.screenshot({path:output+'/library-maximized-light.png'});
+ await page.locator('.deck-library .instance-open').first().click();
+ await page.locator('.instance-detail .tab-btn').first().waitFor();
+ const tabs=page.locator('.instance-detail .tab-btn');
+ assert.ok(await tabs.count()>1);
+ await tabs.nth(1).click();
+ const active=page.locator('.instance-detail .tab-btn.active');
+ await active.waitFor();
+ assert.ok(await active.locator('span').isVisible());
+ assert.ok(await active.locator('svg').isVisible());
+ const contrast=await active.evaluate(el=>{
+  const ctx=document.createElement('canvas').getContext('2d');function lum(color){ctx.clearRect(0,0,1,1);ctx.fillStyle=color;ctx.fillRect(0,0,1,1);const d=ctx.getImageData(0,0,1,1).data;return [...d].slice(0,3).map(v=>v/255).map(v=>v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4).reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0);}
+  const a=lum(getComputedStyle(el).color),b=lum(getComputedStyle(el).backgroundColor);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+ });
+ assert.ok(contrast>=4.5,'Selected instance tab contrast '+contrast);
+ await rail.nth(4).click();
+ await page.locator('.settings-refresh.workspace-panel').waitFor();
+ await page.locator('.panel-tabs .ptab').nth(1).click();
+ const preview=page.locator('.home-organization-preview');
+ await preview.waitFor();
+ await page.setViewportSize({width:1100,height:700});
+ await page.waitForTimeout(350);
+ const short=await preview.boundingBox();
+ await page.setViewportSize({width:1100,height:1000});
+ await page.waitForTimeout(350);
+ const tall=await preview.boundingBox();
+ assert.ok(tall.height>short.height,'Home organization preview grows vertically');
+ await preview.scrollIntoViewIfNeeded();
+ await page.screenshot({path:output+'/organization-tall.png'});
+ await page.locator('.settings-search input').fill('MCP');
+ const result=page.locator('.settings-result').first();
+ await result.waitFor();await result.click();
+ const switches=page.locator('.integrations input[role="switch"]');
+ await switches.first().waitFor();
+ assert.ok(await switches.count()>=4);
+ const appearance=await switches.first().evaluate(el=>({appearance:getComputedStyle(el).appearance,width:el.getBoundingClientRect().width,height:el.getBoundingClientRect().height}));
+ assert.equal(appearance.appearance,'none');
+ assert.ok(appearance.width>=appearance.height*1.5,'MCP control is a switch, not a marker');
+ await page.screenshot({path:output+'/mcp-switches.png'});
+ await page.close();
+ console.log('PASS Studio cache, maximized library, selected-tab contrast, vertical organization and MCP switches');
+
  assert.deepEqual(errors,[]);
  console.log('PASS responsive avatar supersampling and live console layouts');
 }finally{await browser.close();}

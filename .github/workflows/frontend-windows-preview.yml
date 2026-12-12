@@ -16,6 +16,7 @@ on:
       - bun.lock
       - src-tauri/src/commands/favorite_servers.rs
       - src-tauri/src/commands/instance.rs
+      - src-tauri/src/lib.rs
       - src-tauri/tauri.conf.json
       - .github/workflows/frontend-windows-preview.yml
       - src-tauri/tauri.preview.conf.json

@@ -16,3 +16,6 @@ html[data-theme] .app-shell .instance-detail .detail-workspace .tabs .tab-btn.ac
 .home-organization-preview .deck-stage { min-height:0;height:auto; }
 .home-organization-preview .deck-sky { grid-template-rows:minmax(40px,0.65fr) minmax(0,3.1fr) auto; }
 @media(max-width:850px){.app-shell .instance-detail .detail-workspace .tabs .tab-btn{padding:5px 7px;font-size:11px;}}
+
+/* Keep selected-tab labels readable even with inherited pixel button rules. */
+html[data-theme] .app-shell .instance-detail .detail-workspace .tabs .tab-btn.active { text-shadow:none!important; }
