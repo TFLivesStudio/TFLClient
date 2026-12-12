@@ -2,6 +2,7 @@ import { observable, observe } from '$lib/state/observable';
 import { es, type Dictionary } from './es';
 import { en } from './en';
 import catalog from './catalog.v1.json';
+import { neutralBuiltin } from './neutral';
 import { appState } from '$lib/state/state';
 import { patchSettings } from '$lib/api/settings';
 import { invoke } from '$lib/api/invoke';
@@ -36,15 +37,15 @@ try {
 const builtins: LanguageOption[] = [
 	{
 		locale: 'es-419',
-		name: 'Español (Latinoamérica)',
-		flag: '/flags/latin-america.svg',
+		name: 'Español (internacional)',
+		flag: '/flags/mx.svg',
 		direction: 'ltr',
 		fallback: 'es-419',
 		messages: {}
 	},
 	{
 		locale: 'en-US',
-		name: 'English (United States)',
+		name: 'English (international)',
 		flag: '/flags/us.svg',
 		direction: 'ltr',
 		fallback: 'en-US',
@@ -82,7 +83,7 @@ export async function setLocale(locale: Locale): Promise<void> {
 	const normalized = canonicalLocale(locale);
 	if (!normalized || !languageOptions().some((language) => language.locale === normalized)) {
 		languageState.retryLocale = null;
-		languageState.error = 'El idioma ya no está disponible. Activa su addon y vuelve a intentarlo.';
+		languageState.error = localizePhrase('El idioma no está disponible. Activa el complemento correspondiente y vuelve a intentarlo.','The language is unavailable. Enable the corresponding extension and try again.');
 		return;
 	}
 	if (languageState.saving) return;
@@ -93,7 +94,7 @@ export async function setLocale(locale: Locale): Promise<void> {
 		await patchSettings({ locale: normalized });
 		legacy = normalized;
 	} catch {
-		languageState.error = 'No se pudo guardar el idioma. Se conserva la elección anterior.';
+		languageState.error = localizePhrase('No se pudo guardar el idioma. Se conserva la selección anterior.','The language could not be saved. The previous selection remains active.');
 		languageState.retryLocale = normalized;
 	} finally {
 		languageState.saving = false;
@@ -207,8 +208,8 @@ export function translateMessage(
 		contribution && source?.source === english && validLanguageMessage(contribution, english)
 			? contribution
 			: language.fallback === 'en-US'
-				? english
-				: spanish;
+				? neutralBuiltin(english,'en-US')
+				: neutralBuiltin(spanish,'es-419');
 	return formatLanguageMessage(value, language.locale, vars);
 }
 export function localizePhrase(spanish: string, english: string): string {
