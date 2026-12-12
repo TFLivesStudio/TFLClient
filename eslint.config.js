@@ -1,49 +1,13 @@
-import prettier from 'eslint-config-prettier';
-import path from 'node:path';
 import js from '@eslint/js';
-import svelte from 'eslint-plugin-svelte';
-import { defineConfig, includeIgnoreFile } from 'eslint/config';
+import tseslint from 'typescript-eslint';
 import globals from 'globals';
-import ts from 'typescript-eslint';
-
-const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
+import prettier from 'eslint-config-prettier';
+import { defineConfig } from 'eslint/config';
 
 export default defineConfig(
-	includeIgnoreFile(gitignorePath),
+	{ ignores: ['build/**', 'dist/**', 'target/**', 'src-tauri/target/**', 'node_modules/**', 'docs/**', 'artifacts/**'] },
 	js.configs.recommended,
-	ts.configs.recommended,
-	svelte.configs.recommended,
-	prettier,
-	svelte.configs.prettier,
-	{
-		languageOptions: { globals: { ...globals.browser, ...globals.node } },
-		rules: {
-			// El estado de TFL Client reemplaza Sets/Maps enteros al cambiar (nunca
-			// los muta en el lugar) — es el patrón que Svelte reacciona bien, así
-			// que la advertencia de usar SvelteSet/SvelteMap no aplica acá.
-			'svelte/prefer-svelte-reactivity': 'off',
-			// App de escritorio con una sola ruta, sin navegación del lado del
-			// cliente: los únicos href son links externos (se abren con el
-			// opener de Tauri), no hay nada que pasar por resolve().
-			'svelte/no-navigation-without-resolve': 'off',
-			// typescript-eslint strongly recommend that you do not use the no-undef lint rule on TypeScript projects.
-			// see: https://typescript-eslint.io/troubleshooting/faqs/eslint/#i-get-errors-from-the-no-undef-rule-about-global-variables-not-being-defined-even-though-there-are-no-typescript-errors
-			'no-undef': 'off'
-		}
-	},
-	{
-		files: ['**/*.svelte', '**/*.svelte.ts', '**/*.svelte.js'],
-		languageOptions: {
-			parserOptions: {
-				projectService: true,
-				extraFileExtensions: ['.svelte'],
-				parser: ts.parser
-			}
-		}
-	},
-	{
-		// Override or add rule settings here, such as:
-		// 'svelte/button-has-type': 'error'
-		rules: {}
-	}
+	...tseslint.configs.recommended,
+	{ languageOptions: { globals: { ...globals.browser, ...globals.node } }, rules: { 'no-undef': 'off' } },
+	prettier
 );

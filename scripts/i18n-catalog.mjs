@@ -1,9 +1,8 @@
 // Regenerate the versioned translation contract after adding/removing UI messages.
 // Source English strings identify legacy phrase helpers without installing runtime code.
 import { readdir, readFile, writeFile } from 'node:fs/promises';
-import { resolve, relative } from 'node:path';
+import { resolve } from 'node:path';
 import ts from 'typescript';
-import { parse } from 'svelte/compiler';
 import { format, resolveConfig } from 'prettier';
 import { phraseKey, placeholders } from '../src/lib/i18n/language.ts';
 
@@ -57,22 +56,6 @@ function sources(node) {
 		return [...sources(node.consequent), ...sources(node.alternate)];
 	return [];
 }
-function walkSvelte(node) {
-	if (!node || typeof node !== 'object') return;
-	if (node.type === 'CallExpression' && ['tr', 'authText'].includes(node.callee?.name)) {
-		for (const source of sources(node.arguments?.[1])) add(phraseKey(source), source);
-	}
-	if (node.type === 'ArrayExpression' && node.elements?.length === 2) {
-		const first = staticString(node.elements[0]),
-			second = staticString(node.elements[1]);
-		if (first && second) add(phraseKey(second), second);
-	}
-	for (const [key, value] of Object.entries(node)) {
-		if (['parent', 'loc', 'start', 'end'].includes(key)) continue;
-		if (Array.isArray(value)) for (const child of value) walkSvelte(child);
-		else if (value && typeof value === 'object') walkSvelte(value);
-	}
-}
 function walkTs(node) {
 	if (
 		ts.isCallExpression(node) &&
@@ -92,6 +75,13 @@ async function scan(path) {
 	for (const entry of await readdir(path, { withFileTypes: true })) {
 		const child = resolve(path, entry.name);
 		if (entry.isDirectory()) await scan(child);
+		else if (/\.(tsx?|jsx?)$/.test(entry.name)) {
+			const raw = await readFile(child, 'utf8');
+			walkTs(ts.createSourceFile(child, raw, ts.ScriptTarget.Latest, true));
+		}
+	}
+}
+await scan(child);
 		else if (/\.(svelte|ts)$/.test(entry.name)) {
 			const raw = await readFile(child, 'utf8');
 			if (entry.name.endsWith('.svelte')) {

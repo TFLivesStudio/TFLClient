@@ -11,11 +11,22 @@
 		"forceConsistentCasingInFileNames": true,
 		"resolveJsonModule": true,
 		"skipLibCheck": true,
-		"types": ["vite/client", "node", "svelte"],
+		"types": [
+			"vite/client",
+			"node"
+		],
 		"paths": {
-			"$lib/*": ["./src/lib/*"],
-			"@static/*": ["./static/*"]
+			"$lib/*": [
+				"./src/lib/*"
+			],
+			"@static/*": [
+				"./static/*"
+			]
 		}
 	},
-	"include": ["src/**/*.ts", "src/**/*.tsx", "src/**/*.svelte", "vite.config.ts"]
+	"include": [
+		"src/**/*.ts",
+		"src/**/*.tsx",
+		"vite.config.ts"
+	]
 }
