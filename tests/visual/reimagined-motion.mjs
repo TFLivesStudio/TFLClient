@@ -86,4 +86,60 @@ try {
   console.log(name+': real scene pixels and avatar poses advance under reduced motion, legacy flags and '+(starved?'RAF starvation.':'normal RAF.'));
   await page.close();
  }
+// The activity center must never obscure the previous workspace or recreate the home avatar.
+const page = await browser.newPage({viewport:{width:1100,height:700},reducedMotion:'reduce'});
+const errors=[];
+page.on('pageerror',error=>errors.push(error.message));
+await page.addInitScript(withFixture({quality:'Experience',premium:false,skin:true,username:'Dream'},()=>{
+ localStorage.setItem('tfl-background-v1','animated:eldervale');
+ // Observe first paint: a normal 3D-capable launch must never insert the 2D placeholder.
+ window.__fallbackFlashes=0;
+ new MutationObserver(()=>{if(document.querySelector('.deck-stage .animated-fallback'))window.__fallbackFlashes++;}).observe(document,{subtree:true,childList:true});
+}));
+await page.goto(process.env.VISUAL_URL||'http://localhost:1423');
+await page.waitForFunction(()=>document.querySelector('.deck-stage .react-skin-view')?.dataset.characterState==='ready',undefined,{timeout:25000,polling:100});
+assert.equal(await page.evaluate(()=>window.__fallbackFlashes),0,'No provisional 2D avatar during successful initialization');
+await page.evaluate(()=>{
+ window.__homeCanvas=document.querySelector('.deck-stage .react-skin-view canvas');
+ window.__fixtureEmit('DownloadProgress',{task:'fabric:1.21.1',stage:'downloading',item_current:3,item_total:10,bytes_current:5242880,bytes_total:10485760,current_item:'test.jar'});
+ window.__fixtureEmit('DownloadProgress',{task:'java:25',stage:'resolving',item_current:0,item_total:0,bytes_current:0,bytes_total:0,current_item:null});
+});
+await page.waitForFunction(()=>document.querySelector('#notification-trigger .activity-count')?.textContent==='2');
+assert.equal(await page.locator('.notice-toasts,.notice-toast,.progress-stack,.update-badge').count(),0,'No floating progress or toast when workspace is closed');
+await page.locator('#notification-trigger').click();
+await page.locator('#notification-workspace').waitFor();
+assert.equal(await page.locator('.activity-live .progress-card').count(),2);
+assert.equal(await page.locator('.activity-live .progress-percent').first().textContent(),'50%');
+assert.equal(await page.locator('.activity-live .progress-track[aria-valuenow]').count(),1,'Unknown size remains indeterminate');
+assert.equal(await page.locator('.deck-home').isVisible(),false);
+assert.equal(await page.locator('.activity-live .progress-stack').evaluate(el=>getComputedStyle(el).position),'static');
+await page.screenshot({path:output+'/activity-running.png'});
+await page.evaluate(()=>{
+ window.__fixtureEmit('DownloadFinished',{task:'fabric:1.21.1'});
+ window.__fixtureEmit('DownloadFailed',{task:'java:25',error:'Test failure'});
+});
+await page.waitForFunction(()=>document.querySelectorAll('.activity-history .activity-notice').length===2&&document.querySelectorAll('.activity-live .progress-card').length===0);
+assert.equal(await page.locator('.activity-history [data-kind="success"]').count(),1);
+assert.equal(await page.locator('.activity-history [data-kind="error"]').count(),1);
+await page.screenshot({path:output+'/activity-history.png'});
+await page.locator('.activity-back').click();
+await page.locator('.deck-home').waitFor({state:'visible'});
+assert.equal(await page.evaluate(()=>window.__homeCanvas===document.querySelector('.deck-stage .react-skin-view canvas')),true,'Returning home retains the same 3D renderer');
+await page.locator('.deck-rail button').nth(1).click();
+await page.locator('.deck-rail button').first().click();
+await page.locator('.deck-home').waitFor({state:'visible'});
+assert.equal(await page.evaluate(()=>window.__homeCanvas===document.querySelector('.deck-stage .react-skin-view canvas')),true,'Navigation preserves avatar GPU resources');
+await page.evaluate(()=>window.__fixtureEmit('DownloadFinished',{task:'minecraft:1.21.1'}));
+await page.waitForFunction(()=>document.querySelector('#notification-trigger .notice-dot')?.textContent==='1');
+assert.equal(await page.locator('.notice-toasts,.notice-toast,.progress-stack').count(),0);
+await page.locator('#notification-trigger').click();
+await page.waitForFunction(()=>document.querySelectorAll('.activity-history .activity-notice').length===3);
+await page.locator('.activity-clear').click();
+await page.waitForFunction(()=>document.querySelectorAll('.activity-history .activity-notice').length===0);
+await page.keyboard.press('Escape');
+await page.locator('.deck-home').waitFor({state:'visible'});
+assert.deepEqual(errors,[]);
+await page.close();
+console.log('Activity workspace: no overlay; live progress pinned; terminal history; clear and unread; persistent 3D avatar without a 2D loading flash.');
+
 } finally { await browser.close(); }

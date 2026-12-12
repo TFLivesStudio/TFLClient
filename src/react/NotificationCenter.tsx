@@ -31,12 +31,12 @@ export function NotificationTrigger({open,onClick,disabled=false}:{open:boolean;
  const unread=items.filter(n=>!n.read).length;
  const count=unread+Number(updateVisible&&!updateRunning);
  const label=vr('notifications')+' · '+tr('En curso','In progress')+': '+active+' · '+tr('Sin leer','Unread')+': '+count;
- return <button type="button" id="notification-trigger" className="notice-trigger activity-trigger" data-open={open||undefined}
+ return <><button type="button" id="notification-trigger" className="notice-trigger activity-trigger" data-open={open||undefined}
  aria-label={label} title={label} aria-pressed={open} aria-controls={open?'notification-workspace':undefined} disabled={disabled} onClick={onClick}>
  {active>0?<Download size={17}/>:<Bell size={17}/>}
  {active>0&&<span className="activity-count">{active}</span>}
  {count>0&&<span className="notice-dot">{count>99?'99+':count}</span>}
- </button>;
+ </button><span className="activity-screen-reader" role="status" aria-live="polite">{label}</span></>;
 }
 
 export function NotificationCenter({onClose}:{onClose:()=>void}) {
