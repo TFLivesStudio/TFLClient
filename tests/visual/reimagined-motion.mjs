@@ -111,7 +111,8 @@ await page.locator('#notification-workspace').waitFor();
 assert.equal(await page.locator('.activity-live .progress-card').count(),2);
 assert.equal(await page.locator('.activity-live .progress-percent').first().textContent(),'50%');
 assert.equal(await page.locator('.activity-live .progress-track[aria-valuenow]').count(),1,'Unknown size remains indeterminate');
-assert.equal(await page.locator('.deck-home').isVisible(),false);
+assert.equal(await page.locator('.deck-home').isVisible(),true,'Notifications preserve the current workspace');
+const drawer=await page.locator('.notification-drawer').boundingBox();assert.ok(drawer.width<page.viewportSize().width*0.55,'Right drawer is not full-screen');
 assert.equal(await page.locator('.activity-live .progress-stack').evaluate(el=>getComputedStyle(el).position),'static');
 await page.screenshot({path:output+'/activity-running.png'});
 await page.evaluate(()=>{

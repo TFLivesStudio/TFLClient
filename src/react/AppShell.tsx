@@ -41,10 +41,10 @@ export function AppShell() {
 	const main = useRef<HTMLElement>(null);
 	const home = useRef<HTMLElement>(null);
 	const [noticesOpen,setNoticesOpen]=useState(false);
-	const homeActive=!noticesOpen&&!state.selected&&state.section==='home';
+	const homeActive=!state.selected&&state.section==='home';
 	const closeNotices=()=>{setNoticesOpen(false);requestAnimationFrame(()=>document.getElementById('notification-trigger')?.focus());};
 	const ready = !state.loading && !state.onboarding;
-	const revealKey = `${noticesOpen?'notifications':state.selected?.uuid ?? state.section}:${state.motion}`;
+	const revealKey = `${state.selected?.uuid ?? state.section}:${state.motion}`;
 
 	useEffect(() => {
 		restoreVisualPreferences();
@@ -66,13 +66,13 @@ export function AppShell() {
 	}, [state.overlay]);
 	useEffect(() => {
 		const target=homeActive?home.current:main.current;
-		if (!ready || !target || noticesOpen) return;
+		if (!ready || !target) return;
 		const action = reveal(target, revealKey);
 		return () => action.destroy();
-	}, [ready, revealKey, homeActive, noticesOpen]);
+	}, [ready, revealKey, homeActive]);
 	useEffect(()=>{if(!ready)setNoticesOpen(false);},[ready]);
 	useEffect(()=>{setNoticesOpen(false);},[state.section,state.selected?.uuid]);
-	useEffect(()=>{if(!noticesOpen)return;const key=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!state.overlay){e.preventDefault();closeNotices();}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[noticesOpen,state.overlay]);
+	useEffect(()=>{if(!noticesOpen)return;const outside=(e:PointerEvent)=>{const target=e.target;if(target instanceof Element&&!target.closest('.notification-drawer,#notification-trigger'))setNoticesOpen(false);};document.addEventListener('pointerdown',outside);const key=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!state.overlay){e.preventDefault();closeNotices();}};window.addEventListener('keydown',key);return()=>{window.removeEventListener('keydown',key);document.removeEventListener('pointerdown',outside);};},[noticesOpen,state.overlay]);
 
 	return (
 		<div className="app-shell">
@@ -87,11 +87,11 @@ export function AppShell() {
 				<div className="app-body">
 					<Rail onNavigate={()=>setNoticesOpen(false)}
 						current={
-							noticesOpen ? null : state.selected ? (state.selected.server_type ? 'servers' : 'library') : state.section
+							state.selected ? (state.selected.server_type ? 'servers' : 'library') : state.section
 						}
 					/>
 					<main className="main-content" ref={home} hidden={!homeActive}><HomeView active={homeActive} /></main>
-					<main className="main-content" ref={main} hidden={homeActive||noticesOpen||(!state.selected&&state.section==='home')}>
+					<main className="main-content" ref={main} hidden={homeActive}>
 						{state.selected ? (
 							<InstanceDetail key={`${state.selected.uuid}-${state.navNonce}`} instance={state.selected} initialTab={state.initialTab} onChanged={handleInstanceChanged}/>
 						) : state.section === 'library' ? (
@@ -112,7 +112,7 @@ export function AppShell() {
 							null
 						)}
 					</main>
-					{noticesOpen&&<main className="main-content activity-main"><NotificationCenter onClose={closeNotices}/></main>}
+					{noticesOpen&&<aside className="notification-drawer" aria-label={tr('Notificaciones','Notifications')}><NotificationCenter onClose={closeNotices}/></aside>}
 				</div>
 			)}
 		</div>

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useStore } from 'zustand';
-import { Bell, CheckCircle2, AlertCircle, Info, ArrowLeft, Download, Trash2, ListTodo } from 'lucide-react';
+import { Bell, CheckCircle2, AlertCircle, Info, X, Download, Trash2, ListTodo } from 'lucide-react';
 import { notifications } from '$lib/visual/notifications';
 import { downloadTasks } from '$lib/state/downloadState';
 import { updateState } from '$lib/state/updateState';
@@ -32,7 +32,7 @@ export function NotificationTrigger({open,onClick,disabled=false}:{open:boolean;
  const count=unread+Number(updateVisible&&!updateRunning);
  const label=vr('notifications')+' · '+tr('En curso','In progress')+': '+active+' · '+tr('Sin leer','Unread')+': '+count;
  return <><button type="button" id="notification-trigger" className="notice-trigger activity-trigger" data-open={open||undefined}
- aria-label={label} title={label} aria-pressed={open} aria-controls={open?'notification-workspace':undefined} disabled={disabled} onClick={onClick}>
+ aria-label={label} title={label} aria-expanded={open} aria-controls={open?'notification-workspace':undefined} disabled={disabled} onClick={onClick}>
  {active>0?<Download size={17}/>:<Bell size={17}/>}
  {active>0&&<span className="activity-count">{active}</span>}
  {count>0&&<span className="notice-dot">{count>99?'99+':count}</span>}
@@ -51,9 +51,9 @@ export function NotificationCenter({onClose}:{onClose:()=>void}) {
  },[items]);
  return <section id="notification-workspace" className="activity-workspace" aria-labelledby="activity-heading">
   <header className="activity-heading">
-   <button type="button" className="vr-control activity-back" onClick={onClose}><ArrowLeft size={17}/>{tr('Volver','Back')}</button>
+   
    <div><h1 ref={heading} tabIndex={-1} id="activity-heading">{vr('notifications')}</h1>
-    <p>{tr('Descargas, actualizaciones y avisos, en un solo lugar.','Downloads, updates and notifications in one place.')}</p></div>
+    <p>{tr('Descargas, actualizaciones y avisos.','Downloads, updates and notifications.')}</p></div><button type="button" className="vr-control activity-back" onClick={onClose} aria-label={tr('Cerrar','Close')}><X size={18}/></button>
   </header>
   <div className="activity-columns">
    <section className="activity-section activity-live" aria-label={tr('En curso','In progress')}>

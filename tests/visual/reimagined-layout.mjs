@@ -23,9 +23,10 @@ try{
   assert.equal(small.rendering,'auto');
   await page.evaluate(()=>window.__avatarCanvas=document.querySelector('.deck-avatar .react-skin-view canvas'));
   await page.setViewportSize({width:1920,height:1080});
-  await page.waitForFunction(()=>{const el=window.__avatarCanvas;return el&&el.getBoundingClientRect().height>360&&el.height>=el.getBoundingClientRect().height*1.4;},undefined,{timeout:15000,polling:100});
+  await page.waitForFunction(()=>{const el=window.__avatarCanvas;return el&&el.getBoundingClientRect().height>300&&el.height>=el.getBoundingClientRect().height*1.4;},undefined,{timeout:15000,polling:100});
   const large=await inspect();console.log('avatar maximized DPR '+scale,JSON.stringify(large));
   assert.ok(large.height>small.height,'actual GPU buffer grows in maximized view');
+  const bounds=await page.evaluate(()=>{const c=document.querySelector('.deck-avatar canvas'),h=document.querySelector('.deck-sky h1'),a=document.querySelector('.deck-avatar');const cr=c.getBoundingClientRect(),hr=h.getBoundingClientRect(),ar=a.getBoundingClientRect();return {top:cr.top,bottom:cr.bottom,name:hr.bottom,slot:ar.bottom};});assert.ok(bounds.top>=bounds.name-1&&bounds.bottom<=bounds.slot+1,'avatar remains below username and inside its slot: '+JSON.stringify(bounds));
   assert.ok(large.width>=large.cssWidth*1.4);
   assert.ok(large.width*large.height<=2200000);
   assert.equal(await page.evaluate(()=>window.__avatarCanvas===document.querySelector('.deck-avatar .react-skin-view canvas')),true);

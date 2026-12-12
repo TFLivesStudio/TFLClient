@@ -65,3 +65,15 @@ html[data-visual="pixel"] .activity-workspace :is(.activity-section,.activity-no
 .activity-main .activity-clear { min-height:28px; }
 
 .activity-screen-reader { position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0; }
+
+/* A user-opened side drawer, not a fullscreen route and never an automatic toast. */
+.app-shell .notification-drawer { position:absolute;top:6px;right:10px;bottom:10px;width:min(420px,calc(100% - 100px));z-index:45;border:1px solid var(--border);border-radius:var(--border-radius-lg);background:var(--surface-elevated);box-shadow:0 14px 44px #0006;overflow:hidden; }
+.notification-drawer .activity-workspace { padding:14px;gap:12px;background:var(--surface-elevated);box-sizing:border-box; }
+.notification-drawer .activity-heading { justify-content:space-between;align-items:flex-start; }
+.notification-drawer .activity-heading h1 { font-size:21px; }
+.notification-drawer .activity-heading .activity-back { flex:none;padding:6px; }
+.notification-drawer .activity-section { padding:10px;gap:8px; }
+.notification-drawer .activity-live { max-height:54%; }
+.notification-drawer .activity-live-list .react-download-scope .progress-stack { grid-template-columns:minmax(0,1fr); }
+.notification-drawer .activity-history-list { min-height:0; }
+html[data-visual='pixel'] .app-shell .notification-drawer { border-radius:0;box-shadow:inset 0 2px #fff2,0 5px 0 #0004,0 14px 40px #0006; }

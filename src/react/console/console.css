@@ -768,3 +768,11 @@
  .react-console-view > .react-console-layout .metric-value { font-size:15px; }
  .react-console-view > .react-console-layout .plot { height:17px;min-height:17px; }
 }
+
+/* Portrait consoles have two readable columns and the log uses the remaining height. */
+@container console-layout (max-width:690px) and (min-height:650px) {
+ .react-console-view > .react-console-layout.has-charts { flex-direction:column; }
+ .react-console-view > .react-console-layout.has-charts .charts-slot { width:100%;max-width:none;max-height:none;overflow:visible; }
+ .react-console-view > .react-console-layout.has-charts .react-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .react-console-view > .react-console-layout .plot { height:clamp(24px,3.5cqh,42px); }
+}
