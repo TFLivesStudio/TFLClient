@@ -1,8 +1,8 @@
 import { getCurrentUser, getSettings, logout as apiLogout } from '$lib/api';
-import { applyQualityVisuals } from '$lib/state/appearanceState.svelte';
-import { appState } from '$lib/state/state.svelte';
-import { ui } from '$lib/state/uiState.svelte';
-import { addNotice } from '$lib/visual/notifications.svelte';
+import { applyQualityVisuals } from '$lib/state/appearanceState';
+import { appState } from '$lib/state/state';
+import { ui } from '$lib/state/uiState';
+import { addNotice } from '$lib/visual/notifications';
 import { authError } from '$lib/i18n/auth';
 import type { MinecraftUser } from '$lib/types/types';
 

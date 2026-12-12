@@ -2,7 +2,7 @@ import { observable, observe } from '$lib/state/observable';
 import { es, type Dictionary } from './es';
 import { en } from './en';
 import catalog from './catalog.v1.json';
-import { appState } from '$lib/state/state.svelte';
+import { appState } from '$lib/state/state';
 import { patchSettings } from '$lib/api/settings';
 import { invoke } from '$lib/api/invoke';
 import type { AddonCatalog } from '$lib/addons/model';

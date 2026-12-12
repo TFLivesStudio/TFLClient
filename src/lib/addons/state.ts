@@ -1,10 +1,10 @@
 import { observable } from '$lib/state/observable';
 import { invoke } from '$lib/api/invoke';
 import { listen } from '@tauri-apps/api/event';
-import { applyVisualAttributes, VISUAL_APPLIED_EVENT } from '$lib/visual/preferences.svelte';
-import { scenes, persist } from '$lib/scenes/preferences.svelte';
+import { applyVisualAttributes, VISUAL_APPLIED_EVENT } from '$lib/visual/preferences';
+import { scenes, persist } from '$lib/scenes/preferences';
 import { DEFAULT_SCENE } from '$lib/scenes/model';
-import { startLanguageLifecycle, syncAddonLanguages } from '$lib/i18n/index.svelte';
+import { startLanguageLifecycle, syncAddonLanguages } from '$lib/i18n/index';
 import {
 	contributionId,
 	enabledAddons,

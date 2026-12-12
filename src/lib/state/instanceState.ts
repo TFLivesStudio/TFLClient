@@ -1,9 +1,9 @@
 import { observable } from '$lib/state/observable';
 import { transitionToInstance } from '$lib/visual/transition';
 import { getInstances } from '$lib/api';
-import { navigate } from '$lib/visual/navigation.svelte';
-import { appState } from '$lib/state/state.svelte';
-import { closeModal } from '$lib/state/uiState.svelte';
+import { navigate } from '$lib/visual/navigation';
+import { appState } from '$lib/state/state';
+import { closeModal } from '$lib/state/uiState';
 import type { InstanceData } from '$lib/types/types';
 
 // Navegación pedida desde fuera de InstanceDetail (menú contextual de la

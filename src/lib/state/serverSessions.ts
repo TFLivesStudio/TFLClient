@@ -1,6 +1,6 @@
 import { observable } from '$lib/state/observable';
 import { listen } from '@tauri-apps/api/event';
-import { appState } from './state.svelte';
+import { appState } from './state';
 
 // Análogo a gameSession.svelte.ts, pero un Set en vez de un único nombre —
 // a diferencia del cliente (un lock global, una sola instancia corriendo a

@@ -1,5 +1,5 @@
 import { observable } from '$lib/state/observable';
-import { appState } from './state.svelte';
+import { appState } from './state';
 import { patchSettings } from '$lib/api/settings';
 export type ExperienceMode = 'simple' | 'advanced';
 export const experience = {
