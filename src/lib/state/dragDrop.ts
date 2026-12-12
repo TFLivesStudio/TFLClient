@@ -1,3 +1,4 @@
+import { createStore } from 'zustand/vanilla';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { openMrpackDrop } from '$lib/state/uiState.svelte';
 
@@ -7,7 +8,7 @@ import { openMrpackDrop } from '$lib/state/uiState.svelte';
 // por el picker nativo (pick_content_files), así que no lo bloquea
 // `native_dialog_mode` (ese gate existe solo por el crash del diálogo nativo
 // en macOS, no por manejar archivos en sí).
-export const dragDrop = $state<{ over: boolean }>({ over: false });
+export const dragDropStore = createStore<{ over: boolean }>(() => ({ over: false }));
 
 let initialized = false;
 
@@ -17,12 +18,15 @@ export function initDragDropListener() {
 	void getCurrentWebview().onDragDropEvent((event) => {
 		const { type } = event.payload;
 		if (type === 'enter' || type === 'over') {
-			dragDrop.over = true;
+			dragDropStore.setState({ over: true });
 			return;
 		}
-		dragDrop.over = false;
+		dragDropStore.setState({ over: false });
 		if (type !== 'drop') return;
 		const mrpack = event.payload.paths.find((p) => p.toLowerCase().endsWith('.mrpack'));
 		if (mrpack) openMrpackDrop(mrpack);
+	}).catch((error) => {
+		initialized = false;
+		console.error('[DragDrop] Native listener failed', error);
 	});
 }

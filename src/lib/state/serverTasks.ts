@@ -1,7 +1,8 @@
+import { createStore } from 'zustand/vanilla';
 import { listServerTasks, type ServerTask } from '$lib/api/serverTasks';
 import { listen } from '@tauri-apps/api/event';
 import { refreshAfterInstanceStopped } from './instanceState.svelte';
-export const serverTasks = $state<{ items: ServerTask[]; error: string }>({ items: [], error: '' });
+export const serverTasksStore = createStore<{ items: ServerTask[]; error: string }>(() => ({ items: [], error: '' }));
 let loading = false,
 	again = false;
 export async function refreshServerTasks() {
@@ -11,10 +12,9 @@ export async function refreshServerTasks() {
 	}
 	loading = true;
 	try {
-		serverTasks.items = await listServerTasks();
-		serverTasks.error = '';
+		serverTasksStore.setState({ items: await listServerTasks(), error: '' });
 	} catch (error) {
-		serverTasks.error = String(error);
+		serverTasksStore.setState({ error: String(error) });
 	} finally {
 		loading = false;
 		if (again) {
@@ -30,5 +30,5 @@ export function startServerTasks() {
 		void refreshServerTasks();
 		void refreshAfterInstanceStopped();
 	});
-	return () => void stop.then((f) => f());
+	return () => void stop.then((f) => f()).catch((error) => console.error('[ServerTasks] Native listener failed', error));
 }

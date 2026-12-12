@@ -1,11 +1,12 @@
 import { FolderInput } from 'lucide-react';
 import { useStore } from 'zustand';
-import { dragDrop } from '$lib/state/dragDrop.svelte';
+import { dragDropStore } from '$lib/state/dragDrop';
 import { t, i18nState } from '$lib/i18n/index.svelte';
 import { projectLegacyState } from './legacy.svelte';
-const state = projectLegacyState(() => ({ over: dragDrop.over, locale: i18nState.locale }));
+const language = projectLegacyState(() => i18nState.locale);
 export function DragDropOverlay() {
-	const { over } = useStore(state, (s) => s.value);
+	useStore(language, (s) => s.value);
+	const over = useStore(dragDropStore, (s) => s.over);
 	return over ? <div className="react-drag-scope"><div className="drag-overlay"><div className="drag-card">
 		<FolderInput size={36} strokeWidth={1.5} /><p>{t('importInstance.dropHint')}</p>
 	</div></div></div> : null;

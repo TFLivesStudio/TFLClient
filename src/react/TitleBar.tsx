@@ -8,7 +8,7 @@ import { tr } from '$lib/i18n/experience';
 import { vr } from '$lib/i18n/refresh';
 import { appState } from '$lib/state/state.svelte';
 import { openModal } from '$lib/state/uiState.svelte';
-import { serverTasks } from '$lib/state/serverTasks.svelte';
+import { serverTasksStore } from '$lib/state/serverTasks';
 import { navigate } from '$lib/visual/navigation.svelte';
 import { instanceDisplayName } from '$lib/selection-identity';
 import { AccountMenu } from './AccountMenu';
@@ -17,12 +17,12 @@ import { projectLegacyState } from './legacy.svelte';
 const titleBar = projectLegacyState(() => ({
 	account: appState.currentUser,
 	selected: appState.selectedInstance,
-	pending: serverTasks.items.some((task) => ['preparing', 'downloading'].includes(task.status)),
 	locale: i18nState.locale
 }));
 
 export function TitleBar() {
-	const { account, selected, pending } = useStore(titleBar, (state) => state.value);
+	const { account, selected } = useStore(titleBar, (state) => state.value);
+	const pending = useStore(serverTasksStore, (state) => state.items.some((task) => ['preparing', 'downloading'].includes(task.status)));
 	const [maximized, setMaximized] = useState(false);
 	const win = getCurrentWindow();
 

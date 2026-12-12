@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useRef } from 'react';
 import { useStore } from 'zustand';
-import { startServerTasks } from '$lib/state/serverTasks.svelte';
+import { startServerTasks } from '$lib/state/serverTasks';
 import { contentExplorer, flow, modals, ui } from '$lib/state/uiState.svelte';
 import { reveal } from '$lib/visual/motion';
 import { startNotifications } from '$lib/visual/notifications.svelte';

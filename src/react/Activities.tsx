@@ -1,19 +1,17 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { X, Download, Check, RefreshCw, Square, ArrowUpRight } from 'lucide-react';
 import { useStore } from 'zustand';
-import { serverTasks, refreshServerTasks } from '$lib/state/serverTasks.svelte';
+import { serverTasksStore, refreshServerTasks } from '$lib/state/serverTasks';
 import { cancelServerTask, retryServerTask, type ServerTask } from '$lib/api/serverTasks';
 import { appState } from '$lib/state/state.svelte';
 import { selectInstance } from '$lib/state/instanceState.svelte';
 import { modalFocus } from '$lib/visual/modalFocus';
 import { tr } from '$lib/i18n/experience';
-import { projectLegacyState } from './legacy.svelte';
 import './server-dialogs.css';
-const state = projectLegacyState(() => ({ items: serverTasks.items.map((task) => ({ ...task })), error: serverTasks.error }));
 const active = (task: ServerTask) => ['preparing','downloading'].includes(task.status);
 const labels = () => ({ preparing: tr('Resolviendo servidor','Resolving server'), downloading: tr('Descargando','Downloading'), ready: tr('Listo','Ready'), failed: tr('Error de preparación','Preparation failed'), cancelled: tr('Cancelado','Cancelled'), interrupted: tr('Interrumpido','Interrupted') });
 export function Activities({ onClose }: { onClose: () => void }) {
-	const { items, error: serverError } = useStore(state, (s) => s.value);
+	const { items, error: serverError } = useStore(serverTasksStore);
 	const [error, setError] = useState(''), [busy, setBusy] = useState('');
 	const dialog = useRef<HTMLElement>(null), close = useRef(onClose);
 	close.current = onClose;
