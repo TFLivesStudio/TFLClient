@@ -1,19 +1,15 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { useStore } from 'zustand';
-import { runtime } from '$lib/visual/runtime.svelte';
-import { projectLegacyState } from '../legacy.svelte';
 import { eldervale, loadBackgrounds, staticUrl, useBackground } from './model';
 
-const EldervaleBackground = lazy(() => import('./EldervaleBackground'));
+const EldervaleBackground = lazy(() =>
+	import('./EldervaleBackground').catch((error) => {
+		console.error('[Eldervale] Scene module failed to load', error);
+		return { default: () => null };
+	})
+);
 
-const visibility = projectLegacyState(() => ({
-	visible: runtime.visible,
-	overlay: runtime.overlay
-}));
-
-export function BackgroundLayer({ preview = false }: { preview?: boolean }) {
+export function BackgroundLayer(_props: { preview?: boolean }) {
 	const { selection, uploads } = useBackground();
-	const { visible, overlay } = useStore(visibility, (store) => store.value);
 	const animation = selection === eldervale;
 	useEffect(() => {
 		void loadBackgrounds();
@@ -23,7 +19,7 @@ export function BackgroundLayer({ preview = false }: { preview?: boolean }) {
 			{animation ? (
 				<>
 					<img className="pixel-artwork" src="/scenes/eldervale.png" alt="" />
-					<AnimatedBackground active={visible && (!overlay || preview)} />
+					<AnimatedBackground />
 				</>
 			) : (
 				<img
