@@ -1,7 +1,7 @@
 import { createStore } from 'zustand/vanilla';
 import { listServerTasks, type ServerTask } from '$lib/api/serverTasks';
 import { listen } from '@tauri-apps/api/event';
-import { refreshAfterInstanceStopped } from './instanceState.svelte';
+import { refreshAfterInstanceStopped } from './instanceState';
 export const serverTasksStore = createStore<{ items: ServerTask[]; error: string }>(() => ({ items: [], error: '' }));
 let loading = false,
 	again = false;

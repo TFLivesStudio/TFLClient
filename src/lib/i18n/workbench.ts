@@ -1,4 +1,4 @@
-import { translateMessage } from './index.svelte';
+import { translateMessage } from './index';
 const words = {
 	general: ['General', 'General'],
 	generalHint: [

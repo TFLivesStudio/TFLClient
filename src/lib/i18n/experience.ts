@@ -1,1 +1,1 @@
-export { localizePhrase as tr } from './index.svelte';
+export { localizePhrase as tr } from './index';

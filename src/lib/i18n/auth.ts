@@ -1,4 +1,4 @@
-import { localizePhrase } from './index.svelte';
+import { localizePhrase } from './index';
 export const authText = localizePhrase;
 const errors: Record<string, [string, string]> = {
 	AUTH_TEST_CONFIGURATION_REQUIRED: [

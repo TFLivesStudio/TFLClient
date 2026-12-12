@@ -1,4 +1,4 @@
-import { runtime } from './runtime.svelte';
+import { runtime } from './runtime';
 /** Shared headless modal behavior. Topmost modal owns Escape and Tab; styles are independent. */
 const stack: HTMLElement[] = [];
 const selector =

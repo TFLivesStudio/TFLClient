@@ -1,6 +1,6 @@
 import { createStore } from 'zustand/vanilla';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
-import { openMrpackDrop } from '$lib/state/uiState.svelte';
+import { openMrpackDrop } from '$lib/state/uiState';
 
 // Arrastrar y soltar un .mrpack sobre la ventana: Tauri intercepta el drag a
 // nivel OS (dragDropEnabled queda en su default `true`, no hace falta tocar
