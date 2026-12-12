@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react';
 import { useStore } from 'zustand';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { getInstanceIconPath } from '$lib/api';
-import { iconVersions } from '$lib/state/instanceState.svelte';
+import { iconVersions } from '$lib/state/instanceState';
 import { selectionFallbackIcon } from '$lib/selection-identity';
 import type { InstanceData } from '$lib/types/types';
-import { projectLegacyState } from './legacy.svelte';
+import { projectState } from '$lib/state/observable';
 
-const versions = projectLegacyState(() => ({ ...iconVersions }));
+const versions = projectState(() => ({ ...iconVersions }));
 
 export function useInstanceIcon(instance: InstanceData) {
 	const { uuid, name, selection } = instance;

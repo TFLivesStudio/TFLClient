@@ -1,23 +1,23 @@
 import {useState,useEffect,useRef} from 'react';
 import {useStore} from 'zustand';
 import {Check,Pipette,Globe2,RotateCcw,Monitor,Moon,Sun} from 'lucide-react';
-import {projectLegacyState} from '../legacy.svelte';
+import {projectState} from '$lib/state/observable';
 import {tr} from '$lib/i18n/experience';
 import {vr} from '$lib/i18n/refresh';
-import {i18nState,languageOptions,languageState,setLocale,translateMessage} from '$lib/i18n/index.svelte';
-import {visual,setVisual,preferenceStatus} from '$lib/visual/preferences.svelte';
-import {addonState,addonThemes,selectAddonTheme} from '$lib/addons/state.svelte';
+import {i18nState,languageOptions,languageState,setLocale,translateMessage} from '$lib/i18n/index';
+import {visual,setVisual,preferenceStatus} from '$lib/visual/preferences';
+import {addonState,addonThemes,selectAddonTheme} from '$lib/addons/state';
 import {accentText} from '$lib/visual/policy';
-import {appState} from '$lib/state/state.svelte';
-import {experience} from '$lib/state/experience.svelte';
+import {appState} from '$lib/state/state';
+import {experience} from '$lib/state/experience';
 import {patchSettings} from '$lib/api';
 import type {JavaStatus} from '$lib/types/types';
 import {SettingGroup} from '../console/SettingGroup';
 import {HomeOrganization} from '../HomeOrganization';
 import './preferences-leaves.css';
-const localeStore=projectLegacyState(()=>({locale:i18nState.locale,options:languageOptions(),saving:languageState.saving,error:languageState.error,retry:languageState.retryLocale}));
-const appearanceStore=projectLegacyState(()=>({style:visual.style,pixelType:visual.pixelType,customAccent:visual.customAccent,theme:appState.settings?.theme,addonTheme:addonState.theme,themes:addonThemes(),addonError:addonState.error,saveError:preferenceStatus.error}));
-const modeStore=projectLegacyState(()=>experience.mode);
+const localeStore=projectState(()=>({locale:i18nState.locale,options:languageOptions(),saving:languageState.saving,error:languageState.error,retry:languageState.retryLocale}));
+const appearanceStore=projectState(()=>({style:visual.style,pixelType:visual.pixelType,customAccent:visual.customAccent,theme:appState.settings?.theme,addonTheme:addonState.theme,themes:addonThemes(),addonError:addonState.error,saveError:preferenceStatus.error}));
+const modeStore=projectState(()=>experience.mode);
 export function LanguagePicker(){
  const s=useStore(localeStore,x=>x.value);
  return <div className="language-picker"><div className="language-options" role="group" aria-label={tr('Idioma de la aplicación','Application language')}>{s.options.map(option=><button key={option.locale} type="button" className={'language-option'+(s.locale===option.locale?' chosen':'')} aria-pressed={s.locale===option.locale} disabled={s.saving} onClick={()=>void setLocale(option.locale)}>{option.flag?<img src={option.flag} alt="" width={28} height={19}/>:<Globe2 size={22} aria-hidden="true"/>}<span><strong lang={option.locale}>{option.name}</strong><small>{option.locale}{option.packageId?' · Addon':''}</small></span></button>)}</div><p className="language-hint">{translateMessage('language.available',s.options.length===1?'{{count}} idioma disponible':'{{count}} idiomas disponibles','{{count}} languages available',{count:s.options.length})}</p><p className="language-hint">{tr('Instala y activa un paquete de idioma en Addons para añadir otra lengua. Las claves que falten usan su idioma de respaldo.','Install and enable a language package in Addons to add a language. Missing keys use its fallback language.')}</p>{s.saving&&<p role="status">{tr('Guardando idioma…','Saving language…')}</p>}{s.error&&<div className="language-error" role="alert"><p>{s.error}</p>{s.retry&&<button type="button" onClick={()=>void setLocale(s.retry!)}><RotateCcw size={14}/>{tr('Reintentar','Retry')}</button>}</div>}</div>

@@ -7,18 +7,18 @@ import {getSystemStatus,patchSettings,getRecommendedRam,getJavaStatus,getUserLis
 import {authText,authError} from '$lib/i18n/auth';
 import {tr} from '$lib/i18n/experience';
 import {PAGES,searchSettings,setting,isSettingVisible,type SettingId,type SettingsPage} from '$lib/settings/catalog';
-import {settingsIntent,openModal} from '$lib/state/uiState.svelte';
-import {navigate} from '$lib/visual/navigation.svelte';
+import {settingsIntent,openModal} from '$lib/state/uiState';
+import {navigate} from '$lib/visual/navigation';
 import {modalFocus} from '$lib/visual/modalFocus';
-import {appState} from '$lib/state/state.svelte';
-import {updateState,checkForUpdates,downloadUpdate,installDownloadedUpdate,retryUpdate} from '$lib/state/updateState.svelte';
+import {appState} from '$lib/state/state';
+import {updateState,checkForUpdates,downloadUpdate,installDownloadedUpdate,retryUpdate} from '$lib/state/updateState';
 import {canStartCheck,progressPercent} from '$lib/state/updateMachine';
-import {t,i18nState} from '$lib/i18n/index.svelte';
-import {experience,experienceStatus,setExperienceMode} from '$lib/state/experience.svelte';
-import {settingsSaveStatus} from '$lib/state/settingsSave.svelte';
+import {t,i18nState} from '$lib/i18n/index';
+import {experience,experienceStatus,setExperienceMode} from '$lib/state/experience';
+import {settingsSaveStatus} from '$lib/state/settingsSave';
 import type {MinecraftUser,JavaStatus,Settings} from '$lib/types/types';
 import {formatVersion} from '$lib/version';
-import {projectLegacyState} from '../legacy.svelte';
+import {projectState} from '$lib/state/observable';
 import {MicrosoftSignIn} from '../MicrosoftSignIn';
 import {ConsoleSettings} from '../console/ConsoleSettings';
 import {SettingGroup} from '../console/SettingGroup';
@@ -27,7 +27,7 @@ import WakeSlider from '../controls/WakeSlider';
 import {LanguagePicker,AppearanceSettings,LaunchSettings} from './PreferenceLeaves';
 import {AddonSettings,IntegrationsSettings} from './Extensions';
 import './settings-panel.css';
-const shared=projectLegacyState(()=>({settings:appState.settings?{...appState.settings}:null,currentUser:appState.currentUser,mode:experience.mode,saving:experienceStatus.saving,experienceError:experienceStatus.error,saveError:settingsSaveStatus.error,pending:settingsSaveStatus.pending,update:{...updateState},intent:settingsIntent.target,locale:i18nState.locale}));
+const shared=projectState(()=>({settings:appState.settings?{...appState.settings}:null,currentUser:appState.currentUser,mode:experience.mode,saving:experienceStatus.saving,experienceError:experienceStatus.error,saveError:settingsSaveStatus.error,pending:settingsSaveStatus.pending,update:{...updateState},intent:settingsIntent.target,locale:i18nState.locale}));
 const icons={general:SlidersHorizontal,appearance:Palette,scenes:WandSparkles,game:Gamepad2,accounts:Users,console:Terminal,integrations:WandSparkles,addons:Plus,updates:RefreshCw};
 function readPreference(key:string,fallback:string){try{return localStorage.getItem(key)??fallback}catch{return fallback}}
 function applyPreference(key:string,attribute:string,value:string,defaultValue:string){localStorage.setItem(key,value);if(value===defaultValue)document.documentElement.removeAttribute(attribute);else document.documentElement.setAttribute(attribute,value)}

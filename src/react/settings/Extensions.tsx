@@ -4,16 +4,16 @@ import {FileUp,RefreshCw,Trash2,ShieldCheck,RotateCcw,PlugZap,Copy,Check,X,Termi
 import {listen} from '@tauri-apps/api/event';
 import {writeText} from '@tauri-apps/plugin-clipboard-manager';
 import {invoke} from '$lib/api/invoke';
-import {addonState,refreshAddons,changeAddons} from '$lib/addons/state.svelte';
+import {addonState,refreshAddons,changeAddons} from '$lib/addons/state';
 import type {AddonInspection} from '$lib/addons/model';
 import {tr} from '$lib/i18n/experience';
-import {experience} from '$lib/state/experience.svelte';
-import {appState} from '$lib/state/state.svelte';
+import {experience} from '$lib/state/experience';
+import {appState} from '$lib/state/state';
 import {getMcpTargets,writeMcpTarget,MCP_CHECK_PROMPT,type McpClient,type McpTarget} from '$lib/api/mcpQuickConnect';
-import {projectLegacyState} from '../legacy.svelte';
+import {projectState} from '$lib/state/observable';
 import {SettingGroup} from '../console/SettingGroup';
 import './extensions.css';
-const shared=projectLegacyState(()=>({mode:experience.mode,instances:appState.instances.slice(),catalog:{...addonState.catalog,addons:[...addonState.catalog.addons],brokenAddons:[...(addonState.catalog.brokenAddons??[])],errors:[...(addonState.catalog.errors??[])]},loaded:addonState.loaded,error:addonState.error}));
+const shared=projectState(()=>({mode:experience.mode,instances:appState.instances.slice(),catalog:{...addonState.catalog,addons:[...addonState.catalog.addons],brokenAddons:[...(addonState.catalog.brokenAddons??[])],errors:[...(addonState.catalog.errors??[])]},loaded:addonState.loaded,error:addonState.error}));
 export function AddonSettings(){
  const {mode,catalog,loaded,error:catalogError}=useStore(shared,s=>s.value),advanced=mode==='advanced';
  const [path,setPath]=useState(''),[inspection,setInspection]=useState<AddonInspection|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[removeTarget,setRemoveTarget]=useState<{id:string;name:string}|null>(null),[consent,setConsent]=useState(false);

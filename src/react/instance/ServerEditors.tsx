@@ -4,7 +4,7 @@ import {Save,Folder,FileText,Trash2,ArrowLeft,FolderPlus,Loader2,AlertTriangle,X
 import {readInstanceTextFile,writeInstanceTextFile,listInstanceDir,deleteInstancePath,createInstanceDir} from '$lib/api';
 import type {InstanceData,FileEntry} from '$lib/types/types';
 import {tr} from '$lib/i18n/experience';
-import {t} from '$lib/i18n/index.svelte';
+import {t} from '$lib/i18n/index';
 import {modalFocus} from '$lib/visual/modalFocus';
 import './instance-panels.css';
 export type LeaveGuard={canLeave:()=>boolean};

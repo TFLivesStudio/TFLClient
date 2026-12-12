@@ -3,7 +3,7 @@ import {Globe,Archive,ArrowLeft,Pencil,Trash2,RefreshCw,Upload,Search,Download} 
 import type {InstanceData} from '$lib/types/types';
 import {listInstanceWorlds,renameInstanceWorld,deleteInstanceWorld,backupInstanceWorld,listInstanceWorldBackups,restoreInstanceWorld,listWorldDatapacks,installWorldDatapack,changeWorldDatapack,searchWorldDatapacks,downloadWorldDatapack,type ManagedWorld,type ManagedWorldBackup,type WorldDatapack,type DatapackHit} from '$lib/api/worlds';
 import {pickContentFiles} from '$lib/api/system';
-import {i18nState} from '$lib/i18n/index.svelte';
+import {i18nState} from '$lib/i18n/index';
 import {tr} from '$lib/i18n/experience';
 import {ConfirmDialog} from './ServerEditors';
 import './instance-panels.css';

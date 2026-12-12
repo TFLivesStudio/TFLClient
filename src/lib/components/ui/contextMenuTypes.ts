@@ -1,7 +1,7 @@
 export interface ContextMenuItem {
 	id: string;
 	label: string;
-	icon?: typeof import('lucide-svelte').Boxes;
+	icon?: typeof import('lucide-react').Boxes;
 	danger?: boolean;
 	/** Devuelve una promesa: el ítem muestra un spinner mientras corre y
 	 * "✓" un momento al terminar, sin cerrar el menú de golpe — pensado
