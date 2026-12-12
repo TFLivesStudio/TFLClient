@@ -155,7 +155,7 @@
 </script>
 
 {#snippet content()}
-	<div class="panel-header" class:embedded>
+	<div class="panel-header">
 		<div class="title-row">
 			<PackageOpen size={20} class="header-icon" />
 			<div>
@@ -187,7 +187,7 @@
 				<button
 					type="button"
 					class="clear-btn"
-					aria-label="Limpiar b?squeda"
+					aria-label="Limpiar búsqueda"
 					onclick={() => {
 						query = '';
 						debouncedQuery = '';
@@ -339,6 +339,7 @@
 <style>
 	.panel.embedded {
 		width: 100%;
+		height: clamp(300px, calc(90vh - 152px), 680px);
 		max-width: none;
 		max-height: none;
 		box-shadow: none;
@@ -418,7 +419,8 @@
 	}
 
 	.search-bar {
-		display: flex;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(120px, 28%);
 		gap: 12px;
 		align-items: center;
 		flex-shrink: 0;
@@ -426,6 +428,7 @@
 
 	.input-wrap {
 		position: relative;
+		min-width: 0;
 		flex: 1;
 		display: flex;
 		align-items: center;
