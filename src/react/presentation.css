@@ -374,3 +374,9 @@ html:not([data-visual='pixel'])
 .deck-avatar {
 	pointer-events: none;
 }
+
+/* Keep the PNG visible until the first successful procedural frame. */
+.deck-backdrop canvas:not([data-scene-frame]),
+.deck-backdrop canvas[data-scene-state='fallback'] {
+	visibility: hidden;
+}
