@@ -1,10 +1,5 @@
-# International language standard
+# Language standard
 
-TFL Client's two built-in languages use neutral, professional, direct wording. The flags are visual identifiers, not a claim that a country has a linguistically neutral accent. Mexico is the Spanish icon and the United States is the English icon. The stored locale IDs remain es-419 and en-US to preserve settings, language pack fallback and published translation identifiers.
+TFL Client uses simple language names and country flags as visual identifiers. English (US), Spanish (Spain flag), Portuguese (Brazil), German (Germany), Russian (Russia), Hindi (India), Japanese (Japan), French (France), Turkish (Türkiye), Korean (South Korea). Spanish retains the existing es-419 locale and wording. The flag does not select a dialect.
 
-- Spanish: use standard singular tú or impersonal instructions; avoid voseo, regional slang, exaggerated promotional language, and unnecessary anglicisms. Prefer equipo, configuración, copia de seguridad, iniciar sesión, clic, descargar and error.
-- English: use internationally understood terminology and direct instructions. Use standard US spelling consistently, no slang, and avoid unnecessary contractions. Prefer Settings, computer, backup, sign in, download and error.
-- Do not translate brand names, file names, paths, commands, Minecraft terminology such as mod, skin and shader when clarity requires them, player names, raw output or third-party content.
-- All visible labels and error descriptions should use the translation helpers. Do not apply automatic substitutions to user content or extension translations.
-- Maintain placeholders and published phrase IDs. The neutral editorial presentation layer is applied only to built-in fallback strings.
-- Flags: Mexico SVG from lipis/flag-icons (MIT, included license); the existing US asset is retained.
+Use neutral standard professional language, preserving meaning, technical terminology, brand names, user content, file paths, commands and placeholders. Avoid regional slang or idioms. Preserve stable public IDs and source English strings. New built-in languages use reviewed exact-source translations with English fallback for missing entries. Do not mark partial coverage as complete. Installed language extensions for newly built-in locales can augment translations without replacing the representative name or flag; the built-in language remains available when the extension is disabled. Existing English and Spanish are protected. Flags are provided by lipis/flag-icons (MIT, see static/flags/LICENSE.flag-icons.txt).

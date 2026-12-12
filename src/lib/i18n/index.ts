@@ -3,6 +3,8 @@ import { es, type Dictionary } from './es';
 import { en } from './en';
 import catalog from './catalog.v1.json';
 import { neutralBuiltin } from './neutral';
+import { builtinLanguages } from './builtins';
+import { builtinMessage } from './builtinMessages';
 import { appState } from '$lib/state/state';
 import { patchSettings } from '$lib/api/settings';
 import { invoke } from '$lib/api/invoke';
@@ -34,24 +36,7 @@ try {
 	/* Existing profiles with unavailable browser storage still open. */
 }
 
-const builtins: LanguageOption[] = [
-	{
-		locale: 'es-419',
-		name: 'Español (internacional)',
-		flag: '/flags/mx.svg',
-		direction: 'ltr',
-		fallback: 'es-419',
-		messages: {}
-	},
-	{
-		locale: 'en-US',
-		name: 'English (international)',
-		flag: '/flags/us.svg',
-		direction: 'ltr',
-		fallback: 'en-US',
-		messages: {}
-	}
-];
+const builtins = builtinLanguages;
 export const languageState = observable({
 	addons: [] as LanguageOption[],
 	loaded: false,
@@ -62,7 +47,8 @@ export const languageState = observable({
 let generation = 0;
 let lastFallback: 'es-419' | 'en-US' = 'es-419';
 export function languageOptions(): LanguageOption[] {
-	return [...builtins, ...languageState.addons];
+	// An existing installed language pack may augment a newly built-in language.
+	return [...builtins.map(builtin=>{const addon=languageState.addons.find(x=>x.locale===builtin.locale);return addon?{...builtin,messages:addon.messages}:builtin;}), ...languageState.addons.filter(addon=>!builtins.some(b=>b.locale===addon.locale))];
 }
 function requestedLocale() {
 	return canonicalLocale(appState.settings?.locale) ?? legacy;
@@ -149,7 +135,7 @@ export function syncAddonLanguages(addons: AddonCatalog) {
 			if (
 				language.schemaVersion !== 1 ||
 				canonicalLocale(language.locale) !== language.locale ||
-				builtins.some((builtin) => builtin.locale === language.locale) ||
+				['es-419','en-US'].includes(language.locale) ||
 				!['ltr', 'rtl'].includes(language.direction) ||
 				!['es-419', 'en-US'].includes(language.fallback)
 			)
@@ -207,9 +193,9 @@ export function translateMessage(
 	const value =
 		contribution && source?.source === english && validLanguageMessage(contribution, english)
 			? contribution
-			: language.fallback === 'en-US'
+			: builtinMessage(language.locale,english) ?? (language.fallback === 'en-US'
 				? neutralBuiltin(english,'en-US')
-				: neutralBuiltin(spanish,'es-419');
+				: neutralBuiltin(spanish,'es-419'));
 	return formatLanguageMessage(value, language.locale, vars);
 }
 export function localizePhrase(spanish: string, english: string): string {
