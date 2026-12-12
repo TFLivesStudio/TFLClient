@@ -1,1 +1,1 @@
-export function mountEldervale(canvas: HTMLCanvasElement): () => void;
+export function mountEldervale(canvas: HTMLCanvasElement, isActive?: () => boolean): () => void;

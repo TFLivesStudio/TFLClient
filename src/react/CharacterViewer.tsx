@@ -168,7 +168,6 @@ export function CharacterViewer({
 					return;
 				}
 				if (disposed || lastError) return;
-				if (disposed || lastError) return;
 				element.dataset.characterContact = String(configureCharacterLighting(current));
 				clearTimeout(loadTimer);
 				retryCount.current = 0;

@@ -2625,7 +2625,8 @@ export function mountEldervale(canvasElement, isActive=()=>true) {
  canvasElement.addEventListener('contextlost', onLost);
  canvasElement.addEventListener('contextrestored', onRestored);
  // Never depend on focus, IntersectionObserver, document.hidden or reduced motion.
- // A mounted animated scene advances; switching to a static background unmounts it.
+ // Only explicit navigation away from Home skips drawing; its timeline continues.
+ // Switching to a static background unmounts it.
  paint(0, start);
  const stop = subscribeFrame(paint, 60);
  return () => {
