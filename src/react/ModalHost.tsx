@@ -1,8 +1,7 @@
-import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useLayoutEffect, useRef } from 'react';
 import { tr } from '$lib/i18n/experience';
 import { modalFocus } from '$lib/visual/modalFocus';
 import { useStore } from 'zustand';
-import type { Component } from 'svelte';
 import { Activities } from './Activities';
 import { CreateClientDialog } from './CreateClientDialog';
 import { ContextMenu } from './ContextMenu';
@@ -21,23 +20,7 @@ import {
 	modals,
 	ui
 } from '$lib/state/uiState.svelte';
-import { LegacyView } from './LegacyView';
 import { projectLegacyState } from './legacy.svelte';
-
-function lazyView<Props extends Record<string, unknown>>(
-	load: () => Promise<{ default: Component<Props> }>
-) {
-	return lazy(async () => {
-		const { default: component } = await load();
-		return {
-			default: (props: Props) => (
-				<div className="launcher-form-scope">
-					<LegacyView component={component} props={props} />
-				</div>
-			)
-		};
-	});
-}
 
 function LoadingDialog({ close, failed = false }: { close: () => void; failed?: boolean }) {
 	const status = useRef<HTMLDivElement>(null);
@@ -71,38 +54,7 @@ const ImportInstanceModal = lazy(() => import('./ImportInstance'));
 const JoinServerModal = lazy(() => import('./JoinServer'));
 const SkinManagerModal = lazy(() => import('./SkinStudio'));
 const ServerConnectionInfoModal = lazy(() => import('./ServerConnectionInfo'));
-let loadedSettings: Component<{ onClose: () => void }> | undefined;
-
-function closeSettings() {
-	closeModal('settings');
-}
-
-function DeferredSettings() {
-	const [settings, setSettings] = useState(() => loadedSettings);
-	const [failed, setFailed] = useState(false);
-
-	useLayoutEffect(() => {
-		if (settings) return;
-		let active = true;
-		void import('$lib/components/settings/SettingsPanel.svelte')
-			.then(({ default: component }) => {
-				loadedSettings = component;
-				if (active) setSettings(() => component);
-			})
-			.catch(() => {
-				if (active) setFailed(true);
-			});
-		return () => {
-			active = false;
-		};
-	}, [settings]);
-
-	return settings ? (
-		<LegacyView component={settings} props={{ onClose: closeSettings }} />
-	) : (
-		<LoadingDialog close={closeSettings} failed={failed} />
-	);
-}
+const SettingsPanel = lazy(() => import('./settings/SettingsPanel'));
 const TflSelection = lazy(() => import('./TflSelection'));
 const ModrinthModpacksModal = lazy(() => import('./ModrinthModpacks'));
 const ContentExplorerView = lazy(() => import('./ContentExplorerView'));
@@ -175,7 +127,9 @@ export function ModalHost() {
 					/>
 				)}
 			</Suspense>
-			{open.settings && <DeferredSettings />}
+			<Suspense fallback={<LoadingDialog close={() => closeModal('settings')} />}>
+				{open.settings && <SettingsPanel onClose={() => closeModal('settings')} />}
+			</Suspense>
 			<Suspense fallback={<LoadingDialog close={() => closeModal('tflSelection')} />}>
 				{open.tflSelection && (
 					<TflSelection

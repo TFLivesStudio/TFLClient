@@ -1,13 +1,12 @@
 import { lazy } from 'react';
 import { navigate } from '$lib/visual/navigation.svelte';
-import { LegacyView } from './LegacyView';
 
 const goHome = () => navigate('home');
 
 export const PreferencesWorkspace = lazy(async () => {
-	const { default: Panel } = await import('$lib/components/settings/SettingsPanel.svelte');
+	const { default: Panel } = await import('./settings/SettingsPanel');
 	return {
-		default: () => <LegacyView component={Panel} props={{ onClose: goHome, workspace: true }} />
+		default: () => <Panel onClose={goHome} workspace />
 	};
 });
 
