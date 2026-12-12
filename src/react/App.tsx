@@ -5,7 +5,7 @@ import { ModalHost } from './ModalHost';
 import { DragDropOverlay } from './DragDropOverlay';
 import './app-overlays.css';
 import { isLogWindow, startApp } from '$lib/app/bootstrap';
-import InstanceLogWindow from '$lib/components/library/InstanceLogWindow.svelte';
+import { InstanceLogWindow } from './InstanceLogWindow';
 import { CommandPalette } from './CommandPalette';
 import { WhatsNewTips } from './WhatsNewTips';
 import { DownloadProgressBar } from './DownloadProgressBar';
@@ -14,7 +14,6 @@ import { appState } from '$lib/state/state.svelte';
 import { selectInstance } from '$lib/state/instanceState.svelte';
 import { flow, isCommandPaletteBlocked, openModal } from '$lib/state/uiState.svelte';
 import { AppShell } from './AppShell';
-import { LegacyView } from './LegacyView';
 import { projectLegacyState } from './legacy.svelte';
 
 const app = projectLegacyState(() => ({
@@ -38,7 +37,7 @@ export function App() {
 	}, []);
 	return (
 		<>
-			{isLogWindow ? <LegacyView component={InstanceLogWindow} props={{}} /> : <AppShell />}
+			{isLogWindow ? <InstanceLogWindow /> : <AppShell />}
 			<ModalHost />
 			{!isLogWindow && (
 				<>

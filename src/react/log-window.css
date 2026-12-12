@@ -1,0 +1,224 @@
+
+	.react-log-window html,
+	.react-log-window body {
+		margin: 0;
+		height: 100%;
+	}
+
+	.react-log-window {
+		display: flex;
+		flex-direction: column;
+		height: 100vh;
+		min-height: 0;
+		background: var(--surface-workspace);
+		color: var(--text-primary);
+		font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+	}
+
+	.react-log-window header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: 12px 16px;
+		border-bottom: 1px solid var(--border);
+		flex-shrink: 0;
+	}
+
+	.react-log-window h1 {
+		font-size: 0.95rem;
+		margin: 0 0 2px;
+	}
+
+	.react-log-window .status {
+		font-size: 0.72rem;
+		color: var(--text-secondary);
+	}
+
+	.react-log-window .status.exited {
+		font-weight: 600;
+	}
+
+	.react-log-window .friendly-error {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 10px;
+		padding: 8px 14px;
+		background: rgba(245, 158, 11, 0.14);
+		border-bottom: 1px solid rgba(245, 158, 11, 0.35);
+		color: var(--text-primary);
+		font-size: 0.74rem;
+	}
+
+	.react-log-window .friendly-error span {
+		white-space: pre-wrap;
+		max-height: 200px;
+		overflow-y: auto;
+	}
+
+	.react-log-window .friendly-error button {
+		flex-shrink: 0;
+		border: none;
+		background: transparent;
+		color: inherit;
+		cursor: pointer;
+		font-size: 0.8rem;
+		opacity: 0.75;
+	}
+
+	.react-log-window .friendly-error button:hover {
+		opacity: 1;
+	}
+
+	.react-log-window .suspects {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		padding: 8px 14px;
+		background: rgba(239, 68, 68, 0.1);
+		border-bottom: 1px solid rgba(239, 68, 68, 0.3);
+		font-size: 0.74rem;
+		color: var(--text-primary);
+	}
+
+	.react-log-window .suspects-head {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+
+	.react-log-window .suspects-head span {
+		opacity: 0.8;
+	}
+
+	.react-log-window .suspect-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+	}
+
+	.react-log-window .suspect-name small {
+		margin-left: 6px;
+		opacity: 0.6;
+	}
+
+	.react-log-window .suspect-row button {
+		flex-shrink: 0;
+		padding: 3px 10px;
+		border-radius: 6px;
+		border: 1px solid rgba(252, 165, 165, 0.45);
+		background: transparent;
+		color: inherit;
+		font-size: 0.72rem;
+		cursor: pointer;
+	}
+
+	.react-log-window .suspect-row button:hover:not(:disabled) {
+		background: rgba(239, 68, 68, 0.18);
+	}
+
+	.react-log-window .suspect-row button:disabled {
+		opacity: 0.55;
+		cursor: default;
+	}
+
+	.react-log-window .suspect-error {
+		margin: 0;
+		font-weight: 600;
+	}
+
+	.react-log-window .suspect-ok {
+		margin: 0;
+		font-weight: 600;
+	}
+
+	.react-log-window .actions {
+		display: flex;
+		gap: 8px;
+	}
+
+	.react-log-window .actions button {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		padding: 6px 10px;
+		border-radius: 6px;
+		border: 1px solid var(--border);
+		background: var(--surface-interactive);
+		color: var(--text-primary);
+		font-size: 0.75rem;
+		cursor: pointer;
+	}
+
+	.react-log-window .actions button:hover:not(:disabled) {
+		border-color: var(--accent);
+	}
+
+	.react-log-window .actions button:disabled {
+		opacity: 0.4;
+		cursor: not-allowed;
+	}
+
+	.react-log-window .spin {
+		animation: tfl-spin 0.8s linear infinite;
+	}
+
+	@keyframes tfl-spin {
+		from {
+			transform: rotate(0deg);
+		}
+		to {
+			transform: rotate(360deg);
+		}
+	}
+
+
+	.react-server-console {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		height: 100%;
+		min-height: 300px;
+	}
+
+	.react-server-console .command-row {
+		display: flex;
+		gap: 8px;
+	}
+
+	.react-server-console .command-row input {
+		flex: 1;
+		padding: 9px 12px;
+		border-radius: var(--border-radius-sm);
+		border: 1px solid var(--border);
+		background: var(--bg-input);
+		color: var(--text-primary);
+		font-family: ui-monospace, 'SF Mono', 'Cascadia Code', monospace;
+		font-size: 0.8rem;
+	}
+
+	.react-server-console .command-row input:disabled {
+		opacity: 0.6;
+	}
+
+	.react-server-console .send-btn {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		padding-inline: 14px;
+		gap: 8px;
+		flex-shrink: 0;
+		border-radius: var(--border-radius-sm);
+		border: 1px solid var(--border);
+		background: var(--accent);
+		color: var(--accent-text);
+		cursor: pointer;
+	}
+
+	.react-server-console .send-btn:disabled {
+		opacity: 0.5;
+		cursor: not-allowed;
+		background: var(--bg-input);
+		color: var(--text-primary);
+	}
