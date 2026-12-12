@@ -1,0 +1,376 @@
+
+	.react-ms-auth {
+		display: grid;
+		gap: 16px;
+		min-width: 0;
+		text-align: left;
+	}
+	.react-ms-auth header {
+		display: flex;
+		align-items: flex-start;
+		gap: 12px;
+	}
+	.react-ms-auth .auth-mark {
+		display: grid;
+		place-items: center;
+		flex-shrink: 0;
+		width: 44px;
+		height: 44px;
+		border: 1px solid var(--border);
+		border-radius: var(--border-radius-sm);
+		background: var(--surface-interactive);
+		color: var(--accent);
+	}
+	.react-ms-auth h3 {
+		margin: 0 0 5px;
+		font-size: var(--text-body);
+		color: var(--text-primary);
+	}
+	.react-ms-auth p {
+		margin: 0;
+		line-height: 1.6;
+		color: var(--text-secondary);
+		font-size: var(--text-small);
+	}
+	.react-ms-auth .auth-status {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 10px;
+		align-items: center;
+		padding: 14px;
+		border: 1px solid var(--border);
+		border-radius: var(--border-radius-sm);
+		background: var(--surface-interactive);
+	}
+	.react-ms-auth .auth-status strong {
+		color: var(--text-primary);
+		font-size: var(--text-small);
+	}
+	.react-ms-auth .auth-domain {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		font-size: var(--text-caption);
+		color: var(--accent);
+		overflow-wrap: anywhere;
+	}
+	.react-ms-auth .auth-device,
+	.react-ms-auth .auth-actions,
+	.react-ms-auth .auth-storage {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 10px;
+		align-items: center;
+	}
+	.react-ms-auth .auth-device code {
+		font: 700 1.4rem var(--font-mono, monospace);
+		letter-spacing: 0.12em;
+		padding: 12px 16px;
+		border: 1px solid var(--accent);
+		border-radius: var(--border-radius-sm);
+		color: var(--text-primary);
+		background: var(--surface-interactive);
+		user-select: text;
+	}
+	.react-ms-auth button {
+		display: inline-flex;
+		gap: 8px;
+		align-items: center;
+		justify-content: center;
+		min-height: 40px;
+		padding: 9px 12px;
+		font: inherit;
+		font-size: var(--text-small);
+		font-weight: 600;
+		border: 1px solid var(--border);
+		border-radius: var(--border-radius-sm);
+		background: var(--surface-interactive);
+		color: var(--text-primary);
+		cursor: pointer;
+	}
+	.react-ms-auth button:hover:not(:disabled) {
+		border-color: var(--accent);
+	}
+	.react-ms-auth button:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 3px;
+	}
+	.react-ms-auth button:disabled {
+		opacity: 0.5;
+		cursor: default;
+	}
+	.react-ms-auth .auth-primary {
+		background: var(--accent);
+		color: var(--accent-text);
+		border-color: var(--accent);
+	}
+	.react-ms-auth .auth-error {
+		padding: 12px;
+		border-left: 3px solid var(--color-error);
+		color: var(--color-error);
+		background: var(--surface-interactive);
+	}
+	.react-ms-auth .auth-notice {
+		padding: 10px;
+		border: 1px solid var(--border);
+	}
+	.react-ms-auth .auth-footnote {
+		color: var(--text-muted);
+		font-size: var(--text-caption);
+	}
+	.react-ms-auth .auth-storage p {
+		flex-basis: 100%;
+	}
+	[data-visual='pixel'] .react-ms-auth .auth-mark {
+		box-shadow:
+			inset -3px -3px 0 rgb(0 0 0 / 0.25),
+			inset 3px 3px 0 rgb(255 255 255 / 0.08);
+	}
+
+
+	.react-onboarding {
+		position: relative;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		height: 100%;
+		width: 100%;
+		overflow: hidden;
+	}
+
+	.react-onboarding .onboarding-card {
+		position: relative;
+		z-index: 1;
+		width: 400px;
+		background: var(--bg-card);
+		border: 1px solid var(--border);
+		border-radius: var(--border-radius-lg);
+		padding: 36px;
+		box-shadow: var(--shadow-lg);
+	}
+
+	.react-onboarding .brand {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 8px;
+		margin-bottom: 30px;
+		text-align: center;
+	}
+
+	.react-onboarding .brand-mark {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 64px;
+		height: 64px;
+		border-radius: var(--border-radius-lg);
+		background: color-mix(in srgb, var(--accent) 14%, transparent);
+		border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+		margin-bottom: 4px;
+	}
+
+	.react-onboarding .brand-mark svg {
+		color: var(--accent);
+	}
+
+	.react-onboarding .brand h1 {
+		font-family: var(--font-brand);
+		font-size: var(--text-xl);
+	}
+
+	.react-onboarding .brand p {
+		color: var(--text-secondary);
+		font-size: 0.82rem;
+	}
+
+	.react-onboarding .options,
+	.react-onboarding .offline-form,
+	.react-onboarding .option-card {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		padding: 14px 16px;
+		border-radius: var(--border-radius);
+		border: 1px solid var(--border);
+		background: var(--bg-input);
+		color: var(--text-primary);
+		text-align: left;
+		cursor: pointer;
+		transition:
+			border-color 0.15s,
+			transform 0.12s;
+	}
+
+	.react-onboarding .option-card:hover {
+		border-color: var(--accent);
+		transform: translateY(-1px);
+	}
+
+	.react-onboarding .option-card.primary {
+		border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+		background: color-mix(in srgb, var(--accent) 10%, var(--bg-input));
+	}
+
+	.react-onboarding .option-icon {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 38px;
+		height: 38px;
+		flex-shrink: 0;
+		border-radius: var(--border-radius-sm);
+		background: color-mix(in srgb, var(--accent) 16%, transparent);
+		color: var(--accent);
+	}
+
+	.react-onboarding .option-text {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+
+	.react-onboarding .option-title {
+		font-size: 0.88rem;
+		font-weight: 700;
+	}
+
+	.react-onboarding .option-sub {
+		font-size: 0.72rem;
+		color: var(--text-muted);
+	}
+
+	.react-onboarding .option-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		padding: 11px 16px;
+		border-radius: var(--border-radius-sm);
+		border: 1px solid var(--border);
+		background: var(--bg-input);
+		color: var(--text-primary);
+		font-weight: 600;
+		font-size: 0.85rem;
+		cursor: pointer;
+		transition:
+			background 0.15s,
+			border-color 0.15s;
+	}
+
+	.react-onboarding .option-btn:hover:not(:disabled) {
+		border-color: var(--text-muted);
+	}
+
+	.react-onboarding .option-btn:disabled {
+		opacity: 0.6;
+		cursor: not-allowed;
+	}
+
+	.react-onboarding .option-btn.primary {
+		background: var(--accent);
+		color: var(--accent-text);
+		border-color: var(--accent);
+	}
+
+	.react-onboarding .offline-form label {
+		font-size: 0.75rem;
+		color: var(--text-secondary);
+	}
+
+	.react-onboarding .offline-form input {
+		padding: 10px 12px;
+		border-radius: var(--border-radius-sm);
+		border: 1px solid var(--border);
+		background: var(--bg-input);
+		color: var(--text-primary);
+		font-size: 0.9rem;
+	}
+
+	.react-onboarding .hint {
+		font-size: 0.72rem;
+		color: var(--text-muted);
+	}
+
+	.react-onboarding .error {
+		font-size: 0.78rem;
+		color: var(--color-error);
+	}
+
+	.react-onboarding .form-actions {
+		display: flex;
+		gap: 8px;
+	}
+
+	.react-onboarding .form-actions .option-btn {
+		flex: 1;
+	}
+
+	.react-onboarding .spin {
+		animation: tfl-spin 0.8s linear infinite;
+	}
+
+.react-onboarding @keyframes tfl-spin {
+		from {
+			transform: rotate(0deg);
+		}
+		to {
+			transform: rotate(360deg);
+		}
+	}
+
+	.react-onboarding {
+		background: var(--surface-canvas);
+	}
+	.react-onboarding .onboarding-card {
+		width: min(720px, calc(100vw - 64px));
+		max-height: calc(100vh - 80px);
+		overflow: auto;
+		padding: 40px;
+		border: 1px solid var(--border);
+		border-radius: var(--border-radius-lg);
+		background: var(--surface-card);
+		box-shadow: var(--shadow-lg);
+	}
+	.react-onboarding .brand {
+		margin-bottom: 28px;
+	}
+	.react-onboarding .brand h1 {
+		font-family: var(--font-family);
+		font-size: 2.5rem;
+		letter-spacing: -0.06em;
+	}
+	.react-onboarding .option-card {
+		min-height: 84px;
+		border-radius: var(--border-radius);
+		padding: 20px;
+	}
+	.react-onboarding .option-title {
+		font-size: 1.1rem;
+	}
+	.react-onboarding .option-sub {
+		font-size: var(--text-small);
+		line-height: 1.5;
+	}
+	.react-onboarding .offline-form input {
+		min-height: 44px;
+	}
+	.react-onboarding .brand-mark {
+		border-radius: var(--border-radius);
+	}
+.react-onboarding @media (max-height: 650px) {
+		.react-onboarding .onboarding-card {
+			padding: 26px;
+		}
+		.react-onboarding .brand {
+			margin-bottom: 18px;
+		}
+		.react-onboarding .brand h1 {
+			font-size: 2rem;
+		}
+		.react-onboarding .option-card {
+			min-height: 70px;
+		}
+	}
+
+.react-onboarding .options, .react-onboarding .offline-form { display:flex; flex-direction:column; align-items:stretch; background:none; border:0; padding:0; cursor:default; }

@@ -10,7 +10,7 @@ import { startAddons } from '$lib/addons/state.svelte';
 import { startVisualRuntime, effects, runtime } from '$lib/visual/runtime.svelte';
 import { TitleBar } from './TitleBar';
 import { Rail } from './Rail';
-import Onboarding from '$lib/components/onboarding/Onboarding.svelte';
+import { Onboarding } from './Onboarding';
 import InstanceDetail from '$lib/components/library/InstanceDetail.svelte';
 import { HomeView } from './HomeView';
 import { TflLogo } from './TflLogo';
@@ -74,7 +74,7 @@ export function AppShell() {
 					<TflLogo />
 				</div>
 			) : state.onboarding ? (
-				<LegacyView component={Onboarding} props={{ onDone: handleOnboardingDone }} />
+				<Onboarding onDone={handleOnboardingDone} />
 			) : (
 				<div className="app-body">
 					<Rail
