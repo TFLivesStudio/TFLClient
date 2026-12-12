@@ -143,3 +143,34 @@
 		translate: 0 -4px;
 	}
 }
+
+.character-figure {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 150px;
+}
+.character-figure canvas,
+.character-figure .pixel-person {
+	filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.45));
+}
+.no-account-orb {
+	display: grid;
+	place-items: center;
+	width: 160px;
+	height: 160px;
+	border: 1px solid var(--border);
+	border-radius: var(--border-radius-lg);
+	color: var(--accent);
+	background: var(--surface-card);
+}
+.account-caption,
+.skin-error {
+	font-size: var(--text-caption);
+	line-height: var(--line-height-caption);
+	color: #d8e1eb;
+	text-align: center;
+}
+.skin-error {
+	color: #ffb4b4;
+}
