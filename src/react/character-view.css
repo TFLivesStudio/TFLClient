@@ -179,3 +179,7 @@
 /* WebGL pixels are supersampled independently from the pixel-art environment. */
 .react-skin-view canvas { image-rendering:auto!important; max-height:none; flex:none; }
 .react-skin-view .animated-fallback .pixel-person { transform:translateX(var(--pose-shift,0px)) scale(var(--fallback-scale,1));transform-origin:center; }
+
+/* SkinViewer writes its physical render size into inline width/height. Keep
+   the CSS display size independent of those backing-buffer dimensions. */
+.react-skin-view canvas { width:var(--character-width)!important;height:var(--character-height)!important;max-width:100%;max-height:none!important; }

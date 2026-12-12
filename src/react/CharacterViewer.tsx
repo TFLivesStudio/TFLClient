@@ -53,7 +53,12 @@ export function CharacterViewer({
 	},[width,height,fit,active]);
 	useLayoutEffect(()=>{
 	 const current=viewer.current;if(!current)return;
-	 try{current.setSize(surface.width,surface.height);current.pixelRatio=surface.ratio;current.render();}catch(error){console.warn('[CharacterViewer] Resize',error);}
+	 try{
+	  // Explicit physical-pixel dimensions keep Three's drawing buffer and FXAA
+	  // render targets at exactly the requested resolution. CSS controls presentation.
+	  current.setSize(Math.round(surface.width*surface.ratio),Math.round(surface.height*surface.ratio));
+	  current.render();
+	 }catch(error){console.warn('[CharacterViewer] Resize',error);}
 	},[surface]);
 	const options = useRef({ event, backView, zoom, onSkinError, onCapeError, active });
 	const [status, setStatus] = useState<'loading' | 'ready' | 'fallback'>('loading');
@@ -169,8 +174,10 @@ export function CharacterViewer({
 			try {
 				if (disposed || lastError) return;
 				current = new SkinViewer({
-					canvas: node, width:surfaceRef.current.width, height:surfaceRef.current.height,
-					pixelRatio:surfaceRef.current.ratio,
+					canvas: node,
+					width:Math.round(surfaceRef.current.width*surfaceRef.current.ratio),
+					height:Math.round(surfaceRef.current.height*surfaceRef.current.ratio),
+					pixelRatio:1,
 					renderPaused: true
 				});
 				viewer.current = current;
@@ -260,7 +267,7 @@ export function CharacterViewer({
 		} else if (e.key === 'Home') { e.preventDefault(); reset(); }
 	}
 	return (
-		<div ref={root} className="skin-view react-skin-view" style={{ width:surface.width }} data-character-state={status} data-character-render-size={surface.width+'x'+surface.height} data-character-render-ratio={surface.ratio.toFixed(2)}>
+		<div ref={root} className="skin-view react-skin-view" style={{ width:surface.width, '--character-width':surface.width+'px', '--character-height':surface.height+'px' } as CSSProperties} data-character-state={status} data-character-render-size={surface.width+'x'+surface.height} data-character-render-ratio={surface.ratio.toFixed(2)}>
 			<canvas key={attempt} ref={canvas} role={interactive ? 'button' : 'img'}
 				tabIndex={interactive && status === 'ready' ? 0 : -1}
 				aria-label={tr('Personaje 3D', '3D character')}

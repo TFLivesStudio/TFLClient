@@ -38,6 +38,7 @@ const spanish:Record<string,string>={
   "No encontramos instancias de Prism, MultiMC, PolyMC, CurseForge ni la app de Modrinth en las carpetas habituales.": "No se encontraron instancias de Prism, MultiMC, PolyMC, CurseForge ni Modrinth en las ubicaciones habituales."
 };
 const english:Record<string,string>={
+  "Real samples every second while the process is running and the console is visible. Missing data leaves a gap. History remains after stopping, during this console session.": "Real samples every two seconds while the process is running and the console is visible. Missing data leaves a gap. History is retained during this console session.",
   "Still fighting with the connection? Link a free playit.gg account (one click, no card) and the address will always work, no router needed.": "If the connection fails, link a free playit.gg account to obtain a connection address without configuring the router.",
   "A button appears to link a free playit.gg account — one click, once, never needed again after that.": "Select the button to link a free playit.gg account. Linking is required only once.",
   "All caught up": "No pending tasks",
@@ -189,7 +190,7 @@ function applyTerms(value:string,terms:readonly (readonly [string,string])[]){
  return value;
 }
 export function neutralBuiltin(value:string,locale:'es-419'|'en-US'):string {
- if(locale==='es-419')return applyTerms(spanish[value]??value,esTerms);
+ if(locale==='es-419')return applyTerms((spanish[value]??value).replace(/\buna (?:computadora|compu)\b/gi,'un equipo').replace(/\bla (?:computadora|compu)\b/gi,'el equipo'),esTerms);
  return (english[value]??value)
   .replace(/\bCouldn['’]t\b/g,'Could not').replace(/\bcouldn['’]t\b/g,'could not')
   .replace(/\bDon['’]t\b/g,'Do not').replace(/\bdon['’]t\b/g,'do not')

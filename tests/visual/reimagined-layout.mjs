@@ -16,13 +16,15 @@ try{
   const canvas=page.locator('.deck-avatar .react-skin-view canvas');
   await page.waitForFunction(()=>document.querySelector('.deck-avatar .react-skin-view')?.dataset.characterState==='ready',undefined,{timeout:30000,polling:100});
   const inspect=()=>canvas.evaluate(el=>({width:el.width,height:el.height,cssWidth:el.getBoundingClientRect().width,cssHeight:el.getBoundingClientRect().height,rendering:getComputedStyle(el).imageRendering}));
+  await page.waitForFunction(()=>{const c=document.querySelector('.deck-avatar .react-skin-view canvas');if(!c)return false;const r=c.getBoundingClientRect();return r.width>0&&c.width>=r.width*1.8;},undefined,{timeout:10000,polling:100}).catch(()=>{});
   const small=await inspect();
-  assert.ok(small.width>=small.cssWidth*1.8,'supersampled backing buffer');
+  console.log('avatar initial DPR '+scale,JSON.stringify(small));
+  assert.ok(small.width>=small.cssWidth*1.8,'supersampled backing buffer: '+JSON.stringify(small));
   assert.equal(small.rendering,'auto');
   await page.evaluate(()=>window.__avatarCanvas=document.querySelector('.deck-avatar .react-skin-view canvas'));
   await page.setViewportSize({width:1920,height:1080});
-  await page.waitForFunction(()=>{const el=window.__avatarCanvas;return el&&el.getBoundingClientRect().height>360;},undefined,{timeout:15000,polling:100});
-  const large=await inspect();
+  await page.waitForFunction(()=>{const el=window.__avatarCanvas;return el&&el.getBoundingClientRect().height>360&&el.height>=el.getBoundingClientRect().height*1.4;},undefined,{timeout:15000,polling:100});
+  const large=await inspect();console.log('avatar maximized DPR '+scale,JSON.stringify(large));
   assert.ok(large.height>small.height,'actual GPU buffer grows in maximized view');
   assert.ok(large.width>=large.cssWidth*1.4);
   assert.ok(large.width*large.height<=2200000);
