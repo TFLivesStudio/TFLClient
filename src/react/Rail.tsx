@@ -2,8 +2,7 @@ import { Gamepad2, Boxes, Globe2, Shirt, Settings2 } from 'lucide-react';
 import { navigate, type Section } from '$lib/visual/navigation';
 import { tr } from '$lib/i18n/experience';
 import { vr } from '$lib/i18n/refresh';
-import Tfl from '$lib/icons/Tfl';
-import { LegacyView } from './LegacyView';
+import { TflLogo } from './TflLogo';
 
 const routes = [
 	['home', Gamepad2],
@@ -37,7 +36,7 @@ export function Rail({ current }: { current: Section | null }) {
 				</button>
 			))}
 			<div className="deck-footer-logo" aria-label="TFL Client">
-				<LegacyView component={Tfl} props={{ width: 24, height: 24 }} />
+				<TflLogo />
 			</div>
 		</nav>
 	);
