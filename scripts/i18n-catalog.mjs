@@ -81,21 +81,7 @@ async function scan(path) {
 		}
 	}
 }
-await scan(child);
-		else if (/\.(svelte|ts)$/.test(entry.name)) {
-			const raw = await readFile(child, 'utf8');
-			if (entry.name.endsWith('.svelte')) {
-				try {
-					walkSvelte(parse(raw, { modern: true }));
-				} catch (error) {
-					throw new Error(`Cannot inventory ${relative(root, child)}: ${error.message}`, {
-						cause: error
-					});
-				}
-			} else walkTs(ts.createSourceFile(child, raw, ts.ScriptTarget.Latest, true));
-		}
-	}
-}
+
 const destination = resolve(root, 'src/lib/i18n/catalog.v1.json');
 // Retain previously published translation IDs for installed language addons.
 const prior = JSON.parse(await readFile(destination, 'utf8'));
