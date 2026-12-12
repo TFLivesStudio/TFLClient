@@ -9,9 +9,8 @@ import { resolveBanner } from '$lib/visual/banners';
 import { navigate } from '$lib/visual/navigation.svelte';
 import { visual } from '$lib/visual/preferences.svelte';
 import type { ActivityEntry, FavoriteServer, SystemStatus } from '$lib/types/types';
-import SystemStatusPanel from '$lib/components/home/SystemStatusPanel.svelte';
+import { SystemStatusPanel } from './SystemStatusPanel';
 import { HomeHero } from './HomeHero';
-import { LegacyView } from './LegacyView';
 import { projectLegacyState } from './legacy.svelte';
 
 const prefs = projectLegacyState(() => ({
@@ -139,15 +138,7 @@ export function HomeView({ preview = false }: { preview?: boolean }) {
 							<Cpu />
 							{tr('Información del equipo', 'Computer information')}
 						</header>
-						<LegacyView
-							component={SystemStatusPanel}
-							props={{
-								status: system,
-								loading: fetching,
-								onRetry: () => retry((n) => n + 1),
-								compact: true
-							}}
-						/>
+						<SystemStatusPanel status={system} loading={fetching} onRetry={() => retry((n) => n + 1)} compact />
 					</section>
 				)}
 				<button className="deck-config" onClick={() => openSettingsAt('home')}>

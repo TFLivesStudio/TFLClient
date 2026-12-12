@@ -5,7 +5,7 @@ import { useStore } from 'zustand';
 import type { Component } from 'svelte';
 import { Activities } from './Activities';
 import { CreateClientDialog } from './CreateClientDialog';
-import ContextMenu from '$lib/components/ui/ContextMenu.svelte';
+import { ContextMenu } from './ContextMenu';
 import { buildInstanceContextMenuItems } from '$lib/app/instanceContextMenu';
 import { appState } from '$lib/state/state.svelte';
 import {
@@ -166,15 +166,7 @@ export function ModalHost() {
 				{open.skinManager && <SkinManagerModal onClose={() => closeModal('skinManager')} />}
 			</Suspense>
 			{contextMenu && (
-				<LegacyView
-					component={ContextMenu}
-					props={{
-						x: contextMenu.x,
-						y: contextMenu.y,
-						items: buildInstanceContextMenuItems(contextMenu.instance),
-						onClose: closeInstanceContextMenu
-					}}
-				/>
+				<ContextMenu key={contextMenu.instance.uuid + ':' + contextMenu.x + ':' + contextMenu.y} x={contextMenu.x} y={contextMenu.y} items={buildInstanceContextMenuItems(contextMenu.instance)} onClose={closeInstanceContextMenu} />
 			)}
 			<Suspense fallback={<LoadingDialog close={() => closeModal('joinServer')} />}>
 				{open.joinServer && (
