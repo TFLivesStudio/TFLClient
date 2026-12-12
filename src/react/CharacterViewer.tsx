@@ -30,7 +30,7 @@ export function CharacterViewer({
 }: Props) {
 	const canvas = useRef<HTMLCanvasElement>(null);
 	const root = useRef<HTMLDivElement>(null);
-	const controller = useRef(new CharacterController()).current;
+	const [controller] = useState(() => new CharacterController());
 	const viewer = useRef<SkinViewer | null>(null);
 	const options = useRef({ event, backView, zoom, onSkinError, onCapeError });
 	const [status, setStatus] = useState<'loading' | 'ready' | 'fallback'>('loading');
@@ -47,9 +47,13 @@ export function CharacterViewer({
 	}
 	function draw() {
 		const current = viewer.current;
-		if (current) {
-			apply(current);
-			current.render();
+		if (current && status === 'ready') {
+			try {
+				apply(current);
+				current.render();
+			} catch (error) {
+				console.error('[CharacterViewer] Interaction render failed', error);
+			}
 		}
 	}
 	useEffect(() => {
@@ -130,7 +134,7 @@ export function CharacterViewer({
 			e.preventDefault();
 			fail('webgl-context-lost');
 		};
-		const restored = () => retry((n) => n + 1);
+		const restored = () => { if (!disposed) retry((n) => n + 1); };
 		node.addEventListener('webglcontextlost', lost);
 		node.addEventListener('webglcontextrestored', restored);
 		document.addEventListener('visibilitychange', sync);
