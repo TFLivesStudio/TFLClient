@@ -1,5 +1,5 @@
 import { tick } from 'svelte';
-import { effects } from './runtime.svelte';
+import { effects } from './runtime';
 let pending: ViewTransition | undefined;
 /** Navigation updates immediately inside the snapshot callback; operations never await effects. */
 export function transitionToInstance(id: string, change: () => void) {

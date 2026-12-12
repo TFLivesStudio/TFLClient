@@ -3,8 +3,8 @@ import { X, Download, Check, RefreshCw, Square, ArrowUpRight } from 'lucide-reac
 import { useStore } from 'zustand';
 import { serverTasksStore, refreshServerTasks } from '$lib/state/serverTasks';
 import { cancelServerTask, retryServerTask, type ServerTask } from '$lib/api/serverTasks';
-import { appState } from '$lib/state/state.svelte';
-import { selectInstance } from '$lib/state/instanceState.svelte';
+import { appState } from '$lib/state/state';
+import { selectInstance } from '$lib/state/instanceState';
 import { modalFocus } from '$lib/visual/modalFocus';
 import { tr } from '$lib/i18n/experience';
 import './server-dialogs.css';

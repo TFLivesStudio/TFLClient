@@ -1,16 +1,16 @@
 import { useState } from 'react';
 import { useStore } from 'zustand';
 import { fallbackSkin } from '$lib/visual/offlineSkin';
-import { downloadTasks } from '$lib/state/downloadState.svelte';
-import { reaction } from '$lib/scenes/reactions.svelte';
-import { scenes } from '$lib/scenes/preferences.svelte';
-import { t } from '$lib/i18n/index.svelte';
+import { downloadTasks } from '$lib/state/downloadState';
+import { reaction } from '$lib/scenes/reactions';
+import { scenes } from '$lib/scenes/preferences';
+import { t } from '$lib/i18n/index';
 import { tr } from '$lib/i18n/experience';
 import type { MojangProfile } from '$lib/types/types';
 import { CharacterViewer } from './CharacterViewer';
-import { projectLegacyState } from './legacy.svelte';
+import { projectState } from '$lib/state/observable';
 
-const activity = projectLegacyState(() => ({
+const activity = projectState(() => ({
 	working: Object.values(downloadTasks).some((task) => !task.failed),
 	event: scenes.global.reactive ? reaction.kind : ('idle' as const)
 }));

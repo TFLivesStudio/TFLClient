@@ -1,30 +1,30 @@
 import { Suspense, useEffect, useRef } from 'react';
 import { useStore } from 'zustand';
 import { startServerTasks } from '$lib/state/serverTasks';
-import { contentExplorer, flow, modals, ui } from '$lib/state/uiState.svelte';
+import { contentExplorer, flow, modals, ui } from '$lib/state/uiState';
 import { reveal } from '$lib/visual/motion';
-import { startNotifications } from '$lib/visual/notifications.svelte';
-import { navigation } from '$lib/visual/navigation.svelte';
-import { restoreVisualPreferences } from '$lib/visual/preferences.svelte';
-import { startAddons } from '$lib/addons/state.svelte';
-import { startVisualRuntime, effects, runtime } from '$lib/visual/runtime.svelte';
+import { startNotifications } from '$lib/visual/notifications';
+import { navigation } from '$lib/visual/navigation';
+import { restoreVisualPreferences } from '$lib/visual/preferences';
+import { startAddons } from '$lib/addons/state';
+import { startVisualRuntime, effects, runtime } from '$lib/visual/runtime';
 import { TitleBar } from './TitleBar';
 import { Rail } from './Rail';
 import { Onboarding } from './Onboarding';
 import { InstanceDetail } from './instance/InstanceDetail';
 import { HomeView } from './HomeView';
 import { TflLogo } from './TflLogo';
-import { appState } from '$lib/state/state.svelte';
-import { initViewportListener } from '$lib/state/viewport.svelte';
-import { handleOnboardingDone } from '$lib/state/accountState.svelte';
-import { handleInstanceChanged, instanceNav } from '$lib/state/instanceState.svelte';
-import { projectLegacyState } from './legacy.svelte';
+import { appState } from '$lib/state/state';
+import { initViewportListener } from '$lib/state/viewport';
+import { handleOnboardingDone } from '$lib/state/accountState';
+import { handleInstanceChanged, instanceNav } from '$lib/state/instanceState';
+import { projectState } from '$lib/state/observable';
 import { LibraryView } from './LibraryView';
 import { ServersWorkspace } from './ServersWorkspace';
 import { PreferencesWorkspace, StudioWorkspace } from './WorkspacePanels';
 import { tr } from '$lib/i18n/experience';
 
-const shell = projectLegacyState(() => ({
+const shell = projectState(() => ({
 	selected: appState.selectedInstance,
 	section: navigation.section,
 	loading: ui.loading,

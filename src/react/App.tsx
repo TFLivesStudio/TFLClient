@@ -1,4 +1,4 @@
-import { navigate } from '$lib/visual/navigation.svelte';
+import { navigate } from '$lib/visual/navigation';
 import { useEffect } from 'react';
 import { useStore } from 'zustand';
 import { ModalHost } from './ModalHost';
@@ -10,13 +10,13 @@ import { CommandPalette } from './CommandPalette';
 import { WhatsNewTips } from './WhatsNewTips';
 import { DownloadProgressBar } from './DownloadProgressBar';
 import { UpdateBadge } from './UpdateBadge';
-import { appState } from '$lib/state/state.svelte';
-import { selectInstance } from '$lib/state/instanceState.svelte';
-import { flow, isCommandPaletteBlocked, openModal } from '$lib/state/uiState.svelte';
+import { appState } from '$lib/state/state';
+import { selectInstance } from '$lib/state/instanceState';
+import { flow, isCommandPaletteBlocked, openModal } from '$lib/state/uiState';
 import { AppShell } from './AppShell';
-import { projectLegacyState } from './legacy.svelte';
+import { projectState } from '$lib/state/observable';
 
-const app = projectLegacyState(() => ({
+const app = projectState(() => ({
 	instances: appState.instances.slice(),
 	blocked: isCommandPaletteBlocked(),
 	needsOnboarding: flow.needsOnboarding

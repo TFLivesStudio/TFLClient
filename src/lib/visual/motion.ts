@@ -1,4 +1,4 @@
-import { effects } from './runtime.svelte';
+import { effects } from './runtime';
 /** Cancel obsolete transitions; no cloned DOM, deferred navigation or blocked pointer events. */
 export function reveal(node: HTMLElement, identity: string) {
 	let animations: Animation[] = [];

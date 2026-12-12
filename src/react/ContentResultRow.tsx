@@ -1,7 +1,7 @@
 import { useEffect,useRef,type MouseEvent } from 'react';
 import { Download,Star,ChevronDown,Check,Info,Loader2 } from 'lucide-react';
 import { tr } from '$lib/i18n/experience';
-import { t } from '$lib/i18n/index.svelte';
+import { t } from '$lib/i18n/index';
 import type { ModSearchHit,ModVersionSummary } from '$lib/types/types';
 import './content-explorer.css';
 type Props={item:ModSearchHit;installed:boolean;installing:boolean;showFavorite?:boolean;isFavorite?:boolean;hasVersions?:boolean;quickInstall?:boolean;versionsOpen?:boolean;versionOptions?:ModVersionSummary[];loadingVersions?:boolean;onInstall:(versionId?:string)=>void;onToggleFavorite?:()=>void;onToggleVersions?:()=>void;onOpenDetail:()=>void};

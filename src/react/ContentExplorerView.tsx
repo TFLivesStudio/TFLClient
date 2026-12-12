@@ -3,14 +3,14 @@ import { useStore } from 'zustand';
 import { X,Search,ChevronDown,Check,Filter,Loader2,ArrowLeft,Download } from 'lucide-react';
 import { modalFocus } from '$lib/visual/modalFocus';
 import type { InstanceData,SortIndex } from '$lib/types/types';
-import type { ContentExplorerKind } from '$lib/state/uiState.svelte';
+import type { ContentExplorerKind } from '$lib/state/uiState';
 import { createContentExplorer,errorMessageKey,type ContentExplorer } from '$lib/state/contentExplorer';
-import { favoriteMods,toggleFavoriteMod } from '$lib/state/modFavorites.svelte';
-import { viewport,SIDEBAR_FORCE_COMPACT_WIDTH } from '$lib/state/viewport.svelte';
+import { favoriteMods,toggleFavoriteMod } from '$lib/state/modFavorites';
+import { viewport,SIDEBAR_FORCE_COMPACT_WIDTH } from '$lib/state/viewport';
 import { getInstalledModsInfo,getInstalledShadersInfo,getInstalledResourcepacksInfo,getInstalledPluginsInfo } from '$lib/api/content';
 import { getInstanceModpacks } from '$lib/api/modpacks';
-import { t,i18nState } from '$lib/i18n/index.svelte';
-import { projectLegacyState } from './legacy.svelte';
+import { t,i18nState } from '$lib/i18n/index';
+import { projectState } from '$lib/state/observable';
 import { ProjectDetailView } from './ProjectDetailView';
 import { ContentResultRow } from './ContentResultRow';
 import { Pagination } from './Pagination';
@@ -130,7 +130,7 @@ function categoryLabel(cat: string): string {
 	return words.map((w) => w[0].toUpperCase() + w.slice(1)).join(' ');
 }
 
-const favoritesState=projectLegacyState(()=>({items:favoriteMods.map(m=>({...m})),locale:i18nState.locale}));
+const favoritesState=projectState(()=>({items:favoriteMods.map(m=>({...m})),locale:i18nState.locale}));
 const sorts=['relevance','downloads','follows','newest','updated'] as const;
 type Props={instance:InstanceData;kind:ContentExplorerKind;onClose:()=>void};
 function kinds(instance:InstanceData):ContentExplorerKind[]{if(instance.server_type)return instance.server_type==='vanilla'?[]:['plugin'];return instance.loader==='vanilla'?['shader','resourcepack']:['mod','shader','resourcepack','modpack'];}

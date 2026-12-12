@@ -2,8 +2,8 @@ import { PlayerPortrait } from './PlayerPortrait';
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
 import { ChevronDown, Shirt, UsersRound } from 'lucide-react';
 import { tr } from '$lib/i18n/experience';
-import { openSettingsAt } from '$lib/state/uiState.svelte';
-import { navigate } from '$lib/visual/navigation.svelte';
+import { openSettingsAt } from '$lib/state/uiState';
+import { navigate } from '$lib/visual/navigation';
 import type { MinecraftUser } from '$lib/types/types';
 
 export function AccountMenu({ account }: { account: MinecraftUser }) {
