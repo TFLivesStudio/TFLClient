@@ -61,6 +61,7 @@ try{
   const {pixels,...meta}=b;await writeFile(out+'/'+label+'.json',JSON.stringify(meta,null,2));
   console.log(label,JSON.stringify(meta));
  }
+ await sleep(2500);
  await verify('native-reduced-motion');
  await evaluate("window.__nativeOriginalRaf=window.requestAnimationFrame.bind(window);window.requestAnimationFrame=()=>-1;true");
  await verify('native-raf-starvation');

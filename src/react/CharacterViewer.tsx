@@ -37,6 +37,8 @@ export function CharacterViewer({
 	const [legacy, setLegacy] = useState(false);
 	const fallback = useRef<HTMLDivElement>(null);
 	const retryCount = useRef(0);
+	const fallbackFrames = useRef(0);
+	const showFallback = status !== 'ready';
 	const [attempt, retry] = useState(0);
 	const drag = useRef<{ pointer: number; x: number; start: number } | null>(null);
 	const dragged = useRef(false);
@@ -194,9 +196,8 @@ export function CharacterViewer({
 	// The software fallback uses the same pose controller, not CSS keyframes.
 	// Global CSS accessibility/quality rules cannot stop these transforms.
 	useEffect(() => {
-		if (status === 'ready' || !fallback.current || !root.current) return;
+		if (!showFallback || !fallback.current || !root.current) return;
 		const el = fallback.current, host = root.current;
-		let frames = 0;
 		return subscribeFrame((delta) => {
 			controller.setEvent(options.current.event);
 			const p = controller.step(delta, true, false, true);
@@ -208,10 +209,10 @@ export function CharacterViewer({
 			el.style.setProperty('--pose-right', (p.rightArmZ - p.rightArmX * 0.65).toFixed(4) + 'rad');
 			el.style.setProperty('--pose-left-leg', p.leftLegX.toFixed(4) + 'rad');
 			el.style.setProperty('--pose-right-leg', p.rightLegX.toFixed(4) + 'rad');
-			host.dataset.characterFallbackFrame = String(++frames);
+			host.dataset.characterFallbackFrame = String(++fallbackFrames.current);
 			host.dataset.characterFallbackPose = [p.chest, p.headY, p.rightArmX].map(x => x.toFixed(5)).join(',');
 		}, 30);
-	}, [status, controller, skinUrl]);
+	}, [showFallback, controller, skinUrl]);
 
 	function move(e: PointerEvent<HTMLCanvasElement>) {
 		if (!interactive) return;

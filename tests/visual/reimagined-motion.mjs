@@ -60,11 +60,11 @@ try {
    }
   },{fallback,starved}));
   await page.goto(process.env.VISUAL_URL||'http://localhost:1423');
-  await page.waitForFunction(s=>document.querySelector(s)?.dataset.sceneState==='running',sceneSelector,{timeout:25000});
+  await page.waitForFunction(s=>document.querySelector(s)?.dataset.sceneState==='running',sceneSelector,{timeout:25000,polling:100});
   await page.waitForFunction(({selector,fallback})=>{
    const d=document.querySelector(selector)?.dataset;
    return fallback?d?.characterState==='fallback'&&Number(d.characterFallbackFrame)>2:d?.characterState==='ready'&&Number(d.characterFrame)>2;
-  },{selector:avatarSelector,fallback},{timeout:25000});
+  },{selector:avatarSelector,fallback},{timeout:25000,polling:100});
   assert.equal(await page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches),true);
   await page.evaluate(()=>{
    const r=document.documentElement;
