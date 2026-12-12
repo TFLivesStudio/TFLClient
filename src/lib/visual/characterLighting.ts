@@ -67,15 +67,15 @@ export function configureCharacterLighting(viewer: SkinViewer) {
    shader.fragmentShader = shader.fragmentShader.replace('#include <common>',
     '#include <common>\nvarying vec3 vTflLocal;\nvarying vec3 vTflNormal;\nvarying float vTflPart;\n'+contactMask)
     .replace('#include <opaque_fragment>',
-    'outgoingLight *= tflContactOcclusion(vTflLocal,normalize(vTflNormal),vTflPart);\n// Soft grazing light separates silhouettes without an outline or bloom.\nfloat tflRim = pow(1.0 - clamp(dot(normal,normalize(vViewPosition)),0.0,1.0),3.0);\noutgoingLight += diffuseColor.rgb * (0.055 * tflRim) * vec3(0.89,0.96,1.08);\n#include <opaque_fragment>');
+    'outgoingLight *= tflContactOcclusion(vTflLocal,normalize(vTflNormal),vTflPart);\n// Soft grazing light separates silhouettes without an outline or bloom.\nfloat tflRim = pow(1.0 - clamp(dot(normal,normalize(vViewPosition)),0.0,1.0),3.0);\noutgoingLight += (diffuseColor.rgb * 0.08 + vec3(0.028,0.035,0.048)) * tflRim;\nfloat tflFace = dot(normalize(vTflNormal),normalize(vec3(-0.45,0.8,0.55)));\noutgoingLight *= 1.0 + 0.085 * tflFace;\n// Lift only very dark tones, preserving the source texture and saturated colors.\nfloat tflLuma = dot(outgoingLight,vec3(0.2126,0.7152,0.0722));\noutgoingLight += vec3(0.026,0.03,0.038) * (1.0-smoothstep(0.015,0.27,tflLuma));\n#include <opaque_fragment>');
   };
-  material.customProgramCacheKey = () => 'tfl-character-contact-v1';
+  material.customProgramCacheKey = () => 'tfl-character-contact-v2';
   material.needsUpdate = true;
  }
  // The default ambient contribution is very flat. Rebalance slightly
  // towards directional/camera lighting without changing the skin atlas.
- viewer.globalLight.intensity = 2.55;
- viewer.cameraLight.intensity = 0.78;
+ viewer.globalLight.intensity = 2.35;
+ viewer.cameraLight.intensity = 0.95;
  return meshCount;
 }
 

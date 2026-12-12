@@ -183,3 +183,9 @@
 /* SkinViewer writes its physical render size into inline width/height. Keep
    the CSS display size independent of those backing-buffer dimensions. */
 .react-skin-view canvas { width:var(--character-width)!important;height:var(--character-height)!important;max-width:100%;max-height:none!important; }
+
+/* A soft neutral key/fill halo is behind the model, never baked into a skin. */
+.react-skin-view { position:relative;isolation:isolate; }
+.react-skin-view[data-character-state="ready"]::before { content:'';position:absolute;inset:8% 0 5%;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 50% 48%,#b9d8ff24,transparent 66%); }
+.deck-stage .deck-avatar .skin-view { scale:none!important;transform:none!important;translate:none!important; }
+.deck-stage .deck-avatar .character-figure canvas { filter:drop-shadow(0 1px 1px #0c152b85) drop-shadow(0 8px 11px #0b132e55) drop-shadow(0 0 5px #d4e5ff20)!important; }

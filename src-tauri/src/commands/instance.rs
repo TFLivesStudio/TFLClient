@@ -144,27 +144,42 @@ fn open_log_window(app: &AppHandle, instance_name: &str) -> Result<(), String> {
     let instance_json = serde_json::to_string(instance_name).map_err(|e| e.to_string())?;
     let init_script = format!("window.__TFL_LOG_INSTANCE__ = {instance_json};");
 
-    // Size the console in logical pixels on the monitor containing the launcher.
-    // Leave room for native decorations and the taskbar.
+    // The console always starts at the left of the current monitor's usable
+    // area, not at the previously persisted geometry of a log window.
     let monitor = app.get_webview_window("main")
-        .and_then(|window| window.current_monitor().ok().flatten());
-    let (width, height) = monitor.map(|monitor| {
-        let scale = monitor.scale_factor().max(1.0);
-        let sw = f64::from(monitor.size().width) / scale;
-        let sh = f64::from(monitor.size().height) / scale;
-        let height = (sh * 0.88).min(sh - 48.0).max(480.0);
-        let width = (sw * 0.50).max(height * 0.68).max(620.0).min(sw - 24.0);
-        (width, height)
-    }).unwrap_or((820.0, 800.0));
-    WebviewWindowBuilder::new(app, &label, WebviewUrl::App("index.html".into()))
+        .and_then(|window| window.current_monitor().ok().flatten())
+        .or_else(|| app.primary_monitor().ok().flatten());
+    let (width, height) = monitor.as_ref().map(|m| {
+        let scale = m.scale_factor();
+        let area = m.work_area();
+        let sw = f64::from(area.size.width) / scale;
+        let sh = f64::from(area.size.height) / scale;
+        ((sw / 3.0).max(480.0).min(sw), (sh - 40.0).max(360.0))
+    }).unwrap_or((640.0, 900.0));
+    let window = WebviewWindowBuilder::new(app, &label, WebviewUrl::App("index.html".into()))
         .title(format!("Console — {instance_name}"))
         .inner_size(width, height)
-        .min_inner_size(600.0_f64.min(width), 540.0_f64.min(height))
-        .center()
+        .min_inner_size(420.0_f64.min(width), 420.0_f64.min(height))
+        .visible(false)
         .decorations(true)
         .initialization_script(&init_script)
         .build()
         .map_err(|e| e.to_string())?;
+    if let Some(monitor) = monitor {
+        let area = monitor.work_area();
+        let outer = window.outer_size().map_err(|e| e.to_string())?;
+        let inner = window.inner_size().map_err(|e| e.to_string())?;
+        let frame_w = outer.width.saturating_sub(inner.width);
+        let frame_h = outer.height.saturating_sub(inner.height);
+        let target_w = (area.size.width / 3).max((480.0 * monitor.scale_factor()) as u32).min(area.size.width);
+        window.set_position(tauri::PhysicalPosition::new(area.position.x, area.position.y))
+            .map_err(|e| e.to_string())?;
+        window.set_size(tauri::PhysicalSize::new(target_w.saturating_sub(frame_w).max(1),
+            area.size.height.saturating_sub(frame_h).max(1)))
+            .map_err(|e| e.to_string())?;
+    }
+    window.show().map_err(|e| e.to_string())?;
+    let _ = window.set_focus();
     Ok(())
 }
 

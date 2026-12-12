@@ -1,7 +1,9 @@
 import { useEffect, useRef } from 'react';
-import { fallbackSkin } from '$lib/visual/offlineSkin';
+import { fallbackSkin, characterTexture } from '$lib/visual/offlineSkin';
 import type { MinecraftUser } from '$lib/types/types';
 import { useCharacter } from './useCharacter';
+
+function ctxClear(canvas:HTMLCanvasElement){canvas.getContext('2d')?.clearRect(0,0,canvas.width,canvas.height);}
 
 // Static three-quarter portrait. One draw per texture change, no extra WebGL context.
 function paint(canvas: HTMLCanvasElement, image: HTMLImageElement, slim: boolean) {
@@ -61,7 +63,7 @@ function paint(canvas: HTMLCanvasElement, image: HTMLImageElement, slim: boolean
 			}
 		}
 		face(d, 0, w, d, 1, -0.09, -0.42, 0.28, x + 0.42 * d, y - 0.28 * d, 0);
-		face(d + w, d, d, h, 0.42, -0.28, 0, 1, x + w, y - 0.09 * w, 0.34);
+		face(d + w, d, d, h, 0.42, -0.28, 0, 1, x + w, y - 0.09 * w, 0.25);
 		face(d, d, w, h, 1, -0.09, 0, 1, x, y, 0);
 	}
 	const arm = slim ? 3 : 4;
@@ -82,17 +84,12 @@ export function PlayerPortrait({ account }: { account: MinecraftUser }) {
 		const canvas = ref.current;
 		if (!canvas) return;
 		const fallback = fallbackSkin(account.username);
-		const image = new Image();
-		image.onload = () =>
-			paint(canvas, image, skin?.variant === 'SLIM' && image.src !== fallback.url);
-		image.onerror = () => {
-			image.onerror = null;
-			image.src = fallback.url;
-		};
-		image.src = skin?.url ?? fallback.url;
-		return () => {
-			image.onload = image.onerror = null;
-		};
+		let alive=true;
+		ctxClear(canvas);
+		if(!skin?.url)return;
+		const image=characterTexture(skin.url);
+		void image.decode().then(()=>{if(alive)paint(canvas,image,skin.variant==='SLIM');}).catch(async()=>{const local=characterTexture(fallback.url);try{await local.decode();if(alive)paint(canvas,local,fallback.model==='slim');}catch{/* keep empty */}});
+		return()=>{alive=false;};
 	}, [account.username, skin?.url, skin?.variant]);
 	return (
 		<canvas className="player-portrait" ref={ref} width={240} height={348} aria-hidden="true" />

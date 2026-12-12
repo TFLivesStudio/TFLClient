@@ -3,7 +3,7 @@ import { useStore } from 'zustand';
 import { X, Upload, RotateCcw, Loader2, Ban, Plus, Check, UserRound } from 'lucide-react';
 import { getMojangProfile, setSkinFromFile, resetSkin, setActiveCape, hideCape, pickImageFile } from '$lib/api';
 import { appState } from '$lib/state/state';
-import { fallbackSkin, resolveOfflineSkin, characterProfile, type PlayerSkin } from '$lib/visual/offlineSkin';
+import { fallbackSkin, peekCharacterProfile, characterProfile, type PlayerSkin } from '$lib/visual/offlineSkin';
 import { vr } from '$lib/i18n/refresh';
 import { tr } from '$lib/i18n/experience';
 import { t, i18nState } from '$lib/i18n/index';
@@ -30,8 +30,9 @@ export default function SkinStudio({ onClose, workspace = false }: { onClose: ()
 	const { user } = useStore(accountState, (s) => s.value);
 	const accountKey = user ? [user.uuid, user.username, user.user_type].join('|') : '';
 	const fallback = useMemo(() => fallbackSkin(user?.username ?? ''), [user?.username]);
-	const [profile, setProfile] = useState<MojangProfile | null>(null);
-	const [offline, setOffline] = useState<PlayerSkin | null>(null);
+	const [profile, setProfile] = useState<MojangProfile | null>(()=>user?peekCharacterProfile(user.uuid):null);
+	const [profileOwner,setProfileOwner]=useState(user?.uuid);
+	const cachedProfile=user?peekCharacterProfile(user.uuid):null;
 	const [editableUuid, setEditableUuid] = useState<string | null>(null);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState('');
@@ -51,13 +52,14 @@ export default function SkinStudio({ onClose, workspace = false }: { onClose: ()
 	const accountRef = useRef(accountKey);
 	accountRef.current = accountKey;
 	const canEdit = !!editableUuid && editableUuid === user?.uuid;
-	const activeSkin = profile?.skins.find((s) => s.state === 'ACTIVE');
-	const activeCape = profile?.capes.find((c) => c.state === 'ACTIVE');
-	const current: PlayerSkin = offline ?? (activeSkin ? { url: activeSkin.url, model: activeSkin.variant === 'SLIM' ? 'slim' : 'default' } : fallback);
+	const visibleProfile=profileOwner===user?.uuid?profile??cachedProfile:cachedProfile;
+	const activeSkin = visibleProfile?.skins.find((s) => s.state === 'ACTIVE');
+	const activeCape = visibleProfile?.capes.find((c) => c.state === 'ACTIVE');
+	const current: PlayerSkin = (activeSkin ? { url: activeSkin.url, model: activeSkin.variant === 'SLIM' ? 'slim' : 'default' } : fallback);
 	const preview = showLocal && local ? local : current;
 	const texture = brokenUrl === preview.url ? fallback : preview;
 	const model = selectedModel ?? texture.model;
-	const cape = selectedCape === undefined ? activeCape : profile?.capes.find((c) => c.id === selectedCape);
+	const cape = selectedCape === undefined ? activeCape : visibleProfile?.capes.find((c) => c.id === selectedCape);
 	const capeChanged = cape?.id !== activeCape?.id;
 
 	function restorePreview() {
@@ -68,26 +70,21 @@ export default function SkinStudio({ onClose, workspace = false }: { onClose: ()
 		const sequence = ++revision.current;
 		const key = accountKey;
 		const valid = () => sequence === revision.current && key === accountRef.current;
-		setError(''); setLoading(!!account);
+		setError(''); setLoading(!!account && (authorize || !peekCharacterProfile(account.uuid)));
 		if (!account) return;
 		try {
-			if (account.user_type === 'Cracked') {
-				const result = await resolveOfflineSkin(account.username, account.uuid);
-				if (!valid()) return;
-				setOffline(result); setProfile({ skins: [], capes: result.capes ?? [] });
-			} else {
-				const owned = authorize && account.user_type === 'Microsoft';
-				const result = owned ? await getMojangProfile() : await characterProfile(account.username, account.uuid);
-				if (!valid()) return;
-				setProfile(result);
-				if (owned) setEditableUuid(account.uuid);
-			}
+			const owned = authorize && account.user_type === 'Microsoft';
+			const result = owned ? await getMojangProfile() : await characterProfile(account.username, account.uuid);
+			if (!valid()) return;
+			setProfileOwner(account.uuid);
+			setProfile(result);
+			if (owned) setEditableUuid(account.uuid);
 			setSelectedCape(undefined); setBrokenUrl('');
 		} catch (e) { if (valid()) setError(String(e)); }
 		finally { if (valid()) setLoading(false); }
 	}
 	useEffect(() => {
-		setEditableUuid(null); setProfile(null); setOffline(null); setLocal(null);
+		setEditableUuid(null); setProfile(user?peekCharacterProfile(user.uuid):null); setProfileOwner(user?.uuid); setLocal(null);
 		setBusy(false); restorePreview(); setBrokenUrl('');
 		if (!user) setTab('accounts');
 		void load();
@@ -166,10 +163,10 @@ export default function SkinStudio({ onClose, workspace = false }: { onClose: ()
 			<div className="look">
 				<div className="stage">
 					<h3>{showLocal ? tr('Vista previa', 'Preview') : tr('Mi apariencia', 'My current look')}</h3>
-					{user ? <CharacterViewer key={user.uuid} width={260} height={258} zoom={0.87} fit="studio" skinUrl={texture.url}
+					{user && (visibleProfile || showLocal) ? <CharacterViewer key={user.uuid} width={260} height={258} zoom={0.87} fit="studio" skinUrl={texture.url}
 						model={model} capeUrl={cape?.url ?? null} backView={tab === 'cape'}
-						onSkinError={() => setBrokenUrl(preview.url)} /> : <UserRound size={64} strokeWidth={1} />}
-					{disabled && <div className="loading"><Loader2 size={22} className="spin" /></div>}
+						onSkinError={() => setBrokenUrl(preview.url)} /> : user ? <div className="character-loading-space" aria-busy="true"/> : <UserRound size={64} strokeWidth={1} />}
+					{disabled && !visibleProfile && <div className="loading"><Loader2 size={22} className="spin" /></div>}
 				</div>
 				<div className="look-actions">
 					{tab === 'skin' && user && <div className="switcher model" role="group" aria-label={tr('Modelo', 'Model')}>
@@ -206,7 +203,7 @@ export default function SkinStudio({ onClose, workspace = false }: { onClose: ()
 							<span className="plus"><Plus size={22} /></span><span>{tr('Probar un PNG', 'Preview a PNG')}</span>
 						</button>
 						<button type="button" className="item" aria-pressed={!showLocal} disabled={disabled} onClick={() => { setShowLocal(false); setSelectedModel(null); }}>
-							<Miniature skin={brokenUrl === current.url ? fallback : current} /><span>{user.username}</span>
+							{visibleProfile&&<Miniature skin={brokenUrl === current.url ? fallback : current} />}<span>{user.username}</span>
 						</button>
 						{local && <button type="button" className="item" aria-pressed={showLocal} title={local.name} disabled={disabled} onClick={() => { setShowLocal(true); setSelectedModel(null); }}>
 							<Miniature skin={local} /><span>{local.name}</span>
@@ -215,9 +212,9 @@ export default function SkinStudio({ onClose, workspace = false }: { onClose: ()
 				</> : <>
 					<div className="inventory">
 						<button type="button" className="item" aria-pressed={!cape} disabled={disabled} onClick={() => setSelectedCape(null)}><span>{t('skinManager.noCape')}</span><div className="empty-cape"><Ban size={36} /></div></button>
-						{(profile?.capes ?? []).map((option) => <button key={option.id} type="button" className="item" aria-pressed={cape?.id === option.id} disabled={disabled} onClick={() => setSelectedCape(option.id)}><span>{option.alias ?? t('skinManager.tabCape')}</span><Miniature skin={texture} back capeUrl={option.url} /></button>)}
+						{(visibleProfile?.capes ?? []).map((option) => <button key={option.id} type="button" className="item" aria-pressed={cape?.id === option.id} disabled={disabled} onClick={() => setSelectedCape(option.id)}><span>{option.alias ?? t('skinManager.tabCape')}</span><Miniature skin={texture} back capeUrl={option.url} /></button>)}
 					</div>
-					{!loading && !profile?.capes.length && (canEdit || user.user_type !== 'Microsoft') && <p>{t('skinManager.noCapes')}</p>}
+					{!loading && !visibleProfile?.capes.length && (canEdit || user.user_type !== 'Microsoft') && <p>{t('skinManager.noCapes')}</p>}
 				</>}
 			</div>
 		</div>

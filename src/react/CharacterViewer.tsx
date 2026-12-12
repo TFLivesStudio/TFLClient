@@ -5,6 +5,7 @@ import { subscribeFrame } from '$lib/scenes/frameClock';
 import { CharacterController, applyCharacterPose, type CharacterEvent } from '$lib/visual/character';
 import { tr } from '$lib/i18n/experience';
 import './character-view.css';
+import { characterTexture } from '$lib/visual/offlineSkin';
 import { characterSurface } from '$lib/visual/characterSurface';
 import { configureCharacterLighting, configureCharacterFxaa } from '$lib/visual/characterLighting';
 
@@ -41,9 +42,9 @@ export function CharacterViewer({
 	useLayoutEffect(()=>{
 	 const host=root.current?.parentElement;if(!host)return;
 	 const measure=()=>{
-	  const bounds=host.getBoundingClientRect();if(!bounds.width||!bounds.height)return;
-	  const roomW=fit?Math.max(1,bounds.width-12):width;
-	  const roomH=fit?Math.max(1,bounds.height-(fit==='studio'?42:12)):height;
+	  const bounds={width:host.clientWidth,height:host.clientHeight};if(!bounds.width||!bounds.height)return;
+	  const roomW=fit?Math.max(1,bounds.width-24):width;
+	  const roomH=fit?Math.max(1,bounds.height-(fit==='studio'?48:20)):height;
 	  const next=characterSurface(width,height,roomW,roomH,window.devicePixelRatio||1);
 	  setSurface(old=>old.width===next.width&&old.height===next.height&&Math.abs(old.ratio-next.ratio)<0.01?old:next);
 	 };
@@ -187,7 +188,10 @@ export function CharacterViewer({
 				element.dataset.characterFxaa = configureCharacterFxaa(current) ? '70-percent-interior' : 'standard';
 				current.animation = null;
 				try {
-					await current.loadSkin(skinUrl, { model });
+					const image=characterTexture(skinUrl);
+					await image.decode();
+					if(disposed||lastError)return;
+					await current.loadSkin(image, { model });
 				} catch (error) {
 					if (!disposed) {
 						fail('skin-load-error', error);
