@@ -71,6 +71,7 @@ export function AppShell() {
 		return () => action.destroy();
 	}, [ready, revealKey, homeActive, noticesOpen]);
 	useEffect(()=>{if(!ready)setNoticesOpen(false);},[ready]);
+	useEffect(()=>{setNoticesOpen(false);},[state.section,state.selected?.uuid]);
 	useEffect(()=>{if(!noticesOpen)return;const key=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!state.overlay){e.preventDefault();closeNotices();}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[noticesOpen,state.overlay]);
 
 	return (
@@ -90,9 +91,7 @@ export function AppShell() {
 						}
 					/>
 					<main className="main-content" ref={home} hidden={!homeActive}><HomeView active={homeActive} /></main>
-					<main className="main-content" ref={main} hidden={homeActive}>
-						{noticesOpen ? <NotificationCenter onClose={closeNotices}/> : null}
-						{!noticesOpen && (
+					<main className="main-content" ref={main} hidden={homeActive||noticesOpen||(!state.selected&&state.section==='home')}>
 						{state.selected ? (
 							<InstanceDetail key={`${state.selected.uuid}-${state.navNonce}`} instance={state.selected} initialTab={state.initialTab} onChanged={handleInstanceChanged}/>
 						) : state.section === 'library' ? (
@@ -111,8 +110,9 @@ export function AppShell() {
 							</Suspense>
 						) : (
 							null
-						))}
+						)}
 					</main>
+					{noticesOpen&&<main className="main-content activity-main"><NotificationCenter onClose={closeNotices}/></main>}
 				</div>
 			)}
 		</div>

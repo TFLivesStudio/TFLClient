@@ -18,7 +18,7 @@ const prefs = projectState(() => ({
 	locale: i18nState.locale,
 	joining: modals.joinServer
 }));
-export function HomeView({ preview = false }: { preview?: boolean }) {
+export function HomeView({ preview = false, active = true }: { preview?: boolean; active?: boolean }) {
 	const prefsValue = useStore(prefs, (s) => s.value);
 	const [servers, setServers] = useState<FavoriteServer[]>([]);
 	const [history, setHistory] = useState<ActivityEntry[]>([]);
@@ -26,49 +26,49 @@ export function HomeView({ preview = false }: { preview?: boolean }) {
 	const [fetching, loading] = useState(true);
 	const [attempt, retry] = useState(0);
 	useEffect(() => {
-		if (prefsValue.joining) return;
-		let active = true;
+		if (!active || prefsValue.joining) return;
+		let current = true;
 		void getFavoriteServers()
 			.then((v) => {
-				if (active) setServers(v);
+				if (current) setServers(v);
 			})
 			.catch(() => {});
 		return () => {
-			active = false;
+			current = false;
 		};
-	}, [prefsValue.joining]);
+	}, [prefsValue.joining,active]);
 	useEffect(() => {
-		let active = true;
-		if (prefsValue.activity)
+		let current = true;
+		if (active&&prefsValue.activity)
 			void getRecentActivity(3)
 				.then((v) => {
-					if (active) setHistory(v);
+					if (current) setHistory(v);
 				})
 				.catch(() => {});
 		return () => {
-			active = false;
+			current = false;
 		};
-	}, [prefsValue.activity]);
+	}, [prefsValue.activity,active]);
 	useEffect(() => {
-		let active = true;
-		if (prefsValue.system) {
+		let current = true;
+		if (active&&prefsValue.system) {
 			loading(true);
 			void getSystemStatus()
 				.catch(() => null)
 				.then((v) => {
-					if (active) {
+					if (current) {
 						setSystem(v);
 						loading(false);
 					}
 				});
 		}
 		return () => {
-			active = false;
+			current = false;
 		};
-	}, [attempt, prefsValue.system]);
+	}, [attempt, prefsValue.system,active]);
 	return (
 		<div className="deck-home">
-			<HomeHero servers={servers} quickPlay={prefsValue.recent} preview={preview} />
+			<HomeHero servers={servers} quickPlay={prefsValue.recent} preview={preview} active={active} />
 			<aside className="deck-feed" aria-label={tr('Resumen de inicio', 'Home overview')}>
 				{prefsValue.servers && (
 					<section className="deck-panel deck-favorites">

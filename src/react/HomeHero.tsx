@@ -26,11 +26,12 @@ const lobby = projectState(() => ({
 export function HomeHero({
 	servers,
 	quickPlay,
-	preview
+	preview, active = true
 }: {
 	servers: FavoriteServer[];
 	quickPlay: boolean;
 	preview: boolean;
+	active?: boolean;
 }) {
 	const { user, games } = useStore(lobby, (s) => s.value);
 	const [chosen, choose] = useState('');
@@ -44,7 +45,7 @@ export function HomeHero({
 	return (
 		<section className="deck-stage">
 			<div className="deck-sky">
-				<BackgroundLayer preview={preview} />
+				<BackgroundLayer preview={preview} active={active} />
 				<h1>{user?.username ?? 'TFL Client'}</h1>
 				<div className="deck-avatar">
 					<CharacterPanel
@@ -52,7 +53,7 @@ export function HomeHero({
 						accountUuid={user?.uuid ?? null}
 						username={user?.username}
 						isPremium={user?.user_type !== 'Cracked' && !!user}
-						profile={profile}
+						profile={profile} active={active}
 					/>
 				</div>
 				<div className="deck-launch">

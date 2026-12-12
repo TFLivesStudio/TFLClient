@@ -1,3 +1,4 @@
+import { prefetchCharacter } from '$lib/visual/offlineSkin';
 import { startPreferenceAuthority } from '$lib/integrations/preferences';
 import { restoreVisualPreferences } from '$lib/visual/preferences';
 import { listen } from '@tauri-apps/api/event';
@@ -82,6 +83,7 @@ async function bootApp() {
 			const wasOnboarded = appState.settings?.onboarded;
 			const [user, settings] = await Promise.all([getCurrentUser(), getSettings()]);
 			appState.currentUser = user;
+		if (user?.uuid && user.username) prefetchCharacter(user.username,user.uuid);
 			appState.settings = settings;
 			document.documentElement.dataset.mode = settings.ui_mode ?? 'simple';
 			if (!wasOnboarded && settings.onboarded) ui.justOnboarded = true;
@@ -111,6 +113,7 @@ async function bootApp() {
 			Promise.all([getCurrentUser(), getSettings()])
 		);
 		appState.currentUser = user;
+		if (user?.uuid && user.username) prefetchCharacter(user.username,user.uuid);
 		appState.settings = settings;
 		if (settings.theme === 'light' || settings.theme === 'dark') {
 			document.documentElement.setAttribute('data-theme', settings.theme);

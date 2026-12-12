@@ -2566,7 +2566,7 @@ function render(world, t) {
 	return world.frame.c;
 }
 // Fixed 80-second cycle; real-time, even when the compositor throttles RAF.
-export function mountEldervale(canvasElement) {
+export function mountEldervale(canvasElement, isActive=()=>true) {
  const status = (state, reason = '') => {
   canvasElement.dataset.sceneState = state;
   canvasElement.dataset.sceneReason = reason;
@@ -2578,7 +2578,7 @@ export function mountEldervale(canvasElement) {
  canvasElement.height = H;
  status('loading');
  function paint(_delta, now) {
-  if (!active || lost || now < nextRetry || now < nextDraw) return;
+  if (!active || !isActive() || lost || now < nextRetry || now < nextDraw) return;
   const began = performance.now();
   try {
    // Draw at the original logical pixel grid, not the monitor's DPR.

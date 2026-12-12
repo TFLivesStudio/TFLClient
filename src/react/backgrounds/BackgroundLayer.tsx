@@ -3,7 +3,7 @@ import EldervaleBackground from './EldervaleBackground';
 import { eldervale, loadBackgrounds, staticUrl, useBackground } from './model';
 
 
-export function BackgroundLayer(_props: { preview?: boolean }) {
+export function BackgroundLayer({active=true}: { preview?: boolean;active?:boolean }) {
 	const { selection, uploads } = useBackground();
 	const animation = selection === eldervale;
 	useEffect(() => {
@@ -14,7 +14,7 @@ export function BackgroundLayer(_props: { preview?: boolean }) {
 			{animation ? (
 				<>
 					<img className="pixel-artwork" src="/scenes/eldervale.png" alt="" />
-					<AnimatedBackground />
+					<AnimatedBackground visible={active} />
 				</>
 			) : (
 				<img
@@ -27,6 +27,6 @@ export function BackgroundLayer(_props: { preview?: boolean }) {
 	);
 }
 
-export function AnimatedBackground({ active = true }: { active?: boolean }) {
-	return active ? <EldervaleBackground /> : null;
+export function AnimatedBackground({ active = true,visible=true }: { active?: boolean;visible?:boolean }) {
+	return active ? <EldervaleBackground active={visible} /> : null;
 }

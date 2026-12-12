@@ -20,10 +20,11 @@ type Props = {
 	username?: string;
 	isPremium: boolean;
 	profile: MojangProfile | null;
+	active?: boolean;
 };
 
 /** React owns the hero and renderer; the shared download/reaction stores are still legacy. */
-export function CharacterPanel({ accountUuid, username = '', isPremium, profile }: Props) {
+export function CharacterPanel({ accountUuid, username = '', isPremium, profile, active = true }: Props) {
 	const { working, event } = useStore(activity, (s) => s.value);
 	const activeSkin = profile?.skins.find((skin) => skin.state === 'ACTIVE');
 	const activeCape = profile?.capes.find((cape) => cape.state === 'ACTIVE');
@@ -31,16 +32,16 @@ export function CharacterPanel({ accountUuid, username = '', isPremium, profile 
 	const failed = !!activeSkin?.url && activeSkin.url === brokenUrl;
 	const texture = !failed && activeSkin?.url
 		? { url: activeSkin.url, model: activeSkin.variant === 'SLIM' ? 'slim' as const : 'default' as const }
-		: accountUuid ? fallbackSkin(username) : null;
+		: accountUuid && profile ? fallbackSkin(username) : null;
 	return (
 		<>
 			<div className="character-figure">
 				{accountUuid && texture ? (
 					<CharacterViewer key={accountUuid} skinUrl={texture.url} model={texture.model}
-						capeUrl={activeCape?.url ?? null} width={220} height={320} zoom={0.9}
+						capeUrl={activeCape?.url ?? null} width={220} height={320} zoom={0.9} active={active}
 						event={event === 'launch' ? 'launch' : working ? 'prepare' : event}
 						onSkinError={() => { if (activeSkin?.url) setBrokenUrl(activeSkin.url); }} />
-				) : (
+				) : accountUuid ? <div className="character-loading-space" style={{width:220,height:320}} aria-busy="true" aria-label={tr('Cargando personaje','Loading character')}/> : (
 					<div className="no-account-orb" aria-hidden="true">
 						<svg viewBox="0 0 64 64" width={36} height={36}>
 							{[[18.5,32],[45.5,32],[32,18.5],[32,45.5]].map(([x,y]) =>

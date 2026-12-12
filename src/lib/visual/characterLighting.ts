@@ -67,7 +67,7 @@ export function configureCharacterLighting(viewer: SkinViewer) {
    shader.fragmentShader = shader.fragmentShader.replace('#include <common>',
     '#include <common>\nvarying vec3 vTflLocal;\nvarying vec3 vTflNormal;\nvarying float vTflPart;\n'+contactMask)
     .replace('#include <opaque_fragment>',
-    'outgoingLight *= tflContactOcclusion(vTflLocal,normalize(vTflNormal),vTflPart);\n#include <opaque_fragment>');
+    'outgoingLight *= tflContactOcclusion(vTflLocal,normalize(vTflNormal),vTflPart);\n// Soft grazing light separates silhouettes without an outline or bloom.\nfloat tflRim = pow(1.0 - clamp(dot(normal,normalize(vViewPosition)),0.0,1.0),3.0);\noutgoingLight += diffuseColor.rgb * (0.055 * tflRim) * vec3(0.89,0.96,1.08);\n#include <opaque_fragment>');
   };
   material.customProgramCacheKey = () => 'tfl-character-contact-v1';
   material.needsUpdate = true;

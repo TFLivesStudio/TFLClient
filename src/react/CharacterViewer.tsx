@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type KeyboardEvent } from 'react';
 import { UserRound, Hand, RotateCcw } from 'lucide-react';
-import type { SkinViewer } from 'skinview3d';
+import { SkinViewer } from 'skinview3d';
 import { subscribeFrame } from '$lib/scenes/frameClock';
 import { CharacterController, applyCharacterPose, type CharacterEvent } from '$lib/visual/character';
 import { tr } from '$lib/i18n/experience';
@@ -18,6 +18,7 @@ type Props = {
 	backView?: boolean;
 	interactive?: boolean;
 	showControls?: boolean;
+	active?: boolean;
 	onSkinError?: (error: unknown) => void;
 	onCapeError?: (error: unknown) => void;
 };
@@ -26,24 +27,24 @@ const parts = ['head', 'body', 'arm left', 'arm right', 'leg left', 'leg right']
 
 export function CharacterViewer({
 	skinUrl, capeUrl = null, model = 'auto-detect', width, height, zoom = 0.9,
-	event = 'idle', backView = false, interactive = true, showControls = false,
+	event = 'idle', backView = false, interactive = true, showControls = false, active = true,
 	onSkinError, onCapeError
 }: Props) {
 	const canvas = useRef<HTMLCanvasElement>(null);
 	const root = useRef<HTMLDivElement>(null);
 	const [controller] = useState(() => new CharacterController());
 	const viewer = useRef<SkinViewer | null>(null);
-	const options = useRef({ event, backView, zoom, onSkinError, onCapeError });
+	const options = useRef({ event, backView, zoom, onSkinError, onCapeError, active });
 	const [status, setStatus] = useState<'loading' | 'ready' | 'fallback'>('loading');
 	const [legacy, setLegacy] = useState(false);
 	const fallback = useRef<HTMLDivElement>(null);
 	const retryCount = useRef(0);
 	const fallbackFrames = useRef(0);
-	const showFallback = status !== 'ready';
+	const showFallback = status === 'fallback';
 	const [attempt, retry] = useState(0);
 	const drag = useRef<{ pointer: number; x: number; start: number } | null>(null);
 	const dragged = useRef(false);
-	options.current = { event, backView, zoom, onSkinError, onCapeError };
+	options.current = { event, backView, zoom, onSkinError, onCapeError, active };
 
 	function apply(current: SkinViewer) {
 		applyCharacterPose(current, controller);
@@ -128,7 +129,7 @@ export function CharacterViewer({
 			sampleFrames = 0;
 			stop = subscribeFrame((delta) => {
 				try {
-					if (!current) return;
+					if (!current || !options.current.active) return;
 					controller.setEvent(options.current.event);
 					controller.step(delta, true, current.playerObject.cape.visible, true);
 					paint();
@@ -145,7 +146,6 @@ export function CharacterViewer({
 		loadTimer = setTimeout(() => fail('viewer-load-timeout'), 15000);
 		void (async () => {
 			try {
-				const { SkinViewer } = await import('skinview3d');
 				if (disposed || lastError) return;
 				current = new SkinViewer({
 					canvas: node, width, height,
@@ -168,10 +168,6 @@ export function CharacterViewer({
 					return;
 				}
 				if (disposed || lastError) return;
-				if (capeUrl) {
-					try { await current.loadCape(capeUrl); }
-					catch (error) { if (!disposed) options.current.onCapeError?.(error); }
-				}
 				if (disposed || lastError) return;
 				element.dataset.characterContact = String(configureCharacterLighting(current));
 				clearTimeout(loadTimer);
@@ -179,6 +175,7 @@ export function CharacterViewer({
 				paint();
 				setStatus('ready');
 				sync();
+				if (capeUrl) void current.loadCape(capeUrl).catch(error=>{if(!disposed)options.current.onCapeError?.(error);});
 			} catch (error) {
 				fail('viewer-initialization-error', error);
 			}
@@ -201,6 +198,7 @@ export function CharacterViewer({
 		if (!showFallback || !fallback.current || !root.current) return;
 		const el = fallback.current, host = root.current;
 		return subscribeFrame((delta) => {
+			if(!options.current.active)return;
 			controller.setEvent(options.current.event);
 			const p = controller.step(delta, true, false, true);
 			el.style.setProperty('--pose-chest', String(1 + p.chest / 12));
@@ -261,7 +259,8 @@ export function CharacterViewer({
 				onPointerLeave={() => controller.releaseLook()}
 				onClick={(e) => { if (interactive && (e.detail === 0 || !dragged.current)) greet(); }}
 				onKeyDown={key} />
-			{status !== 'ready' && <div ref={fallback} className="static-view animated-fallback" style={{ height }}
+			{status === 'loading' && <div className="character-loading-space" style={{height,width}} aria-busy="true" aria-label={tr('Cargando personaje','Loading character')}/>}
+			{showFallback && <div ref={fallback} className="static-view animated-fallback" style={{ height }}
 				role="img" aria-label={tr('Vista alternativa del personaje', 'Alternative character view')}>
 				{skinUrl ? <div className={'pixel-person' + (model === 'slim' ? ' slim' : '') + (legacy ? ' legacy' : '')}
 					style={{ '--skin': 'url(' + JSON.stringify(skinUrl) + ')' } as CSSProperties}>
