@@ -84,12 +84,16 @@ export function LibraryView({ serversOnly = false }: { serversOnly?: boolean }) 
 	);
 
 	const artGrid = advanced && grid;
-	const { container, capacity, columns } = useCapacity(artGrid ? 242 : 350, artGrid ? 126 : 68, 8);
+	const { container, capacity, columns } = useCapacity(
+		artGrid ? 324 : advanced ? 568 : 465,
+		artGrid ? 126 : 68,
+		8
+	);
 	const pages = Math.max(1, Math.ceil(results.length / capacity));
 	const page = Math.min(index, pages - 1);
 	const pageItems = results.slice(page * capacity, (page + 1) * capacity);
 
-	const create = () => openModal('createChooser');
+	const create = () => openModal(serversOnly ? 'createServer' : 'createChooser');
 	const pageTitle = serversOnly ? vr('servers') : vr('library');
 
 	return (

@@ -16,7 +16,8 @@
 	import { experience } from '$lib/state/experience.svelte';
 	import { instanceVisual } from '$lib/visual/preferences.svelte';
 
-	import { navigate } from '$lib/visual/navigation.svelte';
+	import InstanceActivity from './InstanceActivity.svelte';
+	import ServerProperties from './ServerProperties.svelte';
 	import { vr } from '$lib/i18n/refresh';
 
 	import { onMount, onDestroy } from 'svelte';
@@ -79,6 +80,17 @@
 		FolderOpen,
 		Puzzle,
 		ImagePlus,
+		LayoutDashboard,
+		Archive,
+		Globe,
+		Images,
+		Layers,
+		Terminal,
+		Sparkles,
+		Settings2,
+		Boxes,
+		Cpu,
+		Ellipsis,
 		ChevronRight,
 		Copy,
 		FileOutput,
@@ -115,6 +127,7 @@
 	} = $props();
 
 	let launching = $state(false);
+	let showTools = $state(false);
 	// Ya no bloquea abrir esta instancia si hay OTRA corriendo — antes el
 	// launcher permitía una sola a la vez, ahora se avisa (con "no volver a
 	// preguntarme" opcional) y se deja seguir si el usuario confirma. Ver
@@ -133,33 +146,72 @@
 	);
 	const serverRunning = $derived(serverSessions.running.has(instance.name));
 	let error = $state<string | null>(null);
-	const validTabs: TabKey[] = [
-		'details',
-		'settings',
-		'mods',
-		'shaders',
-		'resourcepacks',
-		'modpacks',
-		'screenshots',
-		'plugins',
-		'worlds',
-		'files',
-		'console',
-		'backups'
-	];
-	let tab = $state<TabKey>(
-		(validTabs as string[]).includes(initialTab ?? '') ? (initialTab as TabKey) : 'details'
-	);
-	$effect(() => {
-		if (
-			(managed && ['mods', 'modpacks', 'plugins', 'files'].includes(tab)) ||
-			(tab === 'shaders' && !shaderCompatible) ||
-			(isServer && ['mods', 'modpacks', 'resourcepacks', 'screenshots', 'shaders'].includes(tab)) ||
-			(tab === 'plugins' && !supportsPlugins) ||
-			(tab === 'files' && !isServer)
-		)
-			tab = 'details';
+	const availableTabs = $derived([
+		{ id: 'details', label: tr('Resumen', 'Overview'), icon: LayoutDashboard },
+		{ id: 'mods', label: t('instanceDetail.tabs.mods'), icon: Puzzle, hidden: isServer || managed },
+		{
+			id: 'resourcepacks',
+			label: t('instanceDetail.tabs.resourcePacks'),
+			icon: Layers,
+			hidden: isServer
+		},
+		{
+			id: 'shaders',
+			label: t('instanceDetail.tabs.shaders'),
+			icon: Sparkles,
+			hidden: isServer || !shaderCompatible
+		},
+		{
+			id: 'modpacks',
+			label: t('instanceDetail.tabs.modpacks'),
+			icon: Boxes,
+			hidden: isServer || managed
+		},
+		{ id: 'worlds', label: t('serverInstance.tabWorlds'), icon: Globe },
+		{
+			id: 'screenshots',
+			label: t('instanceDetail.tabs.screenshots'),
+			icon: Images,
+			hidden: isServer
+		},
+		{ id: 'backups', label: tr('Copias', 'Backups'), icon: Archive },
+		{
+			id: 'console',
+			label: isServer ? t('serverInstance.tabConsole') : tr('Registro', 'Logs'),
+			icon: Terminal
+		},
+		{
+			id: 'plugins',
+			label: t('serverInstance.tabPlugins'),
+			icon: Puzzle,
+			hidden: !supportsPlugins || managed
+		},
+		{
+			id: 'files',
+			label: t('serverInstance.tabFiles'),
+			icon: FolderOpen,
+			hidden: !isServer || managed
+		},
+		{ id: 'settings', label: tr('Configuración', 'Settings'), icon: Settings2 }
+	] as const);
+	const tabs = $derived(availableTabs.filter((item) => !('hidden' in item && item.hidden)));
+	let tab = $state<TabKey>('details');
+	let content: HTMLDivElement;
+	let fileEditor = $state<ReturnType<typeof ServerFileManager>>();
+	let propertyEditor = $state<ReturnType<typeof ServerProperties>>();
+	onMount(() => {
+		tab = tabs.find((item) => item.id === initialTab)?.id ?? 'details';
 	});
+	$effect(() => {
+		if (!tabs.some((item) => item.id === tab)) tab = 'details';
+	});
+	function changeTab(next: TabKey) {
+		if (next !== tab && (fileEditor?.canLeave() === false || propertyEditor?.canLeave() === false))
+			return;
+		tab = next;
+		showTools = false;
+		content.scrollTop = 0;
+	}
 	let showDeleteConfirm = $state(false);
 	let editingName = $state(false);
 	let nameDraft = $derived(instance.name);
@@ -508,11 +560,6 @@
 </script>
 
 <div class="instance-detail vr-tools" class:server-detail={isServer}>
-	<button
-		data-pixel-control
-		class="detail-back"
-		onclick={() => navigate(isServer ? 'servers' : 'library')}>← {vr('back')}</button
-	>
 	<div
 		class="hero"
 		class:with-art={!!banner.url}
@@ -581,7 +628,7 @@
 				</div>
 			{:else}
 				<div class="name-row">
-					<h2>{instanceDisplayName(instance)}</h2>
+					<h2 title={instanceDisplayName(instance)}>{instanceDisplayName(instance)}</h2>
 					<button
 						data-pixel-control
 						type="button"
@@ -590,52 +637,6 @@
 						aria-label={t('instanceDetail.rename')}
 					>
 						<Pencil size={13} />
-					</button>
-					{#if !managed}<button
-							data-pixel-control
-							type="button"
-							class="icon-btn"
-							disabled={duplicating}
-							onclick={handleDuplicate}
-							aria-label={t('instanceDetail.duplicate')}
-							title={t('instanceDetail.duplicateTitle')}
-						>
-							{#if duplicating}<Loader2 size={13} class="spin" />{:else}<Copy size={13} />{/if}
-						</button>
-						<button
-							data-pixel-control
-							type="button"
-							class="icon-btn"
-							disabled={exporting}
-							onclick={handleExport}
-							aria-label={isServer
-								? tr('Exportar servidor', 'Export server')
-								: t('instanceDetail.exportMrpack')}
-							title={isServer
-								? tr('Exportar servidor', 'Export server')
-								: t('instanceDetail.exportMrpack')}
-						>
-							{#if exporting}<Loader2 size={13} class="spin" />{:else}<FileOutput size={13} />{/if}
-						</button>{/if}
-					<button
-						data-pixel-control
-						type="button"
-						class="icon-btn"
-						disabled={verifying}
-						onclick={handleVerifyIntegrity}
-						aria-label={t('instanceDetail.verifyIntegrity')}
-						title={t('instanceDetail.verifyIntegrity')}
-					>
-						{#if verifying}<Loader2 size={13} class="spin" />{:else}<ShieldCheck size={13} />{/if}
-					</button>
-					<button
-						data-pixel-control="danger"
-						type="button"
-						class="icon-btn danger"
-						onclick={() => (showDeleteConfirm = true)}
-						aria-label={t('instanceDetail.delete')}
-					>
-						<Trash2 size={13} />
 					</button>
 				</div>
 				{#if exportedPath}
@@ -660,21 +661,17 @@
 			{/if}
 
 			<div class="stat-chips">
-				<span class="stat-chip"
-					>{isServer ? tr('Servidor', 'Server') : tr('Cliente', 'Client')}</span
-				>
-				<span class="loader-badge" style="--loader-color: {loaderMeta.color}"
-					>{instanceEdition(instance)}</span
-				>
-				<span class="stat-chip"><Package size={12} /> {instance.mc_version}</span>
-				{#if instance.loader !== 'vanilla' && !managed}
-					<span class="stat-chip"><Blocks size={12} /> {instance.loader_version}</span>
-				{/if}
-				<span class="stat-chip"><Clock size={12} /> {lastPlayedLabel}</span>
-				{#if playTimeLabel && !isServer}
-					<span class="stat-chip" title={t('instanceDetail.playTimeTitle')}
-						><Timer size={12} /> {playTimeLabel}</span
+				{#if isServer}
+					<span class="stat-chip" class:online={serverRunning}
+						>{serverRunning ? vr('running') : vr('stopped')}</span
 					>
+				{/if}
+				<span class="stat-chip"><Package size={12} />{instance.mc_version}</span>
+				<span class="loader-badge" style="--loader-color: {loaderMeta.color}">
+					{managed ? instanceEdition(instance) : loaderMeta.label}
+				</span>
+				{#if instance.max_memory}
+					<span class="stat-chip"><Cpu size={12} /> {instance.max_memory} MB</span>
 				{/if}
 			</div>
 		</div>
@@ -709,7 +706,72 @@
 				{/if}
 			</button>
 		{/if}
+		<button
+			class="vr-control manage-trigger"
+			type="button"
+			aria-label={tr('Más acciones', 'More actions')}
+			aria-expanded={showTools}
+			onclick={() => (showTools = !showTools)}><Ellipsis size={18} /></button
+		>
 	</div>
+	{#if showTools}
+		<div class="manage-actions">
+			{#if !managed}<button
+					data-pixel-control
+					type="button"
+					class="icon-btn"
+					disabled={duplicating}
+					onclick={handleDuplicate}
+					aria-label={t('instanceDetail.duplicate')}
+					title={t('instanceDetail.duplicateTitle')}
+				>
+					{#if duplicating}<Loader2 size={13} class="spin" />{:else}<Copy size={13} />{/if}
+					<span>{t('instanceDetail.duplicate')}</span></button
+				>
+				<button
+					data-pixel-control
+					type="button"
+					class="icon-btn"
+					disabled={exporting}
+					onclick={handleExport}
+					aria-label={isServer
+						? tr('Exportar servidor', 'Export server')
+						: t('instanceDetail.exportMrpack')}
+					title={isServer
+						? tr('Exportar servidor', 'Export server')
+						: t('instanceDetail.exportMrpack')}
+				>
+					{#if exporting}<Loader2 size={13} class="spin" />{:else}<FileOutput size={13} />{/if}
+					<span
+						>{isServer
+							? tr('Exportar servidor', 'Export server')
+							: t('instanceDetail.exportMrpack')}</span
+					></button
+				>{/if}
+			<button
+				data-pixel-control
+				type="button"
+				class="icon-btn"
+				disabled={verifying}
+				onclick={handleVerifyIntegrity}
+				aria-label={t('instanceDetail.verifyIntegrity')}
+				title={t('instanceDetail.verifyIntegrity')}
+			>
+				{#if verifying}<Loader2 size={13} class="spin" />{:else}<ShieldCheck size={13} />{/if}
+				<span>{t('instanceDetail.verifyIntegrity')}</span></button
+			>
+			<button
+				data-pixel-control="danger"
+				type="button"
+				class="icon-btn danger"
+				onclick={() => (showDeleteConfirm = true)}
+				aria-label={t('instanceDetail.delete')}
+			>
+				<Trash2 size={13} />
+				<span>{t('instanceDetail.delete')}</span></button
+			>
+		</div>
+	{/if}
 
 	{#if otherRunning.length > 0}
 		<p class="hint">
@@ -723,174 +785,24 @@
 		<p class="error">{error}</p>
 	{/if}
 
-	<div class="quick-actions">
-		{#if isServer}
-			<button type="button" class="quick-card" onclick={() => (tab = 'plugins')}>
-				<div class="quick-icon"><Puzzle size={16} /></div>
-				<div class="quick-text">
-					<span class="quick-title">{t('serverInstance.tabPlugins')}</span>
-					<span class="quick-sub">
-						{instance.server_type === 'vanilla'
-							? t('pluginsPanel.vanillaHint')
-							: instance.server_build}
-					</span>
-				</div>
-				<ChevronRight size={14} class="quick-arrow" />
-			</button>
-		{:else if !managed}
-			<button type="button" class="quick-card" onclick={() => (tab = 'mods')}>
-				<div class="quick-icon"><Puzzle size={16} /></div>
-				<div class="quick-text">
-					<span class="quick-title">{t('instanceDetail.tabs.mods')}</span>
-					<span class="quick-sub">
-						{instance.loader === 'vanilla'
-							? t('instanceDetail.modsNotSupportedVanilla')
-							: modCount === null
-								? t('instanceDetail.loading')
-								: t('instanceDetail.modsInstalledCount', { count: modCount })}
-					</span>
-				</div>
-				<ChevronRight size={14} class="quick-arrow" />
-			</button>
-		{/if}
-
-		<button type="button" class="quick-card" onclick={handleOpenFolder}>
-			<div class="quick-icon"><FolderOpen size={16} /></div>
-			<div class="quick-text">
-				<span class="quick-title">{t('instanceDetail.folder')}</span>
-				<span class="quick-sub">{t('instanceDetail.instanceFiles')}</span>
-			</div>
-			<ChevronRight size={14} class="quick-arrow" />
-		</button>
-
-		{#if !isServer}
-			<button
-				type="button"
-				class="quick-card"
-				onclick={handleCreateShortcut}
-				disabled={creatingShortcut}
-			>
-				<div class="quick-icon">
-					{#if creatingShortcut}<Loader2 size={16} class="spin" />{:else}<Rocket size={16} />{/if}
-				</div>
-				<div class="quick-text">
-					<span class="quick-title">{t('instanceDetail.createShortcut')}</span>
-					<span class="quick-sub">{shortcutStatus ?? t('instanceDetail.createShortcutHint')}</span>
-				</div>
-				<ChevronRight size={14} class="quick-arrow" />
-			</button>
-		{/if}
-	</div>
-
 	<div class="detail-workspace">
 		<nav class="tabs" aria-label={vr('technical')}>
-			<button
-				type="button"
-				class="tab-btn"
-				class:active={tab === 'details'}
-				onclick={() => (tab = 'details')}
-			>
-				{t('instanceDetail.tabs.details')}
-			</button>
-			{#if isServer}
-				{#if supportsPlugins}<button
-						type="button"
-						class="tab-btn"
-						class:active={tab === 'plugins'}
-						onclick={() => (tab = 'plugins')}
-					>
-						{t('serverInstance.tabPlugins')}
-					</button>{/if}
+			{#each tabs as item (item.id)}
+				{@const Icon = item.icon}
 				<button
-					type="button"
 					class="tab-btn"
-					class:active={tab === 'worlds'}
-					onclick={() => (tab = 'worlds')}
+					type="button"
+					class:active={tab === item.id}
+					aria-label={item.label}
+					title={item.label}
+					aria-current={tab === item.id ? 'page' : undefined}
+					onclick={() => changeTab(item.id)}
 				>
-					{t('serverInstance.tabWorlds')}
+					<Icon size={15} /><span>{item.label}</span>
 				</button>
-				<button
-					type="button"
-					class="tab-btn"
-					class:active={tab === 'files'}
-					onclick={() => (tab = 'files')}
-				>
-					{t('serverInstance.tabFiles')}
-				</button>
-				<button
-					type="button"
-					class="tab-btn"
-					class:active={tab === 'console'}
-					onclick={() => (tab = 'console')}
-				>
-					{t('serverInstance.tabConsole')}
-				</button>
-			{:else}
-				{#if !managed}<button
-						type="button"
-						class="tab-btn"
-						class:active={tab === 'mods'}
-						onclick={() => (tab = 'mods')}
-					>
-						{t('instanceDetail.tabs.mods')}
-					</button>{/if}
-				{#if shaderCompatible}<button
-						type="button"
-						class="tab-btn"
-						class:active={tab === 'shaders'}
-						onclick={() => (tab = 'shaders')}
-					>
-						{t('instanceDetail.tabs.shaders')}
-					</button>{/if}
-				<button
-					type="button"
-					class="tab-btn"
-					class:active={tab === 'resourcepacks'}
-					onclick={() => (tab = 'resourcepacks')}
-				>
-					{t('instanceDetail.tabs.resourcePacks')}
-				</button>
-				{#if !managed}<button
-						type="button"
-						class="tab-btn"
-						class:active={tab === 'modpacks'}
-						onclick={() => (tab = 'modpacks')}
-					>
-						{t('instanceDetail.tabs.modpacks')}
-					</button>{/if}
-				<button
-					type="button"
-					class="tab-btn"
-					class:active={tab === 'screenshots'}
-					onclick={() => (tab = 'screenshots')}
-				>
-					{t('instanceDetail.tabs.screenshots')}
-				</button>
-			{/if}
-			{#if !isServer}<button
-					type="button"
-					class="tab-btn"
-					class:active={tab === 'worlds'}
-					onclick={() => (tab = 'worlds')}>{t('serverInstance.tabWorlds')}</button
-				>{/if}
-			<button
-				type="button"
-				class="tab-btn"
-				class:active={tab === 'backups'}
-				onclick={() => (tab = 'backups')}>{vr('backups')}</button
-			>
-			<button
-				class="tab-btn"
-				class:active={tab === 'settings'}
-				type="button"
-				aria-current={tab === 'settings' ? 'page' : undefined}
-				onclick={() => (tab = 'settings')}
-			>
-				{tr('Configuración', 'Settings')}
-			</button>
+			{/each}
 		</nav>
-
-		<div class="tab-content">
+		<div class="tab-content" bind:this={content}>
 			{#if tab === 'details'}
 				{#if managed}<ManagedClientPanel
 						{instance}
@@ -900,24 +812,42 @@
 				{#if !isServer}
 					<div class="instance-overview">
 						<section class="ram-section">
-							<h3>{tr('Versión y loader', 'Version and loader')}</h3>
-							<p>Minecraft {instance.mc_version} · {instanceEdition(instance)}</p>
+							<h3><Blocks size={16} />{tr('Instalación', 'Installation')}</h3>
+							<strong>{instanceDisplayName(instance)}</strong>
+							<p>
+								Minecraft {instance.mc_version} · {managed
+									? instanceEdition(instance)
+									: loaderMeta.label}
+								{#if !managed && instance.loader_version}
+									{instance.loader_version}{/if}
+							</p>
 						</section>
 						<section class="ram-section">
-							<h3>{tr('Actividad', 'Activity')}</h3>
-							<p>{lastPlayedLabel}</p>
-							{#if playTimeLabel}<p>{t('instanceDetail.playTimeTitle')} · {playTimeLabel}</p>{/if}
+							<h3><Timer size={16} />{tr('Tiempo de juego', 'Play time')}</h3>
+							<strong>{playTimeLabel ?? tr('Menos de 1 min', 'Under 1 min')}</strong>
+							<p>
+								{gameSession.running.some((item) => item.name === instance.name)
+									? vr('running')
+									: vr('stopped')}
+							</p>
+						</section>
+						<section class="ram-section">
+							<h3><Clock size={16} />{tr('Última partida', 'Last played')}</h3>
+							<strong>{lastPlayedLabel}</strong>
+							{#if instance.last_played}<p>
+									{new Date(instance.last_played * 1000).toLocaleString()}
+								</p>{/if}
 						</section>
 					</div>
+					<InstanceActivity name={instance.name} />
 				{/if}
-
 				{#if isServer}
 					<ServerDashboard
 						{instance}
 						running={serverRunning}
 						connection={connectionInfo}
-						onConsole={() => (tab = 'console')}
-						onFiles={() => (tab = 'files')}
+						onConsole={() => changeTab('console')}
+						onFiles={() => changeTab('files')}
 					/>
 					<p class="hint">
 						{tr(
@@ -1018,6 +948,69 @@
 						{/if}
 					</section>
 				{/if}
+				<div class="quick-actions">
+					{#if supportsPlugins}
+						<button type="button" class="quick-card" onclick={() => changeTab('plugins')}>
+							<div class="quick-icon"><Puzzle size={16} /></div>
+							<div class="quick-text">
+								<span class="quick-title">{t('serverInstance.tabPlugins')}</span>
+								<span class="quick-sub">
+									{instance.server_type === 'vanilla'
+										? t('pluginsPanel.vanillaHint')
+										: instance.server_build}
+								</span>
+							</div>
+							<ChevronRight size={14} class="quick-arrow" />
+						</button>
+					{:else if !managed && !isServer}
+						<button type="button" class="quick-card" onclick={() => changeTab('mods')}>
+							<div class="quick-icon"><Puzzle size={16} /></div>
+							<div class="quick-text">
+								<span class="quick-title">{t('instanceDetail.tabs.mods')}</span>
+								<span class="quick-sub">
+									{instance.loader === 'vanilla'
+										? t('instanceDetail.modsNotSupportedVanilla')
+										: modCount === null
+											? t('instanceDetail.loading')
+											: t('instanceDetail.modsInstalledCount', { count: modCount })}
+								</span>
+							</div>
+							<ChevronRight size={14} class="quick-arrow" />
+						</button>
+					{/if}
+
+					<button type="button" class="quick-card" onclick={handleOpenFolder}>
+						<div class="quick-icon"><FolderOpen size={16} /></div>
+						<div class="quick-text">
+							<span class="quick-title">{t('instanceDetail.folder')}</span>
+							<span class="quick-sub">{t('instanceDetail.instanceFiles')}</span>
+						</div>
+						<ChevronRight size={14} class="quick-arrow" />
+					</button>
+
+					{#if !isServer}
+						<button
+							type="button"
+							class="quick-card"
+							onclick={handleCreateShortcut}
+							disabled={creatingShortcut}
+						>
+							<div class="quick-icon">
+								{#if creatingShortcut}<Loader2 size={16} class="spin" />{:else}<Rocket
+										size={16}
+									/>{/if}
+							</div>
+							<div class="quick-text">
+								<span class="quick-title">{t('instanceDetail.createShortcut')}</span>
+								<span class="quick-sub"
+									>{shortcutStatus ?? t('instanceDetail.createShortcutHint')}</span
+								>
+							</div>
+							<ChevronRight size={14} class="quick-arrow" />
+						</button>
+					{/if}
+				</div>
+
 				{#if preparation}<p role="status" class="hint">
 						{tr(
 							'Instancia en preparación. Consulta Actividades para ver el estado.',
@@ -1028,75 +1021,115 @@
 						>{tr('Ver Actividades', 'View Activities')}</button
 					>{/if}
 			{:else if tab === 'settings'}
-				<section class="ram-section instance-configuration">
-					<h3>{tr('Información de la instancia', 'Instance information')}</h3>
-					<dl>
-						<div>
-							<dt>{tr('Nombre', 'Name')}</dt>
-							<dd>{instance.name}</dd>
+				<div class="instance-settings">
+					{#if !isServer}
+						<nav aria-label={tr('Ajustes de instancia', 'Instance settings')}>
+							{#each [{ key: 'general', label: 'General' }, { key: 'version', label: tr('Versiones', 'Versions') }, ...(advanced ? [{ key: 'memory', label: tr('Memoria', 'Memory') }] : []), { key: 'appearance', label: tr('Apariencia', 'Appearance') }] as link (link.key)}
+								<button
+									type="button"
+									onclick={() =>
+										content
+											?.querySelector('[data-instance-section="' + link.key + '"]')
+											?.scrollIntoView({ block: 'start' })}>{link.label}</button
+								>
+							{/each}
+						</nav>
+					{/if}
+					<div class="instance-settings-body">
+						<div class="settings-grid">
+							<section class="ram-section instance-configuration" data-instance-section="general">
+								<h3>{tr('General', 'General')}</h3>
+								<dl>
+									<div>
+										<dt>{tr('Nombre', 'Name')}</dt>
+										<dd>
+											<button type="button" class="vr-control" onclick={() => (editingName = true)}
+												>{instanceDisplayName(instance)} <Pencil size={13} /></button
+											>
+										</dd>
+									</div>
+									<div data-instance-section="version">
+										<dt>Minecraft</dt>
+										<dd>{instance.mc_version}</dd>
+									</div>
+									<div>
+										<dt>{isServer ? tr('Servidor', 'Server') : 'Loader'}</dt>
+										<dd>
+											{managed ? instanceEdition(instance) : loaderMeta.label}
+											{#if !managed && instance.loader_version && !isServer}
+												· {instance.loader_version}{/if}
+										</dd>
+									</div>
+									<div>
+										<dt>{tr('Archivos', 'Files')}</dt>
+										<dd>
+											<button type="button" class="vr-control" onclick={handleOpenFolder}
+												><FolderOpen size={14} />{t('instanceDetail.folder')}</button
+											>
+										</dd>
+									</div>
+								</dl>
+							</section>
+							{#if isServer}<ServerProperties
+									bind:this={propertyEditor}
+									name={instance.name}
+									running={serverRunning}
+								/>{/if}
+							{#if advanced}<section class="ram-section" data-instance-section="memory">
+									<span class="section-label">{t('instanceDetail.ram.sectionLabel')}</span>
+									<p class="hint">
+										{t('instanceDetail.ram.hint', {
+											recommended: ramRecommended
+												? t('instanceDetail.ram.recommendedSuffix', { mb: ramRecommended })
+												: ''
+										})}
+									</p>
+									<div class="ram-row">
+										<label>
+											{t('settings.ram.min')}
+											<input
+												type="number"
+												value={instance.min_memory ?? ''}
+												placeholder={t('instanceDetail.ram.globalPlaceholder')}
+												min="512"
+												step="256"
+												onchange={(e) => {
+													const v = e.currentTarget.valueAsNumber;
+													setMemory(Number.isNaN(v) ? null : v, instance.max_memory);
+												}}
+											/>
+										</label>
+										<label>
+											{t('settings.ram.max')}
+											<input
+												type="number"
+												value={instance.max_memory ?? ''}
+												placeholder={t('instanceDetail.ram.globalPlaceholder')}
+												min="512"
+												step="256"
+												onchange={(e) => {
+													const v = e.currentTarget.valueAsNumber;
+													setMemory(instance.min_memory, Number.isNaN(v) ? null : v);
+												}}
+											/>
+										</label>
+									</div>
+								</section>{/if}
 						</div>
-						<div>
-							<dt>Minecraft</dt>
-							<dd>{instance.mc_version}</dd>
-						</div>
-						<div>
-							<dt>Loader</dt>
-							<dd>{instanceEdition(instance)}</dd>
-						</div>
-					</dl>
-				</section>
-
-				{#if advanced}<section class="ram-section">
-						<span class="section-label">{t('instanceDetail.ram.sectionLabel')}</span>
-						<p class="hint">
-							{t('instanceDetail.ram.hint', {
-								recommended: ramRecommended
-									? t('instanceDetail.ram.recommendedSuffix', { mb: ramRecommended })
-									: ''
-							})}
-						</p>
-						<div class="ram-row">
-							<label>
-								{t('settings.ram.min')}
-								<input
-									type="number"
-									value={instance.min_memory ?? ''}
-									placeholder={t('instanceDetail.ram.globalPlaceholder')}
-									min="512"
-									step="256"
-									onchange={(e) => {
-										const v = e.currentTarget.valueAsNumber;
-										setMemory(Number.isNaN(v) ? null : v, instance.max_memory);
-									}}
-								/>
-							</label>
-							<label>
-								{t('settings.ram.max')}
-								<input
-									type="number"
-									value={instance.max_memory ?? ''}
-									placeholder={t('instanceDetail.ram.globalPlaceholder')}
-									min="512"
-									step="256"
-									onchange={(e) => {
-										const v = e.currentTarget.valueAsNumber;
-										setMemory(instance.min_memory, Number.isNaN(v) ? null : v);
-									}}
-								/>
-							</label>
-						</div>
-					</section>{/if}
-
-				<InstanceAppearance id={instance.uuid} />
+						<div data-instance-section="appearance"><InstanceAppearance id={instance.uuid} /></div>
+					</div>
+				</div>
 			{:else if tab === 'backups'}
-				<section class="ram-section">
-					<h3>{tr('Respaldo de la instancia', 'Instance backup')}</h3>
-					<p class="hint">
-						{tr(
-							'Guarda una copia privada de la instancia y sus archivos locales.',
-							'Keep a private copy of this instance and its local files.'
-						)}
-					</p>
+				<section class="ram-section backup-actions">
+					<div>
+						<h3>{tr('Respaldo de la instancia', 'Instance backup')}</h3>
+						<p class="hint">
+							{tr(
+								'Guarda una copia privada de la instancia y sus archivos locales.',
+								'Keep a private copy of this instance and its local files.'
+							)}
+						</p>
+					</div>
 					<button
 						type="button"
 						class="vr-control"
@@ -1110,7 +1143,27 @@
 							: tr('Crear respaldo de instancia', 'Back up instance')}</button
 					>
 				</section>
-				{#if !isServer}<WorldBackups {instance} />{/if}
+				{#if !isServer}
+					<WorldBackups {instance} />
+				{:else}
+					<button
+						type="button"
+						class="quick-card backup-worlds"
+						onclick={() => changeTab('worlds')}
+					>
+						<Globe size={19} />
+						<span class="quick-text">
+							<strong>{tr('Copias por mundo', 'Per-world backups')}</strong>
+							<span
+								>{tr(
+									'Elige un mundo para consultar o restaurar sus copias.',
+									'Choose a world to browse or restore its backups.'
+								)}</span
+							>
+						</span>
+						<ChevronRight size={15} />
+					</button>
+				{/if}
 			{:else if tab === 'mods' && !managed}
 				<ModsPanel {instance} />
 			{:else if tab === 'shaders' && shaderCompatible}
@@ -1126,7 +1179,7 @@
 			{:else if tab === 'worlds'}
 				<ServerWorlds {instance} />
 			{:else if tab === 'files'}
-				<ServerFileManager {instance} />
+				<ServerFileManager bind:this={fileEditor} {instance} />
 			{:else if tab === 'console'}
 				<ServerConsole {instance} />
 			{/if}
@@ -1208,31 +1261,23 @@
 	}
 
 	.instance-detail {
-		padding: 32px 32px 0;
 		display: flex;
 		flex-direction: column;
-		gap: 18px;
+		gap: 10px;
 		height: 100%;
-		/* El hero, el aviso de error, las quick-actions y la barra de
-		   pestañas quedan SIEMPRE visibles, sin scroll propio — solo
-		   .tab-content (el contenido de la pestaña activa) scrollea, en su
-		   propio contenedor acotado. Antes esto era overflow-y:auto acá +
-		   position:sticky en .tabs, pero .instance-detail vive dentro de
-		   .main-content (+page.svelte), que TAMBIÉN tiene overflow-y:auto —
-		   con dos ancestros con overflow ambiguos así, sticky terminaba
-		   ANCLÁNDOSE AL SCROLL EQUIVOCADO y las pestañas se perdían igual
-		   al entrar a Descargar. Separar el scroll a un hijo explícito
-		   saca esa ambigüedad de raíz. */
+		padding: clamp(10px, 1.25vw, 20px);
 		overflow: hidden;
+		background: var(--surface-workspace);
+		border: 1px solid var(--border);
+		border-radius: var(--border-radius);
 	}
-
 	.tab-content {
-		flex: 1;
 		min-height: 0;
-		overflow-y: auto;
-		padding-bottom: 32px;
+		min-width: 0;
+		overflow: auto;
+		scrollbar-gutter: stable;
+		padding: 0 5px 8px 0;
 	}
-
 	.hero {
 		position: relative;
 		display: flex;
@@ -1657,130 +1702,215 @@
 		}
 	}
 
-	.instance-detail {
-		padding: 22px 28px 0;
-		gap: 16px;
-		max-width: 1600px;
-		margin: 0 auto;
+	.instance-detail .hero {
+		min-height: 0;
+		padding: 14px 18px;
+		gap: 14px;
+		background: linear-gradient(
+			112deg,
+			color-mix(in srgb, var(--accent) 16%, var(--surface-card)),
+			var(--surface-card) 70%
+		);
 	}
-	.detail-back {
-		display: block;
-		width: fit-content;
-		flex-shrink: 0;
-		padding: 4px 0;
-		background: none;
-		border: 0;
-		color: var(--text-secondary);
-		font-size: var(--text-small);
+	.instance-detail .hero::after {
+		content: none;
 	}
-	.hero {
-		min-height: 156px;
-		padding: 26px;
-		background:
-			radial-gradient(
-				ellipse at 90% 15%,
-				color-mix(in srgb, var(--accent) 13%, transparent),
-				transparent 65%
-			),
-			var(--surface-card);
-	}
-	.hero.with-art {
-		background-image: linear-gradient(90deg, #091019e8, #091019a0), var(--instance-art);
+	.instance-detail .hero.with-art {
+		background-image:
+			linear-gradient(95deg, #101625f7, #081424ad 55%, #14172b96), var(--instance-art);
 		background-size: cover;
 		background-position: var(--instance-art-position, center);
 		color: white;
 	}
-	.hero.with-art :global(h2),
-	.hero.with-art .stat-chip {
+	.hero.with-art h2,
+	.hero.with-art .icon-btn {
 		color: white;
 	}
+	.hero.with-art .stat-chip,
+	.hero.with-art .loader-badge {
+		color: #eef5ff;
+		background: #0c1220c7;
+		border: 1px solid #ffffff35;
+	}
+	.hero.with-art .stat-chip.online {
+		color: #7cf3bd;
+	}
 	.hero-info h2 {
-		font-size: clamp(1.5rem, 2.4vw, 2.4rem);
-		letter-spacing: -0.04em;
-		overflow-wrap: anywhere;
+		font-size: clamp(18px, 1.9vw, 26px);
+		letter-spacing: -0.02em;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.name-edit input {
+		min-width: 0;
+		width: min(100%, 340px);
+	}
+	.hero .hero-icon {
+		width: 56px;
+		height: 56px;
+	}
+	.hero .play-btn {
+		padding: 10px 24px;
+		font-size: 14px;
+		text-transform: none;
+		letter-spacing: normal;
+	}
+	.manage-trigger {
+		min-height: 36px;
+	}
+	.manage-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+	.manage-actions .icon-btn {
+		gap: 6px;
+		width: auto;
+		height: auto;
+		padding: 8px 12px;
+		background: var(--surface-interactive);
+		color: var(--text-primary);
+		font-size: var(--text-small);
+	}
+	.manage-actions .danger {
+		color: var(--color-error);
+		margin-left: auto;
+	}
+	:global(html[data-theme]) .instance-detail .detail-workspace {
+		padding: 0;
+		background: transparent;
 	}
 	.detail-workspace {
 		display: grid;
-		grid-template-columns: 150px minmax(0, 1fr);
-		gap: 24px;
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: auto minmax(0, 1fr);
+		gap: 14px;
 		flex: 1;
 		min-height: 0;
+		min-width: 0;
 	}
 	.detail-workspace .tabs {
-		flex-direction: column;
-		gap: 5px;
-		border-bottom: 0;
-		border-right: 1px solid var(--border);
-		/* Aire en los 4 lados: con overflow:auto el borde/fondo redondeado
-		 * del tab activo quedaba pegado (y recortado) contra el contenedor. */
-		padding: 4px 14px 4px 4px;
-		overflow-y: auto;
-		overflow-x: hidden;
-		scrollbar-width: thin;
+		padding: 5px;
+		gap: 4px;
+		background: var(--bg-input);
+		border: 1px solid var(--border);
+		border-radius: var(--border-radius-sm);
+		flex-wrap: wrap;
 	}
 	.detail-workspace .tab-btn {
-		padding: 12px;
+		display: inline-flex;
+		flex: 1 0 auto;
+		align-items: center;
+		justify-content: center;
+		gap: 6px;
+		padding: 8px;
 		margin: 0;
 		border: 1px solid transparent;
 		border-radius: var(--border-radius-sm);
+		font-size: 12px;
+	}
+	.detail-workspace .tab-btn:hover,
+	.manage-actions .icon-btn:hover {
+		background: var(--surface-interactive);
+		border-color: var(--accent);
+	}
+	.instance-detail .detail-workspace .tab-btn.active {
+		background: var(--accent);
+		color: var(--accent-text);
+		border-color: var(--accent);
+	}
+	.instance-overview {
+		grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 1fr));
+		margin-block: 0 12px;
+	}
+	.instance-overview h3,
+	.ram-section h3 {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		font-size: 14px;
+		color: var(--text-secondary);
+	}
+	.instance-overview strong {
+		display: block;
+		font-size: clamp(18px, 1.6vw, 24px);
+		margin-block: 18px 8px;
+		overflow-wrap: anywhere;
+	}
+	.instance-overview p,
+	.instance-configuration dl,
+	.backup-worlds span span {
 		font-size: var(--text-small);
-		text-align: left;
-		white-space: normal;
-	}
-	.detail-workspace .tab-btn.active {
-		color: var(--accent);
-		background: color-mix(in srgb, var(--accent) 10%, transparent);
-		border-color: color-mix(in srgb, var(--accent) 20%, transparent);
-	}
-	.detail-workspace .tab-content {
-		min-width: 0;
-	}
-	.server-detail .hero {
-		border-left: 3px solid var(--accent);
-		min-height: 140px;
+		color: var(--text-secondary);
 	}
 	.quick-actions {
-		gap: 10px;
+		grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
 	}
-	.quick-title {
-		font-size: var(--text-small);
+	.quick-card {
+		min-width: 0;
 	}
-	.quick-sub {
-		font-size: var(--text-caption);
+	.settings-grid {
+		display: grid;
+		gap: 12px;
+		grid-template-columns: repeat(auto-fit, minmax(min(365px, 100%), 1fr));
 	}
-	@media (max-width: 960px) {
-		.instance-detail {
-			padding: 16px 18px 0;
-			gap: 12px;
-		}
-		.hero {
-			min-height: 132px;
-			padding: 18px;
-			gap: 14px;
-		}
-		.detail-workspace {
-			grid-template-columns: 120px minmax(0, 1fr);
-			gap: 14px;
-		}
-		.detail-workspace .tabs {
-			padding: 4px 10px 4px 4px;
-		}
-		.detail-workspace .tab-btn {
-			padding: 10px 8px;
-			font-size: 12px;
-		}
-		.hero-info h2 {
-			font-size: 1.5rem;
-		}
-		.quick-actions {
-			gap: 6px;
-		}
-		.hero-icon {
-			width: 52px;
-			height: 52px;
+	.settings-grid .ram-section {
+		min-width: 0;
+	}
+	.settings-grid .ram-row {
+		flex-wrap: wrap;
+	}
+	.settings-grid .ram-row :is(input, label) {
+		min-width: 0;
+	}
+	.settings-grid .ram-row input {
+		width: 100%;
+	}
+	.instance-configuration dl div {
+		align-items: center;
+	}
+	.instance-configuration dd {
+		max-width: 100%;
+	}
+	.instance-configuration dd button {
+		max-width: 100%;
+		white-space: normal;
+	}
+	.backup-actions {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 12px;
+		margin-bottom: 12px;
+	}
+	.backup-actions .hint {
+		margin-bottom: 0;
+	}
+	.backup-worlds {
+		width: 100%;
+	}
+	:global(html[data-visual='pixel'])
+		.instance-detail
+		:is(.stat-chip, .loader-badge, .tabs, .connection-section) {
+		border-radius: 0;
+		clip-path: var(--pixel-cut);
+	}
+	@media (max-width: 980px) {
+		.detail-workspace .tab-btn:not(.active) span {
+			display: none;
 		}
 		.hero .play-btn {
-			padding: 12px 18px;
+			padding: 10px 14px;
+		}
+		.instance-detail .hero {
+			padding: 10px;
+			gap: 10px;
+		}
+		.hero .hero-icon {
+			width: 48px;
+			height: 48px;
 		}
 	}
 </style>

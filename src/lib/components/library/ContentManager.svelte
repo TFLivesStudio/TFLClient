@@ -33,6 +33,7 @@
 	import { favoriteMods, isFavoriteMod, toggleFavoriteMod } from '$lib/state/modFavorites.svelte';
 	import { createContentExplorer, errorMessageKey } from '$lib/state/contentExplorer.svelte';
 	import { openContentExplorer } from '$lib/state/uiState.svelte';
+	import { tr } from '$lib/i18n/experience';
 	import { t } from '$lib/i18n/index.svelte';
 	import {
 		Search,
@@ -216,17 +217,25 @@
 		[...new Set(installed.flatMap((i) => i.categories))].sort()
 	);
 
-	const installedFiltered = $derived(
-		manageSelectedCategories.size === 0
-			? installed
-			: installed.filter((i) => i.categories.some((c) => manageSelectedCategories.has(c)))
-	);
+	let installedQuery = $state('');
+	const installedFiltered = $derived.by(() => {
+		const query = installedQuery.trim().toLowerCase();
+		return installed.filter(
+			(item) =>
+				(!query ||
+					(item.title ?? '').toLowerCase().includes(query) ||
+					item.filename.toLowerCase().includes(query)) &&
+				(!manageSelectedCategories.size ||
+					item.categories.some((category) => manageSelectedCategories.has(category)))
+		);
+	});
 
 	function toggleManageCategory(cat: string) {
 		const next = new Set(manageSelectedCategories);
 		if (next.has(cat)) next.delete(cat);
 		else next.add(cat);
 		manageSelectedCategories = next;
+		selected = new Set();
 	}
 
 	let selected = $state<Set<string>>(new Set());
@@ -526,6 +535,21 @@
 		>
 			{t('contentManager.downloadTab')}
 		</button>
+		{#if subtab === 'manage'}
+			<div class="search-row installed-search" data-search-control>
+				<Search size={14} class="search-icon" />
+				<input
+					type="search"
+					value={installedQuery}
+					oninput={(e) => {
+						installedQuery = e.currentTarget.value;
+						selected = new Set();
+					}}
+					aria-label={tr('Buscar instalados', 'Search installed')}
+					placeholder={tr('Buscar instalados…', 'Search installed…')}
+				/>
+			</div>
+		{/if}
 	</div>
 
 	{#if subtab === 'manage'}
@@ -867,25 +891,27 @@
 						>{t('contentManager.results')}</span
 					>{/if}
 				{#each explorer.results as item (item.project_id)}
-					<ContentResultRow
-						{item}
-						installed={installedProjectIds.has(item.project_id)}
-						installing={explorer.pendingIds.includes(item.project_id)}
-						showFavorite={kind === 'mod'}
-						isFavorite={isFavoriteMod(item.project_id)}
-						versionsOpen={explorer.openVersionsFor === item.project_id}
-						versionOptions={explorer.versionOptions}
-						loadingVersions={explorer.loadingVersions}
-						onInstall={(versionId) => handleInstall(item.project_id, versionId)}
-						onToggleFavorite={() =>
-							toggleFavoriteMod({
-								projectId: item.project_id,
-								title: item.title,
-								iconUrl: item.icon_url
-							})}
-						onToggleVersions={() => explorer.toggleVersions(item.project_id)}
-						onOpenDetail={() => explorer.openDetail(item.project_id, item)}
-					/>
+					<div class="result-group">
+						<ContentResultRow
+							{item}
+							installed={installedProjectIds.has(item.project_id)}
+							installing={explorer.pendingIds.includes(item.project_id)}
+							showFavorite={kind === 'mod'}
+							isFavorite={isFavoriteMod(item.project_id)}
+							versionsOpen={explorer.openVersionsFor === item.project_id}
+							versionOptions={explorer.versionOptions}
+							loadingVersions={explorer.loadingVersions}
+							onInstall={(versionId) => handleInstall(item.project_id, versionId)}
+							onToggleFavorite={() =>
+								toggleFavoriteMod({
+									projectId: item.project_id,
+									title: item.title,
+									iconUrl: item.icon_url
+								})}
+							onToggleVersions={() => explorer.toggleVersions(item.project_id)}
+							onOpenDetail={() => explorer.openDetail(item.project_id, item)}
+						/>
+					</div>
 				{/each}
 			</div>
 			{#if explorer.totalHits > explorer.limit}
@@ -1337,9 +1363,30 @@
 	}
 
 	.results {
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(440px, 100%), 1fr));
+		gap: 8px;
+	}
+	.results .section-label {
+		grid-column: 1/-1;
+	}
+	.result-group {
+		min-width: 0;
+	}
+	.subtabs .installed-search {
+		width: min(42%, 390px);
+		margin-left: auto;
+		min-width: 0;
+	}
+	.manage-toolbar {
+		flex-wrap: wrap;
+	}
+	:global(html[data-visual='pixel']) .results :global(.result-row) {
+		border-radius: 0;
+		clip-path: var(--pixel-cut);
+		box-shadow:
+			inset 0 1px var(--pixel-highlight),
+			inset 0 -2px var(--pixel-shade);
 	}
 
 	.mod-card {

@@ -154,8 +154,12 @@ pub async fn create(
     kind: ServerType,
     port: Option<u16>,
     accept_eula: bool,
+    max_memory: Option<u32>,
 ) -> Result<InstanceData, String> {
     let _maintenance = super::maintenance::operation()?;
+    if max_memory.is_some_and(|limit| limit < 512) {
+        return Err("La memoria del servidor debe ser de al menos 512 MB".into());
+    }
     if version.is_empty()
         || version.len() > 48
         || !version
@@ -201,6 +205,11 @@ pub async fn create(
         error: None,
     };
     let result = async {
+        if let Some(limit) = max_memory {
+            data.max_memory = Some(limit);
+            data.min_memory = Some(limit.min(1024));
+            data.save().await.map_err(|error| error.to_string())?;
+        }
         server_ports::write_reservation(&data.dir(), port).await?;
         if accept_eula {
             tokio::fs::write(

@@ -1,38 +1,53 @@
-import { type ReactNode } from 'react';
-import {
-	Dialog,
-	DialogBackdrop,
-	DialogPanel,
-	DialogTitle,
-	Tab,
-	TabGroup,
-	TabList,
-	TabPanel,
-	TabPanels
-} from '@headlessui/react';
-import { Boxes, Package, SlidersHorizontal, X } from 'lucide-react';
+import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from '@headlessui/react';
+import { Boxes, ChevronRight, FolderInput, Package, SlidersHorizontal, X } from 'lucide-react';
 import { tr } from '$lib/i18n/experience';
-import { closeModal } from '$lib/state/uiState.svelte';
+import { closeModal, openModal } from '$lib/state/uiState.svelte';
+import './creation.css';
 
 const choices = [
-	['create', SlidersHorizontal, 'Personalizada', 'Custom'],
-	['modrinthModpacks', Package, 'Modpack', 'Modpack'],
-	['tflSelection', Boxes, 'TFL Selection', 'TFL Selection']
+	[
+		'create',
+		SlidersHorizontal,
+		'Personalizada',
+		'Custom instance',
+		'Elige Minecraft y el loader.',
+		'Pick Minecraft and a loader.'
+	],
+	[
+		'modrinthModpacks',
+		Package,
+		'Modpack',
+		'Modpack',
+		'Explora el catálogo de Modrinth.',
+		'Browse the Modrinth catalog.'
+	],
+	[
+		'tflSelection',
+		Boxes,
+		'TFL Selection',
+		'TFL Selection',
+		'Clientes preparados por TFL.',
+		'Clients curated by TFL.'
+	],
+	[
+		'importInstance',
+		FolderInput,
+		'Importar',
+		'Import',
+		'Desde otro launcher, carpeta, ZIP o .mrpack.',
+		'From another launcher, folder, ZIP or .mrpack.'
+	]
 ] as const;
 
-export function CreateClientDialog({
-	panels
-}: {
-	panels: Record<(typeof choices)[number][0], ReactNode>;
-}) {
+export function CreateClientDialog() {
 	const close = () => closeModal('createChooser');
 	return (
 		<Dialog open onClose={close} className="launcher-dialog">
 			<DialogBackdrop className="launcher-dialog-backdrop" />
 			<div className="launcher-dialog-position">
-				<DialogPanel className="launcher-dialog-panel">
+				<DialogPanel className="launcher-dialog-panel creation-chooser">
 					<header>
-						<DialogTitle>{tr('Crear instancia de cliente', 'Create client instance')}</DialogTitle>
+						<DialogTitle>{tr('Nueva instancia', 'New instance')}</DialogTitle>
 						<button
 							type="button"
 							className="vr-control"
@@ -42,26 +57,27 @@ export function CreateClientDialog({
 							<X size={18} />
 						</button>
 					</header>
-					<TabGroup manual>
-						<TabList
-							className="background-tabs"
-							aria-label={tr('Tipo de instancia', 'Instance type')}
-						>
-							{choices.map(([id, Icon, es, en]) => (
-								<Tab key={id}>
-									<Icon size={16} />
-									{tr(es, en)}
-								</Tab>
-							))}
-						</TabList>
-						<TabPanels>
-							{choices.map(([id]) => (
-								<TabPanel className="client-create-content" key={id} tabIndex={-1}>
-									{panels[id]}
-								</TabPanel>
-							))}
-						</TabPanels>
-					</TabGroup>
+					<div className="creation-options">
+						{choices.map(([id, Icon, es, en, descriptionEs, descriptionEn]) => (
+							<button
+								key={id}
+								type="button"
+								onClick={() => {
+									close();
+									openModal(id);
+								}}
+							>
+								<span className="creation-symbol">
+									<Icon size={21} />
+								</span>
+								<span>
+									<strong>{tr(es, en)}</strong>
+									<small>{tr(descriptionEs, descriptionEn)}</small>
+								</span>
+								<ChevronRight size={16} aria-hidden="true" />
+							</button>
+						))}
+					</div>
 				</DialogPanel>
 			</div>
 		</Dialog>

@@ -77,7 +77,11 @@ export function AppShell() {
 				<LegacyView component={Onboarding} props={{ onDone: handleOnboardingDone }} />
 			) : (
 				<div className="app-body">
-					<Rail current={state.selected ? null : state.section} />
+					<Rail
+						current={
+							state.selected ? (state.selected.server_type ? 'servers' : 'library') : state.section
+						}
+					/>
 					<main className="main-content" ref={main}>
 						{state.selected ? (
 							<LegacyView

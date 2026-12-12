@@ -22,6 +22,13 @@
 		flex-shrink: 0;
 		min-width: 0;
 	}
+	.console-layout .charts-slot:empty {
+		display: none;
+	}
+	.console-layout:not(.side) .charts-slot {
+		max-height: 55%;
+		overflow: auto;
+	}
 	.bottom .charts-slot {
 		order: 2;
 	}

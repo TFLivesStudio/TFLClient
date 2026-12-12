@@ -84,6 +84,7 @@ test('canonical settings support beginner/intermediate/expert deep tasks in both
 		['IDIOMA', 'language'],
 		['color personalizado', 'accent'],
 		['react bits', 'background-animated'],
+		['eldervale', 'background-animated'],
 		['memoria', 'ram'],
 		['microsoft', 'account-microsoft'],
 		['jvm', 'jvm'],

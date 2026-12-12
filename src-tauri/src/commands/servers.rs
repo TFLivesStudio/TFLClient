@@ -122,10 +122,18 @@ pub async fn create_server_instance(
     server_type: String,
     port: Option<u16>,
     accept_eula: Option<bool>,
+    max_memory: Option<u32>,
 ) -> Result<InstanceData, String> {
     let kind = ServerType::parse(&server_type).ok_or("Tipo de servidor desconocido")?;
-    crate::services::server_tasks::create(name, mc_version, kind, port, accept_eula == Some(true))
-        .await
+    crate::services::server_tasks::create(
+        name,
+        mc_version,
+        kind,
+        port,
+        accept_eula == Some(true),
+        max_memory,
+    )
+    .await
 }
 
 #[command]

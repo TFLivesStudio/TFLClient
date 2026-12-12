@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { FolderOpen, Copy, Layers, GitBranch, CloudDownload, Globe2 } from 'lucide-svelte';
+	import { getSystemStatus } from '$lib/api';
+	import { writeText } from '@tauri-apps/plugin-clipboard-manager';
 	import RamWakeSlider from './RamWakeSlider.svelte';
 	import MicrosoftSignIn from '$lib/components/auth/MicrosoftSignIn.svelte';
 	import { authText, authError } from '$lib/i18n/auth';
@@ -69,6 +72,28 @@
 	import InfoTooltip from '$lib/components/ui/InfoTooltip.svelte';
 
 	let { onClose, workspace = false }: { onClose: () => void; workspace?: boolean } = $props();
+
+	let instancesPath = $state('');
+	let pathMessage = $state('');
+	onMount(() => {
+		let mounted = true;
+		void getSystemStatus()
+			.then((status) => {
+				if (mounted) instancesPath = status.instances_dir;
+			})
+			.catch(() => {});
+		return () => {
+			mounted = false;
+		};
+	});
+	async function copyPath() {
+		try {
+			await writeText(instancesPath);
+			pathMessage = tr('Ruta copiada', 'Path copied');
+		} catch {
+			pathMessage = tr('No se pudo copiar la ruta', 'Could not copy path');
+		}
+	}
 
 	let tab = $state<SettingsPage>('general');
 	const icons = {
@@ -375,18 +400,18 @@
 {#snippet content()}
 	<div class="panel-header">
 		<h2>{t('settings.title')}</h2>
-		<div
-			class="experience-switch"
-			role="group"
-			aria-label={tr('Modo del launcher', 'Launcher mode')}
-		>
-			{#each ['simple', 'advanced'] as mode (mode)}<button
-					type="button"
-					aria-pressed={experience.mode === mode}
-					disabled={experienceStatus.saving}
-					onclick={() => setExperienceMode(mode as 'simple' | 'advanced')}
-					>{mode === 'simple' ? 'Simple' : tr('Avanzado', 'Advanced')}</button
-				>{/each}
+		<div class="settings-mode">
+			<span>{formatVersion(__APP_VERSION__)}</span>
+			<button
+				type="button"
+				class="preference-switch"
+				role="switch"
+				aria-checked={experience.mode === 'advanced'}
+				disabled={experienceStatus.saving}
+				onclick={() => setExperienceMode(experience.mode === 'simple' ? 'advanced' : 'simple')}
+			>
+				{tr('Modo avanzado', 'Advanced mode')} <i></i>
+			</button>
 		</div>
 		{#if !workspace}<button
 				type="button"
@@ -463,9 +488,93 @@
 				<h3>{tr(...currentPage.label)}</h3>
 				{#if experience.mode === 'advanced'}<p>{tr(...currentPage.description)}</p>{/if}
 			</header>
-			{#if tab === 'general'}<SettingGroup id="language" hideHeading
-					><LanguagePicker /></SettingGroup
-				>
+			{#if tab === 'general'}
+				<SettingGroup id="language" hideHeading>
+					<div class="preference-row">
+						<Globe2 size={18} />
+						<strong>{tr('Idioma del launcher', 'Launcher language')}</strong>
+						<LanguagePicker />
+					</div>
+				</SettingGroup>
+				{#if instancesPath}
+					<div class="preference-row">
+						<FolderOpen size={18} />
+						<strong>{tr('Carpeta de instancias', 'Instances folder')}</strong>
+						<div class="preference-value">
+							<code title={instancesPath}>{instancesPath}</code>
+							<button
+								class="vr-control"
+								type="button"
+								aria-label={tr('Copiar ruta', 'Copy path')}
+								onclick={copyPath}><Copy size={14} /></button
+							>
+						</div>
+					</div>
+					{#if pathMessage}<small role="status">{pathMessage}</small>{/if}
+				{/if}
+				<div class="preference-row">
+					<Layers size={18} />
+					<div>
+						<strong>{tr('Instancias simultáneas', 'Concurrent instances')}</strong>
+						<p>
+							{tr(
+								'Pedir confirmación al abrir otra instancia con la misma cuenta.',
+								'Ask before opening another instance with the same account.'
+							)}
+						</p>
+					</div>
+					<button
+						class="preference-switch"
+						type="button"
+						aria-label={t('settings.multiInstance.label')}
+						role="switch"
+						aria-checked={!appState.settings?.multi_instance_warning_dismissed}
+						onclick={toggleMultiInstanceWarning}><i></i></button
+					>
+				</div>
+				{#if experience.mode === 'advanced'}
+					<div class="preference-row">
+						<GitBranch size={18} />
+						<div>
+							<strong>{tr('Canal de actualizaciones', 'Update channel')}</strong>
+							<p>{t('settings.updates.betaHint')}</p>
+						</div>
+						<div class="preference-value">
+							{#each [false, true] as beta (beta)}
+								<button
+									class="vr-control"
+									type="button"
+									aria-pressed={!!appState.settings?.beta_updates === beta}
+									onclick={() => {
+										if (!!appState.settings?.beta_updates !== beta) void toggleBetaUpdates();
+									}}
+								>
+									{beta ? 'Beta' : tr('Estable', 'Stable')}
+								</button>
+							{/each}
+						</div>
+					</div>
+					<div class="preference-row">
+						<CloudDownload size={18} />
+						<div>
+							<strong>{tr('Descarga automática', 'Automatic download')}</strong>
+							<p>
+								{tr(
+									'Descargar las actualizaciones disponibles en segundo plano.',
+									'Download available updates in the background.'
+								)}
+							</p>
+						</div>
+						<button
+							class="preference-switch"
+							type="button"
+							aria-label={tr('Descarga automática', 'Automatic download')}
+							role="switch"
+							aria-checked={!!appState.settings?.auto_updates}
+							onclick={toggleAutoUpdates}><i></i></button
+						>
+					</div>
+				{/if}
 			{:else if tab === 'appearance'}<AppearanceSettings
 					onTheme={setTheme}
 					onSurface={applySurface}
@@ -796,30 +905,6 @@
 {/if}
 
 <style>
-	.experience-switch {
-		display: flex;
-		gap: 2px;
-		margin-inline-start: auto;
-		padding: 3px;
-		border: 1px solid var(--border);
-		border-radius: var(--border-radius-sm);
-	}
-	.experience-switch button {
-		padding: 6px 9px;
-		color: var(--text-secondary);
-		border: 0;
-		border-radius: 4px;
-		background: transparent;
-		font-size: 12px;
-	}
-	.experience-switch button[aria-pressed='true'] {
-		background: var(--accent);
-		color: var(--accent-text);
-	}
-	.experience-switch button:focus-visible {
-		outline: 2px solid var(--accent);
-		outline-offset: 3px;
-	}
 	.settings-search {
 		display: flex;
 		align-items: center;
@@ -971,12 +1056,6 @@
 		font-weight: 400;
 		color: var(--text-muted);
 		letter-spacing: 0;
-	}
-
-	.row {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 8px;
 	}
 
 	.choice {

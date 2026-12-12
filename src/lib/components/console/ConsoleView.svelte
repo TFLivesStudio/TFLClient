@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { writeText } from '@tauri-apps/plugin-clipboard-manager';
-	import { Settings2, Copy, X } from 'lucide-svelte';
+	import { tr } from '$lib/i18n/experience';
+	import { ChartLine, Settings2, Copy, X } from 'lucide-svelte';
 	import { w } from '$lib/i18n/workbench';
 	import { severity, type ConsoleReading, type Severity } from '$lib/console/model';
 	import { consolePrefs as p, watchConsole } from '$lib/console/preferences.svelte';
@@ -16,15 +17,18 @@
 		instanceName,
 		readStats,
 		running = true,
+		compact = false,
 		lines,
 		empty
 	}: {
 		instanceName: string;
 		readStats: () => Promise<ConsoleReading | null>;
 		running?: boolean;
+		compact?: boolean;
 		lines: { stream: string; line: string }[];
 		empty: string;
 	} = $props();
+	let expanded = $state(false);
 	let query = $state(''),
 		level = $state('all'),
 		customize = $state(false),
@@ -84,7 +88,13 @@
 			><option value="all">{w('all')}</option>{#each levels as l (l)}<option value={l}
 					>{w(l)}</option
 				>{/each}</select
-		><button type="button" onclick={copy} title={w(copyState)} aria-label={w(copyState)}
+		>{#if compact}<button
+				type="button"
+				aria-pressed={expanded}
+				aria-label={tr('Mostrar gráficas', 'Show graphs')}
+				title={tr('Mostrar gráficas', 'Show graphs')}
+				onclick={() => (expanded = !expanded)}><ChartLine size={15} /></button
+			>{/if}<button type="button" onclick={copy} title={w(copyState)} aria-label={w(copyState)}
 			><Copy size={15} /></button
 		><button
 			type="button"
@@ -94,13 +104,13 @@
 		>
 	</div>
 	<ConsoleLayout dock={p.dock}
-		>{#snippet charts()}<ProcessCharts
-				{instanceName}
-				{readStats}
-				{running}
-				{mode}
-				onMode={(value) => (observedMode = value)}
-			/>{/snippet}{#snippet log()}
+		>{#snippet charts()}{#if !compact || expanded}<ProcessCharts
+					{instanceName}
+					{readStats}
+					{running}
+					{mode}
+					onMode={(value) => (observedMode = value)}
+				/>{/if}{/snippet}{#snippet log()}
 			<LogBlock {p} {shown} total={lines.length} {empty} bind:element={logEl} onScroll={scroll} />
 			<label class="follow"
 				><input type="checkbox" bind:checked={follow} />{w('follow')}<small

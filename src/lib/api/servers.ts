@@ -20,9 +20,17 @@ export const createServerInstance = (
 	mcVersion: string,
 	serverType: ServerType,
 	port: number | null = null,
-	acceptEula = false
+	acceptEula = false,
+	maxMemory: number | null = null
 ) =>
-	invoke<InstanceData>('create_server_instance', { name, mcVersion, serverType, port, acceptEula });
+	invoke<InstanceData>('create_server_instance', {
+		name,
+		mcVersion,
+		serverType,
+		port,
+		acceptEula,
+		maxMemory
+	});
 export const acceptServerEula = (instanceName: string) =>
 	invoke<void>('accept_server_eula', { instanceName });
 export const exportServer = (instanceName: string) =>

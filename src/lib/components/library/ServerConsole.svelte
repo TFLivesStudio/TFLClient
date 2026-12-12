@@ -63,6 +63,7 @@
 
 <div class="console">
 	<ConsoleView
+		compact
 		instanceName={instance.name}
 		{readStats}
 		{running}
@@ -99,7 +100,7 @@
 				disabled={!running || !command.trim()}
 				aria-label={t('serverConsole.send')}
 			>
-				<Send size={14} />
+				<Send size={14} />{t('serverConsole.send')}
 			</button>
 		</form>
 	{/if}
@@ -110,7 +111,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 8px;
-		height: min(680px, calc(100vh - 230px));
+		height: 100%;
 		min-height: 300px;
 	}
 
@@ -138,7 +139,8 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		width: 38px;
+		padding-inline: 14px;
+		gap: 8px;
 		flex-shrink: 0;
 		border-radius: var(--border-radius-sm);
 		border: 1px solid var(--border);

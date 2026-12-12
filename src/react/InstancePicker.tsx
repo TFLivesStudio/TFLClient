@@ -1,5 +1,5 @@
 import { Listbox, ListboxButton, ListboxOption, ListboxOptions } from '@headlessui/react';
-import { Check, ChevronDown, SlidersHorizontal } from 'lucide-react';
+import { Check, ArrowLeftRight } from 'lucide-react';
 import { tr } from '$lib/i18n/experience';
 import { instanceDisplayName, instanceEdition } from '$lib/selection-identity';
 import type { InstanceData } from '$lib/types/types';
@@ -18,8 +18,7 @@ export function InstancePicker({
 	return (
 		<Listbox value={selected.uuid} onChange={onChange}>
 			<ListboxButton className="deck-picker" aria-label={label} title={label}>
-				<SlidersHorizontal size={17} aria-hidden="true" />
-				<ChevronDown size={11} aria-hidden="true" />
+				<ArrowLeftRight size={20} aria-hidden="true" />
 			</ListboxButton>
 			<ListboxOptions
 				anchor={{ to: 'top end', gap: 8, padding: 12 }}

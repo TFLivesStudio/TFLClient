@@ -6,6 +6,7 @@ import { gameSession } from '$lib/state/gameSession.svelte';
 import { multiInstanceWarningKind } from '$lib/state/launch';
 import { LaunchConfirmation } from './LaunchConfirmation';
 import { t } from '$lib/i18n/index.svelte';
+import { instanceEdition } from '$lib/selection-identity';
 import { vr } from '$lib/i18n/refresh';
 import type { InstanceData } from '$lib/types/types';
 
@@ -69,8 +70,13 @@ export function LaunchControl({
 				{busy ? <LoaderCircle size={16} /> : <Play size={16} fill="currentColor" />}
 				{featured ? (
 					<span className="deck-launch-copy">
-						<strong>{busy ? t('home.launching') : vr('play')}</strong>
-						<span>Minecraft {instance.mc_version}</span>
+						<strong>{busy ? t('home.launching') : vr('play') + ' ' + instance.mc_version}</strong>
+						<span>
+							{instanceEdition(instance)}
+							{!instance.selection && instance.loader_version
+								? ' · ' + instance.loader_version
+								: ''}
+						</span>
 					</span>
 				) : busy ? (
 					t('home.launching')

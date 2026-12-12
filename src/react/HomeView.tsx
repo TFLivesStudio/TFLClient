@@ -5,6 +5,8 @@ import { getFavoriteServers, getRecentActivity, getSystemStatus } from '$lib/api
 import { tr } from '$lib/i18n/experience';
 import { i18nState } from '$lib/i18n/index.svelte';
 import { modals, openModal, openSavedServer, openSettingsAt } from '$lib/state/uiState.svelte';
+import { resolveBanner } from '$lib/visual/banners';
+import { navigate } from '$lib/visual/navigation.svelte';
 import { visual } from '$lib/visual/preferences.svelte';
 import type { ActivityEntry, FavoriteServer, SystemStatus } from '$lib/types/types';
 import SystemStatusPanel from '$lib/components/home/SystemStatusPanel.svelte';
@@ -70,7 +72,7 @@ export function HomeView({ preview = false }: { preview?: boolean }) {
 			<HomeHero servers={servers} quickPlay={prefsValue.recent} preview={preview} />
 			<aside className="deck-feed" aria-label={tr('Resumen de inicio', 'Home overview')}>
 				{prefsValue.servers && (
-					<section className="deck-panel">
+					<section className="deck-panel deck-favorites">
 						<header>
 							<Globe2 />
 							{tr('Mis servidores', 'My servers')}
@@ -82,14 +84,17 @@ export function HomeView({ preview = false }: { preview?: boolean }) {
 							</button>
 						</header>
 						{servers.length ? (
-							servers.slice(0, 2).map((s) => (
+							servers.slice(0, 3).map((s) => (
 								<button
 									className="deck-line"
 									key={s.id}
 									title={s.address}
 									onClick={() => openSavedServer(s.address)}
 								>
-									<b>{s.name}</b>
+									<span className="favorite-name">
+										<b>{s.name}</b>
+										<small>{s.address}</small>
+									</span>
 									<ChevronRight size={14} aria-hidden="true" />
 								</button>
 							))
@@ -101,14 +106,22 @@ export function HomeView({ preview = false }: { preview?: boolean }) {
 					</section>
 				)}
 				{prefsValue.activity && (
-					<section className="deck-panel">
+					<section className="deck-panel deck-history">
 						<header>
 							<History />
 							{tr('Actividad reciente', 'Recent activity')}
+							<button
+								type="button"
+								aria-label={tr('Abrir biblioteca', 'Open library')}
+								onClick={() => navigate('library')}
+							>
+								<ArrowUpRight />
+							</button>
 						</header>
 						{history.length ? (
 							history.slice(0, 3).map((entry) => (
 								<div className="deck-line" key={entry.id}>
+									<img src={resolveBanner(entry.mc_version).thumbnail ?? undefined} alt="" />
 									<b>{entry.instance_name}</b>
 									<small>
 										{entry.mc_version} · {Math.floor(entry.duration_secs / 60)} min

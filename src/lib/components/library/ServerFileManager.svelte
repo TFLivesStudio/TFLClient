@@ -7,6 +7,7 @@
 		deleteInstancePath,
 		createInstanceDir
 	} from '$lib/api';
+	import { tr } from '$lib/i18n/experience';
 	import { t } from '$lib/i18n/index.svelte';
 	import { Folder, FileText, Trash2, ArrowLeft, FolderPlus, Loader2, Save } from 'lucide-svelte';
 
@@ -20,6 +21,30 @@
 
 	let editingFile = $state<string | null>(null);
 	let editingContent = $state('');
+	let original = $state('');
+	let reading = $state(false);
+	let pending = 0;
+	let listing = 0;
+	const dirty = $derived(!!editingFile && editingContent !== original);
+	export function canLeave() {
+		return (
+			!savingFile &&
+			(!dirty || confirm(tr('¿Descartar los cambios sin guardar?', 'Discard unsaved changes?')))
+		);
+	}
+
+	function discard() {
+		if (!canLeave()) return false;
+		pending++;
+		reading = false;
+		editingFile = null;
+		editingError = null;
+		confirmDeleteName = null;
+		return true;
+	}
+	function navigateTo(path: string) {
+		if (discard()) currentPath = path;
+	}
 	let editingError = $state<string | null>(null);
 	let savingFile = $state(false);
 
@@ -28,15 +53,18 @@
 	}
 
 	async function refresh() {
+		const request = ++listing;
 		loading = true;
 		error = null;
 		try {
-			entries = await listInstanceDir(instance.name, currentPath);
+			const result = await listInstanceDir(instance.name, currentPath);
+			if (request === listing) entries = result;
 		} catch (e) {
+			if (request !== listing) return;
 			error = String(e);
 			entries = [];
 		} finally {
-			loading = false;
+			if (request === listing) loading = false;
 		}
 	}
 
@@ -46,31 +74,48 @@
 	});
 
 	function openDir(name: string) {
-		currentPath = join(currentPath, name);
+		navigateTo(join(currentPath, name));
 	}
 
 	function goUp() {
 		const parts = currentPath.split('/').filter(Boolean);
 		parts.pop();
-		currentPath = parts.join('/');
+		navigateTo(parts.join('/'));
 	}
 
 	async function openFile(name: string) {
-		editingError = null;
+		if (name === editingFile || !discard()) return;
+		const request = ++pending;
+		reading = true;
 		try {
-			editingContent = await readInstanceTextFile(instance.name, join(currentPath, name));
+			const text = await readInstanceTextFile(instance.name, join(currentPath, name));
+			if (request !== pending) return;
+			original = editingContent = text;
 			editingFile = name;
 		} catch (e) {
-			editingError = String(e);
+			if (request === pending) editingError = String(e);
+		} finally {
+			if (request === pending) reading = false;
 		}
 	}
 
 	async function saveFile() {
-		if (!editingFile) return;
+		if (!editingFile || savingFile || !dirty) return;
 		savingFile = true;
+		editingError = null;
+		const path = join(currentPath, editingFile);
+		const snapshot = editingContent;
 		try {
-			await writeInstanceTextFile(instance.name, join(currentPath, editingFile), editingContent);
-			editingFile = null;
+			if ((await readInstanceTextFile(instance.name, path)) !== original)
+				throw new Error(
+					tr(
+						'El archivo cambió. Vuelve a abrirlo antes de guardar.',
+						'File changed. Reopen before saving.'
+					)
+				);
+			await writeInstanceTextFile(instance.name, path, snapshot);
+			original = snapshot;
+			void refresh();
 		} catch (e) {
 			editingError = String(e);
 		} finally {
@@ -79,6 +124,7 @@
 	}
 
 	async function handleDelete(name: string) {
+		if (savingFile || reading || (name === editingFile && !discard())) return;
 		confirmDeleteName = null;
 		try {
 			await deleteInstancePath(instance.name, join(currentPath, name));
@@ -119,39 +165,14 @@
 	});
 </script>
 
-{#if editingFile}
-	<div class="editor">
-		<div class="editor-header">
-			<span class="editor-filename">{editingFile}</span>
-			<div class="editor-actions">
-				<button
-					data-pixel-control
-					type="button"
-					class="icon-btn"
-					onclick={() => (editingFile = null)}
-					disabled={savingFile}
-				>
-					{t('common.cancel')}
-				</button>
-				<button type="button" class="save-btn" onclick={saveFile} disabled={savingFile}>
-					{#if savingFile}<Loader2 size={13} class="spin" />{:else}<Save size={13} />{/if}
-					{t('serverFileManager.save')}
-				</button>
-			</div>
-		</div>
-		{#if editingError}<p class="error">{editingError}</p>{/if}
-		<textarea bind:value={editingContent} spellcheck="false"></textarea>
-	</div>
-{:else}
+<div class="file-workbench">
 	<div class="file-manager">
 		<div class="toolbar">
 			<div class="breadcrumbs">
-				<button type="button" class="crumb" onclick={() => (currentPath = '')}
-					>{instance.name}</button
-				>
+				<button type="button" class="crumb" onclick={() => navigateTo('')}>{instance.name}</button>
 				{#each breadcrumbs as crumb (crumb.path)}
 					<span class="sep">/</span>
-					<button type="button" class="crumb" onclick={() => (currentPath = crumb.path)}
+					<button type="button" class="crumb" onclick={() => navigateTo(crumb.path)}
 						>{crumb.name}</button
 					>
 				{/each}
@@ -188,6 +209,7 @@
 						<button
 							type="button"
 							class="entry-main"
+							class:chosen={entry.name === editingFile}
 							onclick={() => (entry.is_dir ? openDir(entry.name) : openFile(entry.name))}
 						>
 							{#if entry.is_dir}<Folder size={15} class="entry-icon" />{:else}<FileText
@@ -203,6 +225,7 @@
 								type="button"
 								class="confirm-btn"
 								onclick={() => handleDelete(entry.name)}
+								disabled={savingFile || reading}
 							>
 								{t('serverWorlds.confirmDelete')}
 							</button>
@@ -222,9 +245,87 @@
 			</div>
 		{/if}
 	</div>
-{/if}
+	{#if editingFile}
+		<div class="editor">
+			<div class="editor-header">
+				<span class="editor-filename">{editingFile}</span>
+				<div class="editor-actions">
+					<button
+						data-pixel-control
+						type="button"
+						class="icon-btn"
+						onclick={discard}
+						disabled={savingFile}
+					>
+						{t('common.cancel')}
+					</button>
+					<button type="button" class="save-btn" onclick={saveFile} disabled={savingFile || !dirty}>
+						{#if savingFile}<Loader2 size={13} class="spin" />{:else}<Save size={13} />{/if}
+						{t('serverFileManager.save')}
+					</button>
+				</div>
+			</div>
+			{#if editingError}<p class="error">{editingError}</p>{/if}
+			<textarea aria-label={editingFile} bind:value={editingContent} spellcheck="false"></textarea>
+		</div>
+	{:else}
+		<div class="editor empty">
+			{#if editingError}<p class="error">{editingError}</p>
+			{:else if reading}<Loader2 size={18} class="spin" />
+			{:else}<FileText size={28} />
+				<p>
+					{tr('Selecciona un archivo de texto para editarlo.', 'Select a text file to edit.')}
+				</p>{/if}
+		</div>
+	{/if}
+</div>
 
 <style>
+	.file-workbench {
+		display: grid;
+		grid-template-columns: minmax(285px, 36%) minmax(0, 1fr);
+		gap: 12px;
+		height: 100%;
+		min-height: 260px;
+	}
+	.file-manager,
+	.editor {
+		min-width: 0;
+		min-height: 0;
+		border: 1px solid var(--border);
+		padding: 12px;
+		border-radius: var(--border-radius);
+		background: var(--surface-card);
+	}
+	.entries {
+		overflow: auto;
+		min-height: 0;
+	}
+	.editor.empty {
+		align-items: center;
+		justify-content: center;
+		color: var(--text-muted);
+		font-size: var(--text-small);
+	}
+	.editor textarea {
+		min-height: 120px;
+		min-width: 0;
+		width: 100%;
+	}
+	.editor-filename {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.entry-main.chosen {
+		background: color-mix(in srgb, var(--accent) 23%, var(--bg-input));
+		color: var(--text-primary);
+	}
+	:global(html[data-visual='pixel']) :is(.file-manager, .editor) {
+		clip-path: var(--pixel-cut);
+		border-radius: 0;
+	}
+
 	.file-manager {
 		display: flex;
 		flex-direction: column;
@@ -392,7 +493,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 8px;
-		height: 460px;
+		height: 100%;
 	}
 
 	.editor-header {
@@ -442,8 +543,8 @@
 		padding: 12px;
 		border-radius: var(--border-radius);
 		border: 1px solid var(--border);
-		background: #0a0a0a;
-		color: #d4d4d8;
+		background: var(--bg-input);
+		color: var(--text-primary);
 		font-family: ui-monospace, 'SF Mono', 'Cascadia Code', monospace;
 		font-size: 0.78rem;
 		line-height: 1.5;

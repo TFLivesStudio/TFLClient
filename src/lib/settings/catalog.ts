@@ -132,14 +132,14 @@ export const SETTINGS = [
 		id: 'background-animated',
 		page: 'scenes',
 		label: ['Fondos animados', 'Animated backgrounds'],
-		keywords: 'react bits reactbits fondo animado animation background',
+		keywords: 'eldervale react bits reactbits fondo animado animation background',
 		current: 'background',
-		default: 'none',
+		default: 'animated:eldervale',
 		control: 'gallery',
 		storage: 'tfl-background-v1',
 		profiles: 'All',
 		behavior: 'instant',
-		reason: 'React Bits backgrounds.'
+		reason: 'Eldervale day and night cycle.'
 	},
 	{
 		id: 'ram',
@@ -370,8 +370,8 @@ export const PAGES: { id: SettingsPage; label: [string, string]; description: [s
 	[
 		{
 			id: 'general',
-			label: ['Idiomas', 'Languages'],
-			description: ['Idioma de la interfaz del launcher.', 'Launcher interface language.']
+			label: ['General', 'General'],
+			description: ['Preferencias del launcher', 'Launcher preferences']
 		},
 		{
 			id: 'appearance',

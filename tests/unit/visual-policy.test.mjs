@@ -82,3 +82,8 @@ test('automatic quality switches down for constrained devices and game sessions'
 	assert.equal(parsePreferences({ autoQuality: true }).autoQuality, true);
 	assert.equal(parsePreferences({ autoQuality: 'true' }).autoQuality, false);
 });
+
+test('fresh profiles start in Pixel and preserve an explicit modern preference', () => {
+	assert.equal(parsePreferences({}).style, 'pixel');
+	assert.equal(parsePreferences({ style: 'modern' }).style, 'modern');
+});

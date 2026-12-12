@@ -22,6 +22,9 @@
 	}: { onClose: () => void; onImported: (instance: InstanceData) => void } = $props();
 
 	let candidates = $state<ImportCandidate[]>([]);
+	let source = $state('');
+	const sources = $derived([...new Set(candidates.map((c) => c.source))]);
+	const filtered = $derived(candidates.filter((c) => !source || c.source === source));
 	let loading = $state(true);
 	let selectedPath = $state<string | null>(null);
 	let importing = $state(false);
@@ -193,16 +196,37 @@
 	tabindex="-1"
 >
 	<div
-		class="modal"
+		class="modal creation-import"
 		onclick={(e) => e.stopPropagation()}
 		onkeydown={(e) => e.stopPropagation()}
 		role="dialog"
-		use:modalFocus={onClose}
+		use:modalFocus={() => {
+			if (!importing && !mrpackBusy) {
+				if (view === 'list') onClose();
+				else backToList();
+			}
+		}}
 		aria-modal="true"
 		tabindex="-1"
 	>
-		{#if view === 'list'}
+		<header class="creation-top">
 			<h2>{t('importInstance.title')}</h2>
+			<ol class="creation-steps">
+				<li class:current={view === 'list'}>{tr('Origen', 'Source')}</li>
+				<li class:current={view !== 'list' && !importing && mrpackBusy !== 'import'}>
+					{tr('Revisar', 'Review')}
+				</li>
+				<li class:current={importing || mrpackBusy === 'import'}>{tr('Importar', 'Import')}</li>
+			</ol>
+			<button
+				type="button"
+				class="vr-control"
+				disabled={importing || !!mrpackBusy}
+				aria-label={t('settings.close')}
+				onclick={onClose}>×</button
+			>
+		</header>
+		{#if view === 'list'}
 			{#if experience.mode === 'advanced'}<p class="subtitle">
 					{t('importInstance.subtitle')}
 				</p>{/if}
@@ -215,8 +239,20 @@
 			{:else if candidates.length === 0}
 				<p class="empty">{t('importInstance.none')}</p>
 			{:else}
+				{#if sources.length > 1}
+					<div class="creation-segment source-filters">
+						<button type="button" aria-pressed={!source} onclick={() => (source = '')}
+							>{tr('Todos', 'All')}</button
+						>
+						{#each sources as key (key)}
+							<button type="button" aria-pressed={source === key} onclick={() => (source = key)}
+								>{SOURCE_LABEL[key] ?? key}</button
+							>
+						{/each}
+					</div>
+				{/if}
 				<div class="list">
-					{#each candidates as c (c.path)}
+					{#each filtered as c (c.path)}
 						<button
 							type="button"
 							class="candidate"
@@ -369,8 +405,9 @@
 	}
 
 	.modal {
-		width: min(720px, calc(100vw - 32px));
-		max-height: 80vh;
+		width: min(920px, calc(100vw - 38px));
+		height: min(620px, calc(100vh - 38px));
+		max-height: calc(100vh - 38px);
 		overflow-y: auto;
 		background: var(--bg-card);
 		border: 1px solid var(--border);
@@ -396,6 +433,8 @@
 	.empty {
 		display: flex;
 		align-items: center;
+		justify-content: center;
+		flex: 1;
 		gap: 8px;
 		font-size: 0.8rem;
 		color: var(--text-muted);
@@ -406,7 +445,8 @@
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
-		max-height: min(320px, 42vh);
+		max-height: min(360px, 48vh);
+		min-height: 110px;
 		overflow-y: auto;
 	}
 
@@ -466,16 +506,25 @@
 		color: var(--text-muted);
 	}
 
+	.source-filters {
+		flex-wrap: wrap;
+	}
+	.source-filters button[aria-pressed='true'] {
+		background: var(--accent);
+		color: var(--accent-text);
+	}
 	.import-sources {
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: 8px;
-		margin-block: 8px;
+		margin-top: auto;
+		border-top: 1px solid var(--border);
+		padding-top: 14px;
 	}
 
 	.import-sources .mrpack-btn {
-		flex-direction: column;
-		min-height: 70px;
+		flex-direction: row;
+		min-height: 40px;
 		border-style: solid;
 		background: var(--surface-card);
 	}

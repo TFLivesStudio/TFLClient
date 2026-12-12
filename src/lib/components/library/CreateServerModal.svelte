@@ -1,75 +1,82 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { experience } from '$lib/state/experience.svelte';
 	import { tr } from '$lib/i18n/experience';
 	import { openExternalUrl } from '$lib/api/system';
-	import { modalFocus } from '$lib/visual/modalFocus';
-	import { getServerVersions, createServerInstance } from '$lib/api';
+	import { getServerVersions, createServerInstance, getRecommendedRam } from '$lib/api';
 	import type { InstanceData, ServerType } from '$lib/types/types';
 	import { t } from '$lib/i18n/index.svelte';
-	import { Loader2 } from 'lucide-svelte';
+	import VersionPicker from './VersionPicker.svelte';
+	import RamWakeSlider from '../settings/RamWakeSlider.svelte';
 
-	let {
-		onClose,
-		onCreated
-	}: {
-		onClose: () => void;
-		onCreated: (instance: InstanceData) => void;
-	} = $props();
-
-	const SERVER_TYPES: {
-		id: ServerType;
-		label: string;
-		descKey: 'vanillaDesc' | 'paperDesc' | 'purpurDesc';
-	}[] = [
-		{ id: 'vanilla', label: 'Vanilla', descKey: 'vanillaDesc' },
-		{ id: 'paper', label: 'Paper', descKey: 'paperDesc' },
-		{ id: 'purpur', label: 'Purpur', descKey: 'purpurDesc' }
-	];
-
-	let name = $state('');
+	let { onClose, onCreated }: { onClose: () => void; onCreated: (instance: InstanceData) => void } =
+		$props();
+	const types = [
+		['vanilla', 'Vanilla', 'vanillaDesc'],
+		['paper', 'Paper', 'paperDesc'],
+		['purpur', 'Purpur', 'purpurDesc']
+	] as const;
+	let name = $state<string | undefined>();
 	let selectedType = $state<ServerType>('paper');
-	let versions = $state<string[]>([]);
+	let versions = $state<{ id: string }[]>([]);
 	let selectedVersion = $state('');
-	let loadingVersions = $state(true);
+	let loading = $state(true);
 	let creating = $state(false);
 	let error = $state<string | null>(null);
-	let port = $state<number | undefined>(undefined),
-		acceptEula = $state(false);
-	let versionRequest = 0;
+	let port = $state<number | undefined>();
+	let acceptEula = $state(false);
+	let memory = $state(2048);
+	let maxMemory = $state(16384);
+	const selection = $derived(types.find(([id]) => id === selectedType)?.[1] ?? 'Paper');
+	const serverName = $derived(name ?? selection + ' ' + selectedVersion);
+	const customPort = $derived(experience.mode === 'advanced' ? port : undefined);
+	const valid = $derived(
+		!!serverName.trim() &&
+			(customPort === undefined ||
+				(Number.isInteger(customPort) && customPort > 0 && customPort < 65536))
+	);
 
-	async function loadVersions() {
-		const request = ++versionRequest;
-		loadingVersions = true;
-		try {
-			const result = await getServerVersions(selectedType);
-			if (request !== versionRequest) return;
-			versions = result;
-			selectedVersion = versions[0] ?? '';
-		} catch (e) {
-			if (request !== versionRequest) return;
-			error = String(e);
-			versions = [];
-		} finally {
-			if (request === versionRequest) loadingVersions = false;
-		}
-	}
-
-	$effect(() => {
-		void selectedType;
-		loadVersions();
+	onMount(() => {
+		void getRecommendedRam()
+			.then(({ total_mb }) => {
+				if (total_mb > 0) maxMemory = Math.max(2048, Math.floor(total_mb / 256) * 256);
+			})
+			.catch(() => {});
 	});
-
+	$effect(() => {
+		let active = true;
+		loading = true;
+		error = null;
+		versions = [];
+		selectedVersion = '';
+		void getServerVersions(selectedType)
+			.then((ids) => {
+				if (!active) return;
+				versions = ids.map((id) => ({ id }));
+				selectedVersion = ids[0] ?? '';
+			})
+			.catch((reason) => {
+				if (active) error = String(reason);
+			})
+			.finally(() => {
+				if (active) loading = false;
+			});
+		return () => {
+			active = false;
+		};
+	});
 	async function handleCreate() {
-		if (!name.trim() || !selectedVersion) return;
+		if (!valid || !selectedVersion || creating) return;
 		creating = true;
 		error = null;
 		try {
 			const instance = await createServerInstance(
-				name.trim(),
+				serverName.trim(),
 				selectedVersion,
 				selectedType,
-				port ?? null,
-				acceptEula
+				customPort ?? null,
+				acceptEula,
+				memory
 			);
 			onCreated(instance);
 		} catch (e) {
@@ -80,293 +87,84 @@
 	}
 </script>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && !creating && onClose()} />
-
-<div
-	class="overlay"
-	onclick={() => !creating && onClose()}
-	onkeydown={(e) => e.key === 'Escape' && !creating && onClose()}
-	role="button"
-	tabindex="-1"
+<VersionPicker
+	title={t('createServer.title')}
+	{versions}
+	{loading}
+	{error}
+	busy={creating}
+	bind:version={selectedVersion}
+	{selection}
+	{onClose}
+	grid
+	onCreate={handleCreate}
+	enabled={valid}
+	createLabel={creating ? t('createServer.creating') : t('createServer.create')}
 >
-	<div
-		class="modal"
-		onclick={(e) => e.stopPropagation()}
-		onkeydown={(e) => e.stopPropagation()}
-		role="dialog"
-		use:modalFocus={onClose}
-		aria-modal="true"
-		tabindex="-1"
-	>
-		<h2>{t('createServer.title')}</h2>
-		<p class="hint">
-			{tr(
-				'La descarga continuará en Actividades. Puedes seguir usando el launcher.',
-				'The download will continue in Activities. You can keep using the launcher.'
-			)}
-		</p>
-
-		<label for="server-name">{t('createInstance.nameLabel')}</label>
-		<input
-			id="server-name"
-			type="text"
-			bind:value={name}
-			placeholder={t('createInstance.namePlaceholder')}
-			autocomplete="off"
-			disabled={creating}
-		/>
-
-		<label for="server-type">{t('createServer.serverTypeLabel')}</label>
-		<div class="type-grid" id="server-type">
-			{#each SERVER_TYPES as st (st.id)}
-				<button
-					type="button"
-					class="type-btn"
-					data-pixel-control
-					class:active={selectedType === st.id}
-					disabled={creating}
-					onclick={() => (selectedType = st.id)}
-				>
-					<span class="type-name">{st.label}</span>
-					<span class="type-desc">{t(`createServer.${st.descKey}`)}</span>
-				</button>
-			{/each}
+	{#snippet engines()}
+		{#each types as [id, label, description] (id)}
+			<button
+				type="button"
+				aria-pressed={selectedType === id}
+				title={t(`createServer.${description}`)}
+				onclick={() => (selectedType = id)}>{label}</button
+			>
+		{/each}
+	{/snippet}
+	{#snippet finish()}
+		<label class="creation-field" for="server-name"
+			>{tr('Nombre del servidor', 'Server name')}
+			<input
+				id="server-name"
+				type="text"
+				value={serverName}
+				oninput={(e) => (name = e.currentTarget.value)}
+				autocomplete="off"
+				disabled={creating}
+			/>
+		</label>
+		<div class="creation-field">
+			<span>{tr('Memoria', 'Memory')}</span>
+			<RamWakeSlider
+				value={memory}
+				max={maxMemory}
+				label={tr('Memoria del servidor', 'Server memory')}
+				onChange={(n) => {
+					if (!creating) memory = n;
+				}}
+			/>
 		</div>
-
-		<label for="server-version">{t('createServer.versionLabel')}</label>
-		{#if loadingVersions}
-			<div class="loading">
-				<Loader2 size={16} class="spin" />
-				{t('createServer.loadingVersions')}
-			</div>
-		{:else if versions.length === 0}
-			<p class="hint">{t('createServer.noVersionsForType')}</p>
-		{:else}
-			<select id="server-version" bind:value={selectedVersion} disabled={creating}>
-				{#each versions as v (v)}
-					<option value={v}>{v}</option>
-				{/each}
-			</select>
+		{#if experience.mode === 'advanced'}
+			<label class="creation-field" for="server-port"
+				>{tr('Puerto TCP', 'TCP port')}
+				<input
+					id="server-port"
+					type="number"
+					min="1"
+					max="65535"
+					placeholder={tr('Automático', 'Automatic')}
+					bind:value={port}
+					disabled={creating}
+				/>
+			</label>
 		{/if}
-
-		{#if experience.mode === 'advanced'}<label for="server-port"
-				>{tr(
-					'Puerto TCP (vacío: elegir uno libre)',
-					'TCP port (empty: choose an available port)'
-				)}</label
-			><input id="server-port" type="number" min="1" max="65535" bind:value={port} />{/if}
-		<label class="eula-choice"
-			><input type="checkbox" bind:checked={acceptEula} /><span
-				>{tr(
+		<div class="creation-consent">
+			<label class="creation-check">
+				<input type="checkbox" bind:checked={acceptEula} disabled={creating} />
+				{tr(
 					'He leído y acepto la EULA de Minecraft para este servidor.',
 					'I have read and accept the Minecraft EULA for this server.'
-				)}</span
-			></label
-		>
-		<button
-			class="eula-link"
-			type="button"
-			onclick={() => openExternalUrl('https://www.minecraft.net/eula')}
-			>{tr('Leer EULA', 'Read EULA')}</button
-		>
-		{#if error}
-			<p class="error">{error}</p>
-		{/if}
-
-		<div class="actions">
-			<button data-pixel-control type="button" class="btn" onclick={onClose} disabled={creating}
-				>{t('common.cancel')}</button
-			>
+				)}
+			</label>
 			<button
-				data-pixel-control="primary"
 				type="button"
-				class="btn primary"
-				disabled={creating || !name.trim() || !selectedVersion}
-				onclick={handleCreate}
+				class="vr-control"
+				onclick={() => openExternalUrl('https://www.minecraft.net/eula')}
+				>{tr('Leer EULA', 'Read EULA')}</button
 			>
-				{#if creating}<Loader2 size={16} class="spin" />{/if}
-				{creating ? t('createServer.creating') : t('createServer.create')}
-			</button>
 		</div>
-	</div>
-</div>
-
-<style>
-	.eula-choice {
-		display: flex;
-		align-items: flex-start;
-		gap: 9px;
-		margin-top: 12px;
-		font-size: 12px;
-		line-height: 1.5;
-	}
-	.eula-choice input {
-		width: auto;
-		margin-top: 3px;
-	}
-	.eula-link {
-		background: transparent;
-		color: var(--accent);
-		border: 0;
-		text-align: start;
-		padding: 4px 0;
-		font-size: 12px;
-		text-decoration: underline;
-	}
-	.overlay {
-		position: fixed;
-		inset: 0;
-		background: var(--bg-overlay);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		z-index: 100;
-	}
-
-	.modal {
-		width: 440px;
-		background: var(--bg-card);
-		border: 1px solid var(--border);
-		border-radius: var(--border-radius-lg);
-		padding: 24px;
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
-		box-shadow: var(--shadow-lg);
-	}
-
-	.modal h2 {
-		font-size: var(--text-lg);
-		margin-bottom: 8px;
-	}
-
-	label {
-		font-size: 0.75rem;
-		color: var(--text-secondary);
-		margin-top: 8px;
-	}
-
-	input,
-	select {
-		padding: 10px 12px;
-		border-radius: var(--border-radius-sm);
-		border: 1px solid var(--border);
-		background: var(--bg-input);
-		color: var(--text-primary);
-		font-size: 0.88rem;
-	}
-
-	.type-grid {
-		display: grid;
-		grid-template-columns: repeat(3, 1fr);
-		gap: 6px;
-	}
-
-	.type-btn {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: 3px;
-		padding: 10px;
-		border-radius: var(--border-radius-sm);
-		border: 1px solid var(--border);
-		background: var(--bg-input);
-		color: var(--text-secondary);
-		text-align: left;
-		cursor: pointer;
-		transition:
-			background 0.15s,
-			border-color 0.15s,
-			color 0.15s;
-	}
-
-	.type-btn:hover:not(:disabled) {
-		border-color: var(--accent);
-	}
-
-	.type-btn.active {
-		background: color-mix(in srgb, var(--accent) 14%, var(--bg-input));
-		border-color: var(--accent);
-		color: var(--text-primary);
-	}
-
-	.type-btn:disabled {
-		opacity: 0.6;
-		cursor: not-allowed;
-	}
-
-	.type-name {
-		font-size: 0.78rem;
-		font-weight: 700;
-	}
-
-	.type-desc {
-		font-size: 0.64rem;
-		color: var(--text-muted);
-		line-height: 1.3;
-	}
-
-	.hint {
-		font-size: 0.75rem;
-		color: var(--text-muted);
-	}
-
-	.error {
-		font-size: 0.75rem;
-		color: var(--color-error);
-	}
-
-	.loading {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		font-size: 0.8rem;
-		color: var(--text-secondary);
-	}
-
-	.actions {
-		display: flex;
-		gap: 8px;
-		margin-top: 16px;
-	}
-
-	.btn {
-		flex: 1;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: 6px;
-		padding: 10px;
-		border-radius: var(--border-radius-sm);
-		border: 1px solid var(--border);
-		background: var(--bg-input);
-		color: var(--text-primary);
-		font-weight: 600;
-		font-size: 0.82rem;
-		cursor: pointer;
-	}
-
-	.btn.primary {
-		background: var(--accent);
-		color: var(--accent-text);
-		border-color: var(--accent);
-	}
-
-	.btn:disabled {
-		opacity: 0.6;
-		cursor: not-allowed;
-	}
-
-	:global(.spin) {
-		animation: tfl-spin 0.8s linear infinite;
-	}
-
-	@keyframes tfl-spin {
-		from {
-			transform: rotate(0deg);
-		}
-		to {
-			transform: rotate(360deg);
-		}
-	}
-</style>
+		<p>
+			{tr('La descarga continuará en Actividades.', 'The download will continue in Activities.')}
+		</p>
+	{/snippet}
+</VersionPicker>

@@ -29,7 +29,10 @@ export async function refreshInstances() {
 }
 
 export function selectInstance(instance: InstanceData) {
-	transitionToInstance(instance.uuid, () => (appState.selectedInstance = instance));
+	transitionToInstance(instance.uuid, () => {
+		instanceNav.pendingInitialTab = undefined;
+		appState.selectedInstance = instance;
+	});
 }
 
 /** Vuelve a la home (botón "Home" del sidebar, o tras cerrar una instancia

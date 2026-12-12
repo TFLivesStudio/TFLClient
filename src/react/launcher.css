@@ -1,0 +1,1155 @@
+/* Shared chrome and the lobby. Keep controls readable over every phase of Eldervale. */
+html .app-shell {
+	--titlebar-height: 56px;
+	--key-edge: color-mix(in srgb, var(--text-primary) 21%, var(--surface-card));
+	--key-shadow: color-mix(in srgb, var(--surface-canvas) 65%, black);
+}
+.app-shell .titlebar {
+	padding-inline: 18px 13px;
+	gap: 9px;
+}
+.app-shell .deck-brand {
+	font:
+		400 21px/1 Inter,
+		sans-serif;
+	letter-spacing: -0.7px;
+}
+.deck-brand b {
+	letter-spacing: -1px;
+}
+.app-shell .titlebar :is(.titlebar-btn, .titlebar-search, .deck-account, .notice-trigger) {
+	height: 32px;
+	min-height: 32px;
+	min-width: 32px;
+	justify-content: center;
+	align-items: center;
+	display: inline-flex;
+	padding-inline: 8px;
+	color: var(--text-primary);
+	background: var(--surface-card);
+	border: 1px solid var(--border);
+	font:
+		600 12px/1 Inter,
+		sans-serif;
+}
+.app-shell .titlebar :is(.titlebar-btn, .titlebar-search, .deck-account, .notice-trigger):hover {
+	border-color: var(--key-edge);
+	background: var(--surface-interactive);
+}
+.app-shell .titlebar .titlebar-btn-close:hover {
+	background: #a52540;
+	color: white;
+}
+.app-shell .titlebar .deck-account i {
+	width: 21px;
+	height: 21px;
+	background-size: 168px 168px;
+	background-position: -21px -21px;
+}
+.window-path {
+	display: flex;
+	align-items: center;
+	min-width: 0;
+	color: var(--text-secondary);
+	margin-left: 10px;
+	gap: 9px;
+	font-size: 12px;
+}
+.window-path .titlebar-search {
+	flex-shrink: 0;
+	gap: 8px;
+}
+.window-path strong {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	max-width: 24vw;
+}
+.app-shell .deck-rail {
+	width: 78px;
+	padding: 5px 9px 12px 7px;
+	gap: clamp(5px, 1.25vh, 14px);
+}
+.deck-rail button {
+	min-height: 60px;
+	gap: 7px;
+}
+.app-shell .deck-rail button span {
+	font-size: 10.5px;
+}
+.app-shell .main-content {
+	margin: 2px 14px 14px 0;
+}
+.deck-home {
+	gap: clamp(10px, 1.2vw, 20px);
+	grid-template-columns: minmax(0, 1fr) clamp(216px, 24vw, 360px);
+}
+.deck-stage {
+	position: relative;
+	isolation: isolate;
+}
+.deck-stage .deck-sky {
+	grid-template-rows: minmax(50px, 0.78fr) minmax(0, 3.1fr) auto;
+	padding-bottom: clamp(20px, 4vh, 48px);
+}
+.deck-stage:has(.deck-quick) .deck-sky {
+	padding-bottom: clamp(73px, 11vh, 100px);
+}
+.deck-stage .deck-avatar {
+	transform: translateY(3%);
+}
+.deck-stage .deck-sky h1 {
+	font-size: clamp(28px, 3.45vw, 55px);
+	letter-spacing: -0.05em;
+	text-shadow:
+		0 4px #14223b,
+		0 5px 14px #101a38c9;
+	white-space: nowrap;
+}
+.deck-stage .deck-launch {
+	width: min(365px, 85%);
+	min-height: clamp(58px, 9vh, 78px);
+	margin-top: 8px;
+	filter: drop-shadow(0 5px 5px #04142870);
+}
+.deck-launch :is(.deck-first, .vr-control.primary) {
+	flex: 1;
+	min-width: 0;
+	gap: 17px;
+	padding-inline: 16px;
+}
+.deck-launch .vr-control.primary > svg {
+	width: 24px;
+	height: 24px;
+	flex: none;
+}
+.deck-launch .deck-launch-copy {
+	min-width: 0;
+	gap: 2px;
+}
+.deck-launch-copy :is(strong, span) {
+	text-overflow: ellipsis;
+	overflow: hidden;
+	white-space: nowrap;
+}
+.deck-launch .deck-launch-copy strong {
+	font:
+		700 clamp(16px, 1.65vw, 23px)/1.15 Inter,
+		sans-serif;
+}
+.deck-launch .deck-launch-copy span {
+	font:
+		400 13px/1.3 Inter,
+		sans-serif;
+	text-transform: capitalize;
+}
+.deck-launch .deck-picker {
+	width: 19%;
+}
+.deck-launch .deck-game-details {
+	top: auto;
+	bottom: calc(100% + 4px);
+	left: auto;
+	right: 0;
+	transform: none;
+	max-width: 65%;
+	min-height: 24px;
+	font:
+		600 12px/1.2 Inter,
+		sans-serif;
+	padding: 5px 9px;
+	gap: 7px;
+}
+.deck-launch .launch-error {
+	bottom: calc(100% + 34px);
+	max-height: 110px;
+	overflow: auto;
+	z-index: 1;
+}
+.deck-stage .deck-quick {
+	position: absolute;
+	bottom: clamp(12px, 2.4vh, 23px);
+	left: 50%;
+	transform: translateX(-50%);
+	max-width: 93%;
+	width: max-content;
+	min-height: 44px;
+	padding: 5px 10px;
+	gap: 9px;
+	border: 1px solid #526484;
+	background: #0a1428ec;
+	color: #f3f7ff;
+	border-radius: var(--border-radius);
+	scrollbar-width: thin;
+}
+.deck-stage .deck-quick button {
+	display: flex;
+	gap: 7px;
+	padding: 7px 11px;
+	font-size: 12px;
+	flex: none;
+	line-height: 1.15;
+}
+.deck-quick button svg {
+	color: #9de6da;
+}
+.deck-home .deck-feed {
+	overflow: hidden auto;
+	gap: clamp(9px, 1.7vh, 18px);
+	scrollbar-gutter: auto;
+}
+.deck-home .deck-feed .deck-panel {
+	background: var(--surface-workspace);
+	border: 1px solid var(--border);
+}
+.deck-home .deck-feed .deck-panel header {
+	padding: 9px 13px;
+	min-height: 41px;
+	font-size: 11px;
+	font-weight: 650;
+	letter-spacing: 1px;
+	border-color: var(--border);
+}
+.deck-home .deck-panel .deck-line {
+	display: flex;
+	padding: 10px 13px;
+	gap: 11px;
+	align-items: center;
+	min-height: 46px;
+	border-color: var(--border);
+}
+.deck-home .deck-favorites .deck-line {
+	min-height: 52px;
+}
+.deck-home .deck-panel .deck-line b {
+	font-size: 13px;
+}
+.deck-home .deck-panel .deck-line small {
+	font-size: 11px;
+	color: var(--text-secondary);
+}
+.deck-history img {
+	width: 44px;
+	height: 33px;
+	object-fit: cover;
+	border-radius: var(--border-radius-sm);
+}
+.deck-history .deck-line b {
+	flex: 1;
+}
+.deck-history .deck-line small {
+	flex: none;
+}
+.deck-home .deck-feed .deck-empty,
+.deck-home .deck-panel p {
+	padding: 18px 14px;
+	min-height: 68px;
+}
+.deck-home .deck-favorites {
+	flex: 1 0 auto;
+}
+.deck-home .deck-favorites .deck-empty {
+	height: calc(100% - 42px);
+}
+.favorite-name {
+	display: grid;
+	gap: 3px;
+	min-width: 0;
+}
+.deck-home .deck-feed .deck-config {
+	flex: none;
+	min-height: 37px;
+}
+.deck-hardware .status-list {
+	gap: 10px;
+}
+@media (max-width: 930px) {
+	.window-path .titlebar-search span,
+	.titlebar-search kbd {
+		display: none;
+	}
+	.app-shell .titlebar-drag {
+		padding: 0;
+	}
+	.app-shell .deck-rail {
+		width: 69px;
+		padding-inline: 4px;
+	}
+	.app-shell .deck-home {
+		grid-template-columns: minmax(0, 1fr) 210px;
+	}
+	.deck-history .deck-line img {
+		display: none;
+	}
+}
+@media (max-height: 635px) {
+	html .app-shell {
+		--titlebar-height: 44px;
+	}
+	.deck-home .deck-feed .deck-panel header {
+		padding: 6px 10px;
+		min-height: 31px;
+	}
+	.deck-home .deck-feed .deck-line {
+		min-height: 36px;
+		padding: 6px 10px;
+	}
+	.deck-stage .deck-avatar .character-figure {
+		transform: none;
+	}
+	.deck-stage .deck-sky h1 {
+		font-size: 29px;
+	}
+	.deck-rail button {
+		min-height: 51px;
+	}
+}
+
+/* Dense settings rows share the same navigation in the modal and full workspace. */
+.app-shell .settings-refresh .panel-body {
+	padding: 16px clamp(12px, 1.6vw, 24px) 22px;
+	gap: 11px;
+}
+.app-shell .settings-refresh .settings-page-heading {
+	padding: 0;
+	border: 0;
+}
+.app-shell .settings-refresh .settings-page-heading h3 {
+	font-size: 16px;
+	margin: 0;
+}
+.app-shell .settings-refresh .settings-page-heading p {
+	font-size: 12px;
+	line-height: 1.45;
+	margin: 4px 0;
+}
+.settings-mode,
+.preference-switch,
+.preference-value {
+	display: inline-flex;
+	gap: 10px;
+	align-items: center;
+}
+.settings-mode {
+	margin-left: auto;
+	margin-right: 8px;
+	gap: 20px;
+	font-size: 12px;
+	color: var(--text-muted);
+}
+.settings-refresh .preference-switch {
+	cursor: pointer;
+	color: var(--text-primary);
+	background: none;
+	border: 0;
+	padding: 5px;
+	font-size: 12px;
+	font-weight: 650;
+}
+.preference-switch i {
+	display: flex;
+	align-items: center;
+	padding: 3px;
+	width: 39px;
+	height: 21px;
+	background: var(--bg-input);
+	border: 1px solid var(--key-edge);
+	border-radius: 12px;
+}
+.preference-switch i::before {
+	content: '';
+	width: 13px;
+	height: 13px;
+	border-radius: 50%;
+	background: var(--text-secondary);
+}
+.preference-switch[aria-checked='true'] i {
+	background: var(--accent);
+	justify-content: flex-end;
+}
+.preference-switch[aria-checked='true'] i::before {
+	background: var(--accent-text);
+}
+.app-shell .settings-refresh .setting-group,
+.app-shell .settings-refresh .preference-row {
+	margin: 0;
+	padding: 15px 17px;
+	border: 1px solid var(--border);
+	border-radius: var(--border-radius);
+	background: var(--surface-card);
+	color: var(--text-primary);
+	font-size: 13px;
+}
+.app-shell .settings-refresh [data-setting='language'] {
+	padding: 0;
+	border: 0;
+	background: transparent;
+}
+.app-shell .settings-refresh .preference-row {
+	display: grid;
+	grid-template-columns: 20px minmax(0, 1fr) minmax(0, auto);
+	align-items: center;
+	gap: 14px;
+	min-height: 68px;
+}
+.preference-row > svg {
+	color: var(--text-muted);
+}
+.preference-row p {
+	color: var(--text-secondary);
+	font-size: 12px;
+	line-height: 1.5;
+	margin: 3px 0 0;
+	max-width: 64ch;
+}
+.preference-value {
+	justify-content: flex-end;
+	min-width: 0;
+	gap: 5px;
+}
+.preference-value code {
+	max-width: min(34vw, 420px);
+	text-overflow: ellipsis;
+	overflow: hidden;
+	white-space: nowrap;
+	background: var(--bg-input);
+	border: 1px solid var(--border);
+	padding: 7px;
+	user-select: text;
+}
+.settings-refresh .preference-row .language-options {
+	display: flex;
+	gap: 6px;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+}
+.settings-refresh .preference-row .language-option {
+	min-height: 36px;
+	padding: 6px 10px;
+	width: auto;
+	font-size: 12px;
+}
+.settings-refresh .preference-row .language-option small {
+	display: none;
+}
+.settings-refresh .preference-row .language-hint {
+	display: none;
+}
+.app-shell .settings-refresh :is(.appearance-settings, .launch-settings) {
+	gap: 12px;
+}
+.app-shell .settings-refresh .panel-tabs {
+	gap: 5px;
+	padding: 12px 10px;
+}
+.app-shell .settings-refresh .panel-tabs .ptab {
+	font-size: 12px;
+	font-weight: 550;
+	min-height: 36px;
+	padding: 8px 10px;
+	gap: 9px;
+	flex: none;
+}
+@media (max-width: 895px) {
+	.app-shell .settings-refresh .preference-row {
+		gap: 7px;
+		padding: 10px;
+	}
+	.preference-row .preference-value,
+	.preference-row .language-picker {
+		grid-column: 2/-1;
+		justify-self: start;
+	}
+}
+
+.server-tab-panels .directory-scroll {
+	overflow: auto;
+	min-height: 0;
+	padding: 2px 7px 10px 1px;
+	scrollbar-width: thin;
+}
+.server-tabs .directory-spotlights {
+	display: grid;
+	gap: 12px;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	margin-bottom: 24px;
+}
+.server-spotlight {
+	min-width: 0;
+	position: relative;
+	isolation: isolate;
+	display: flex;
+	align-items: center;
+	text-align: left;
+	gap: 10px;
+	padding: 76px 12px 15px;
+	background: #101925;
+	border: 1px solid var(--border);
+	color: white;
+	border-radius: var(--border-radius);
+	overflow: hidden;
+}
+.server-landscape,
+.server-spotlight::before {
+	position: absolute;
+	z-index: -2;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+.server-spotlight::before {
+	content: '';
+	z-index: -1;
+	background: linear-gradient(180deg, #0b16350f, #0b142be5 71%, #111b2e);
+}
+.server-emblem {
+	display: grid;
+	place-items: center;
+	width: 36px;
+	height: 36px;
+	background: #111d35ef;
+	border: 1px solid #ffffff55;
+	flex: none;
+}
+.server-emblem img {
+	width: 100%;
+	image-rendering: pixelated;
+}
+.spotlight-summary,
+.directory-saved button:not(.vr-control) {
+	display: grid;
+	gap: 3px;
+	min-width: 0;
+}
+.spotlight-summary strong,
+.spotlight-summary small,
+.directory-saved small,
+.directory-saved strong {
+	text-overflow: ellipsis;
+	overflow: hidden;
+	white-space: nowrap;
+}
+.spotlight-summary strong {
+	font-size: 15px;
+}
+.spotlight-summary small {
+	color: #d2ddef;
+	font-size: 11px;
+}
+.spotlight-count {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	position: absolute;
+	top: 10px;
+	right: 10px;
+	padding: 4px 7px;
+	color: #abf6d8;
+	background: #0c1b31e8;
+	font-size: 11px;
+	font-weight: 650;
+}
+.directory-layout {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(180px, 22%);
+	gap: 20px;
+	align-items: start;
+}
+.directory-list h2,
+.directory-saved h2 {
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	font-size: 16px;
+	margin: 0 0 12px;
+}
+.directory-list .tfl-workspace-actions {
+	margin-bottom: 10px;
+	flex-wrap: wrap;
+}
+.directory-list .library-search {
+	flex: 1 1 165px;
+}
+.directory-list .directory-language {
+	width: auto;
+	max-width: 155px;
+	font-size: 12px;
+}
+.directory-list .public-server-grid {
+	gap: 5px;
+}
+.directory-list .public-server-card {
+	height: 56px;
+	grid-template-columns: 35px minmax(0, 1.4fr) minmax(0, 1fr) auto;
+	padding: 6px 12px;
+}
+.public-server-version {
+	color: var(--text-muted);
+	font-size: 12px;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.public-server-stats strong {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	justify-content: end;
+	color: var(--text-accent);
+}
+.directory-list .public-server-icon {
+	width: 34px;
+	height: 34px;
+}
+.directory-saved {
+	border: 1px solid var(--border);
+	padding: 14px;
+	background: var(--surface-card);
+	border-radius: var(--border-radius);
+}
+.directory-saved button:not(.vr-control) {
+	padding: 10px 0;
+	width: 100%;
+	border: 0;
+	background: none;
+	text-align: left;
+	border-top: 1px solid var(--border);
+	color: var(--text-primary);
+}
+.directory-saved button:hover strong {
+	color: var(--text-accent);
+}
+.directory-saved small {
+	color: var(--text-secondary);
+}
+.directory-saved .vr-control {
+	width: 100%;
+	margin-top: 6px;
+}
+.server-spotlight:hover {
+	border-color: var(--accent);
+}
+@media (max-width: 1030px) {
+	.directory-layout {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.server-tabs .directory-spotlights {
+		gap: 7px;
+	}
+	.server-spotlight {
+		padding: 65px 9px 11px;
+		gap: 7px;
+	}
+	.server-emblem {
+		width: 26px;
+		height: 26px;
+	}
+	.spotlight-summary strong {
+		font-size: 13px;
+	}
+}
+@media (max-width: 810px) {
+	.server-tabs .directory-spotlights {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+/* The avatar scales with the available sky, including the 2D fallback. */
+.deck-stage .deck-avatar {
+	container-type: size;
+	transform: none;
+}
+.deck-stage .deck-avatar .character-figure {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	grid-template-rows: minmax(0, 1fr);
+}
+.deck-stage .deck-avatar .skin-view {
+	scale: clamp(0.62, calc(100cqh / 272px), 2.25);
+}
+.deck-stage .deck-launch {
+	width: min(388px, 89%);
+	min-height: clamp(59px, 10vh, 80px);
+	z-index: 2;
+}
+.deck-stage .deck-quick button {
+	max-width: 165px;
+	overflow: hidden;
+	white-space: nowrap;
+}
+.app-shell .library-view .library-items.grid .vr-library-row {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	grid-template-rows: minmax(0, 1fr) auto;
+	gap: 8px;
+	padding: 12px;
+}
+.app-shell .library-view .library-items.grid .instance-open {
+	grid-column: 1/-1;
+	width: 100%;
+}
+.app-shell .library-view .library-items.grid .row-actions {
+	grid-column: 2;
+	grid-row: 2;
+}
+.app-shell .library-view .library-items.grid .instance-session {
+	display: none;
+}
+.app-shell .library-view .library-items.grid .instance-copy strong {
+	font-size: 15px;
+}
+.app-shell .library-view .library-items:not(.grid) .instance-copy span {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.app-shell .library-view .library-items:not(.grid) .vr-library-row {
+	padding-inline: 14px;
+}
+.app-shell .instance-detail .instance-settings {
+	display: flex;
+	gap: 18px;
+	align-items: flex-start;
+}
+.instance-settings nav {
+	width: clamp(135px, 15vw, 200px);
+	position: sticky;
+	top: 0;
+	display: grid;
+	gap: 4px;
+}
+.instance-settings nav button {
+	text-align: left;
+	padding: 9px 11px;
+	background: transparent;
+	border: 0;
+	color: var(--text-secondary);
+	font-size: 13px;
+}
+.instance-settings nav button:is(:hover, :focus-visible) {
+	background: var(--surface-interactive);
+	color: var(--text-primary);
+}
+.instance-settings-body {
+	flex: 1;
+	min-width: 0;
+	display: grid;
+	gap: 12px;
+	grid-template-columns: minmax(0, 1fr);
+}
+.app-shell .instance-detail .instance-settings .settings-grid {
+	grid-template-columns: minmax(0, 1fr);
+}
+.app-shell .instance-detail .instance-configuration dl div {
+	min-height: 50px;
+	font-size: 14px;
+}
+.app-shell .instance-detail .instance-configuration dt {
+	font-weight: 600;
+	color: var(--text-primary);
+}
+.app-shell .instance-detail .instance-configuration dd {
+	margin: 0;
+}
+.app-shell .instance-detail .instance-configuration dd button {
+	max-width: 36vw;
+	overflow: hidden;
+}
+@media (min-width: 900px) {
+	.app-shell .server-detail .instance-settings .settings-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.app-shell .server-detail .instance-settings .properties {
+		grid-column: 2;
+		grid-row: 1 / span 2;
+	}
+}
+.app-shell .instance-detail .console .console-view {
+	background: var(--bg-input);
+	border: 1px solid var(--border);
+}
+.app-shell .instance-detail .console .toolbar button[aria-pressed='true'] {
+	background: var(--accent);
+	color: var(--accent-text);
+}
+.app-shell .settings-refresh.workspace-panel .panel-body {
+	gap: 10px;
+	padding: 10px 18px 16px;
+}
+.app-shell .settings-refresh.workspace-panel .panel-body > * {
+	margin-block: 0;
+}
+.app-shell .settings-refresh.workspace-panel .panel-header {
+	padding: 15px 20px;
+}
+.app-shell .settings-refresh.workspace-panel .panel-tabs {
+	padding: 10px 12px;
+}
+.app-shell .settings-refresh.workspace-panel .panel-body > .preference-row {
+	flex: none;
+}
+
+/* Pixel uses a two-step silhouette and inset edges. Preserve custom accents and OLED. */
+html[data-visual='pixel']:not([data-theme='light']):not([data-surface='oled']) {
+	--surface-workspace: #161b27;
+	--surface-card: #1e2432;
+	--surface-interactive: #2a3244;
+	--bg-input: #090e18;
+	--border: #31394c;
+	--pixel-button: #272d3e;
+	--pixel-button-hover: #343e54;
+	--pixel-field: #0c111e;
+	--pixel-outline-color: #080c14;
+	--pixel-highlight: #ffffff26;
+	--pixel-shade: #03050bba;
+}
+html[data-visual='pixel'] {
+	--rim: color-mix(in srgb, var(--surface-workspace) 45%, black);
+	--edge-light: color-mix(in srgb, var(--text-primary) 15%, transparent);
+	--key-relief:
+		inset 0 2px var(--edge-light), inset 1px 0 var(--edge-light), inset -1px 0 var(--pixel-shade),
+		inset 0 -3px var(--pixel-shade);
+	--panel-relief:
+		inset 0 1px var(--edge-light), inset 1px 0 var(--edge-light), inset 0 -2px var(--pixel-shade),
+		inset -1px 0 var(--pixel-shade);
+	--small-cut: polygon(
+		0 4px,
+		2px 4px,
+		2px 2px,
+		4px 2px,
+		4px 0,
+		calc(100% - 4px) 0,
+		calc(100% - 4px) 2px,
+		calc(100% - 2px) 2px,
+		calc(100% - 2px) 4px,
+		100% 4px,
+		100% calc(100% - 4px),
+		calc(100% - 2px) calc(100% - 4px),
+		calc(100% - 2px) calc(100% - 2px),
+		calc(100% - 4px) calc(100% - 2px),
+		calc(100% - 4px) 100%,
+		4px 100%,
+		4px calc(100% - 2px),
+		2px calc(100% - 2px),
+		2px calc(100% - 4px),
+		0 calc(100% - 4px)
+	);
+}
+html[data-visual='pixel'][data-theme='light'] {
+	--rim: #9caec4;
+	--edge-light: #fffc;
+}
+html[data-visual='pixel']
+	.app-shell
+	:is(
+		.titlebar button,
+		.vr-control,
+		.deck-config,
+		.deck-rail button[aria-current],
+		.creation-actions button,
+		.play-btn,
+		.background-tabs button,
+		.row-actions .favorite,
+		.deck-game-details,
+		.deck-quick button,
+		.notice-trigger
+	) {
+	clip-path: var(--small-cut);
+	border: 2px solid var(--rim);
+	box-shadow: var(--key-relief);
+}
+html[data-visual='pixel']
+	.app-shell
+	:is(
+		.titlebar button,
+		.deck-config,
+		.vr-control,
+		.deck-rail button,
+		.creation-actions button,
+		.play-btn,
+		.background-tabs button,
+		.row-actions .favorite,
+		.deck-quick button
+	):active:not(:disabled) {
+	box-shadow: inset 0 2px var(--pixel-shade);
+	translate: 0 1px;
+}
+html[data-visual='pixel'] .app-shell .deck-rail {
+	padding: 12px 9px 12px 3px;
+	gap: 12px;
+}
+html[data-visual='pixel'] .app-shell .deck-rail button[aria-current='page'] {
+	background: var(--surface-card);
+	border-color: var(--rim);
+	box-shadow:
+		var(--panel-relief),
+		inset 3px 0 var(--accent);
+}
+html[data-visual='pixel'] .app-shell .deck-stage .deck-launch {
+	gap: 2px;
+	filter: drop-shadow(0 2px #080d17) drop-shadow(0 -2px #080d17) drop-shadow(2px 0 #080d17)
+		drop-shadow(-2px 0 #080d17);
+}
+html[data-visual='pixel']
+	.app-shell
+	.deck-stage
+	.deck-launch
+	:is(.vr-control.primary, .deck-first, .deck-picker) {
+	color: #0c1220;
+	background: #ebeff6;
+	border: 0;
+	box-shadow:
+		inset 0 2px white,
+		inset 0 -5px #b7bdc9;
+	clip-path: var(--small-cut);
+}
+html[data-visual='pixel'] .app-shell .deck-launch .deck-launch-copy > span {
+	color: #2a3449;
+	font-size: 15px;
+}
+html[data-visual='pixel'] .app-shell .deck-stage .deck-launch .deck-picker {
+	background: #dbe1ec;
+	width: 21%;
+}
+html[data-visual='pixel']
+	.app-shell
+	.deck-stage
+	.deck-launch
+	:is(.vr-control.primary, .deck-first, .deck-picker):hover:not(:disabled) {
+	background: white;
+	box-shadow: inset 0 -5px var(--accent);
+	color: #090f1a;
+}
+html[data-visual='pixel'] .app-shell .deck-stage .deck-game-details {
+	background: #212939;
+	color: white;
+	bottom: calc(100% + 2px);
+	border: 0;
+	padding: 5px 10px;
+}
+html[data-visual='pixel'] .app-shell .deck-stage .deck-quick {
+	clip-path: var(--small-cut);
+	background: #080d18ed;
+	border: 2px solid #040914;
+	box-shadow: inset 0 0 0 2px #35425a;
+	padding: 6px 14px;
+}
+html[data-visual='pixel'] .app-shell .deck-quick button:not(:hover) {
+	background: transparent;
+	box-shadow: none;
+	border-color: transparent;
+	color: #f5f7ff;
+}
+html[data-visual='pixel']
+	.app-shell
+	:is(
+		.deck-quick > span,
+		.deck-panel header,
+		.panel-header h2,
+		.instance-activity h3,
+		.instance-overview h3
+	) {
+	font:
+		400 12px/1.4 DeckPixel,
+		monospace;
+	letter-spacing: 0.6px;
+	text-transform: uppercase;
+	color: var(--text-secondary);
+}
+html[data-visual='pixel'] .app-shell :is(.deck-panel header, .deck-quick > span) {
+	color: color-mix(in srgb, var(--accent) 30%, var(--text-primary));
+}
+html[data-visual='pixel'][data-theme='light'] .app-shell .deck-quick > span {
+	color: #cde3ff;
+}
+html[data-visual='pixel']
+	.app-shell
+	:is(
+		.deck-feed .deck-panel,
+		.settings-refresh .preference-row,
+		.settings-refresh .setting-group,
+		.instance-activity section,
+		.instance-detail .ram-section,
+		.instance-detail .properties,
+		.server-spotlight,
+		.directory-saved,
+		.library-view .vr-library-row,
+		.public-server-card,
+		.tabs,
+		.deck-stage
+	) {
+	border: 2px solid var(--rim);
+	border-radius: 0;
+	box-shadow: var(--panel-relief);
+	clip-path: var(--small-cut);
+}
+html[data-visual='pixel']
+	.app-shell
+	:is(.server-spotlight, .library-view .vr-library-row, .public-server-card):hover {
+	border-color: var(--accent);
+}
+html[data-visual='pixel'] .app-shell .settings-refresh .preference-switch i {
+	border: 2px solid var(--rim);
+	border-radius: 0;
+	clip-path: var(--small-cut);
+	height: 24px;
+	width: 44px;
+	box-shadow: var(--panel-relief);
+}
+html[data-visual='pixel'] .app-shell .settings-refresh .preference-switch i:before {
+	border-radius: 0;
+	background: #fff;
+	box-shadow:
+		inset 0 -3px #a7b6ca,
+		0 0 0 1px #111a2b;
+}
+html[data-visual='pixel'] .app-shell .settings-refresh .panel-tabs .ptab:not(:hover),
+html[data-visual='pixel'] .app-shell .instance-detail .tabs .tab-btn:not(.active):not(:hover) {
+	background: transparent;
+	border-color: transparent;
+	box-shadow: none;
+	color: var(--text-secondary);
+}
+html[data-visual='pixel'] .app-shell .settings-refresh .panel-tabs .ptab.active:not(:hover) {
+	background: var(--surface-interactive);
+	color: var(--text-primary);
+	box-shadow: inset 3px 0 var(--accent);
+}
+html[data-visual='pixel'] .app-shell .instance-detail .tabs {
+	padding: 3px;
+	gap: 3px;
+}
+html[data-visual='pixel'] .app-shell .instance-detail .tabs .tab-btn {
+	clip-path: var(--small-cut);
+	padding: 6px 7px;
+}
+html[data-visual='pixel'] .app-shell .instance-detail .hero.with-art {
+	background-image:
+		linear-gradient(100deg, #112c47 4%, #151c2bf5 55%, #111726dd), var(--instance-art);
+}
+html[data-visual='pixel'] .app-shell .instance-detail .hero {
+	min-height: 96px;
+}
+html[data-visual='pixel']:not([data-pixel-type='classic'])
+	:is(
+		.instance-detail .hero h2,
+		.creation-wizard h2,
+		.launcher-dialog-panel h2,
+		.tfl-workspace-heading h1,
+		.directory-list h2,
+		.directory-saved h2,
+		.settings-page-heading h3,
+		.instance-settings h3
+	) {
+	font-family: Inter, sans-serif;
+	font-weight: 700;
+	letter-spacing: -0.035em;
+}
+html[data-visual='pixel'] .app-shell :is(button, select, input):focus-visible,
+html[data-visual='pixel'] .app-shell .deck-launch button:focus-visible {
+	outline: 2px solid var(--text-accent);
+	outline-offset: -4px;
+}
+@media (max-height: 650px) {
+	html[data-visual='pixel'] .app-shell .instance-detail .hero {
+		min-height: 72px;
+		padding-block: 8px;
+	}
+}
+.app-shell .servers-workspace .tfl-workspace-heading {
+	justify-content: flex-start;
+	gap: 14px;
+	padding: 10px 16px;
+	margin-bottom: 10px;
+	background: var(--surface-card);
+	border: 1px solid var(--border);
+	border-radius: var(--border-radius);
+}
+.servers-workspace .host-copy {
+	flex: 1;
+}
+.app-shell .servers-workspace .host-copy h1 {
+	font-size: 18px;
+	margin: 0;
+}
+.host-copy p {
+	font-size: 13px;
+	margin: 3px 0 0;
+	color: var(--text-secondary);
+}
+.app-shell .directory-heading {
+	font:
+		700 21px/1.3 Inter,
+		sans-serif;
+	letter-spacing: -0.03em;
+	margin: 6px 0 12px;
+}
+.server-spotlight {
+	padding-top: 84px;
+	align-items: flex-start;
+}
+.spotlight-info {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 11px;
+	color: #b7c9db;
+	margin-top: 10px;
+}
+.spotlight-info b {
+	padding: 3px 6px;
+	background: #263245;
+	color: #e4edf9;
+}
+.server-spotlight:before {
+	background: linear-gradient(180deg, #0b163500, #0d1423ed 60%, #111927);
+}
+@media (max-width: 900px) {
+	.host-copy p {
+		display: none;
+	}
+}
+.deck-stage .deck-quick button {
+	min-width: 0;
+	flex: 0 1 auto;
+}
+.deck-stage .deck-quick button svg {
+	flex: none;
+}
+.deck-stage .deck-quick b {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-weight: 600;
+}
+.app-shell .instance-detail .hero.with-art .name-row .icon-btn {
+	background: #142238;
+	color: #fff;
+	min-width: 25px;
+	min-height: 26px;
+	display: inline-grid;
+	place-items: center;
+}
+@media (max-width: 1150px) {
+	.deck-stage .deck-quick {
+		gap: 5px;
+	}
+	.deck-stage .deck-quick button {
+		padding-inline: 5px;
+	}
+	.app-shell .instance-detail:not(.server-detail) .detail-workspace .tab-btn:not(.active) span {
+		display: none;
+	}
+}
+@media (max-width: 900px) {
+	.deck-stage .deck-quick > span {
+		display: none;
+	}
+	.deck-stage .deck-quick {
+		width: 95%;
+		justify-content: center;
+	}
+}

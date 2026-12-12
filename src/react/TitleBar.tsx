@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Copy, ListTodo, Minus, Search, Square, X } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Copy, ListTodo, Minus, Search, Square, X } from 'lucide-react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useStore } from 'zustand';
 import NotificationCenter from '$lib/components/refresh/NotificationCenter.svelte';
@@ -9,18 +9,21 @@ import { vr } from '$lib/i18n/refresh';
 import { appState } from '$lib/state/state.svelte';
 import { openModal } from '$lib/state/uiState.svelte';
 import { serverTasks } from '$lib/state/serverTasks.svelte';
+import { navigate } from '$lib/visual/navigation.svelte';
+import { instanceDisplayName } from '$lib/selection-identity';
 import { AccountMenu } from './AccountMenu';
 import { LegacyView } from './LegacyView';
 import { projectLegacyState } from './legacy.svelte';
 
 const titleBar = projectLegacyState(() => ({
 	account: appState.currentUser,
+	selected: appState.selectedInstance,
 	pending: serverTasks.items.some((task) => ['preparing', 'downloading'].includes(task.status)),
 	locale: i18nState.locale
 }));
 
 export function TitleBar() {
-	const { account, pending } = useStore(titleBar, (state) => state.value);
+	const { account, selected, pending } = useStore(titleBar, (state) => state.value);
 	const [maximized, setMaximized] = useState(false);
 	const win = getCurrentWindow();
 
@@ -39,6 +42,7 @@ export function TitleBar() {
 		};
 	}, []);
 
+	const parent = selected?.server_type ? 'servers' : 'library';
 	const shortcut = /Mac/i.test(navigator.platform) ? '⌘ K' : 'Ctrl K';
 	const activities = tr('Actividades', 'Activities');
 	return (
@@ -48,8 +52,21 @@ export function TitleBar() {
 					<b>TFL</b> Client
 				</span>
 			</div>
+			{selected && (
+				<div className="window-path">
+					<button
+						type="button"
+						className="titlebar-search"
+						onClick={() => navigate(parent)}
+						aria-label={tr('Volver a ', 'Back to ') + vr(parent)}
+					>
+						<ArrowLeft size={15} /> <span>{vr(parent)}</span>
+					</button>
+					<ChevronRight size={13} />
+					<strong title={instanceDisplayName(selected)}>{instanceDisplayName(selected)}</strong>
+				</div>
+			)}
 			<div className="titlebar-drag" data-tauri-drag-region />
-			{account && <AccountMenu account={account} />}
 			<button
 				type="button"
 				className="titlebar-search"
@@ -77,6 +94,7 @@ export function TitleBar() {
 					</span>
 				)}
 			</button>
+			{account && <AccountMenu account={account} />}
 			<div className="titlebar-controls">
 				<button
 					type="button"

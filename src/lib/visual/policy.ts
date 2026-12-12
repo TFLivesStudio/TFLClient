@@ -64,7 +64,7 @@ export interface VisualPreferences {
 }
 export const DEFAULT_VISUAL: VisualPreferences = {
 	version: 1,
-	style: 'modern',
+	style: 'pixel',
 	pixelType: 'readable',
 	material: 'soft-glass',
 	adaptive: true,
@@ -122,7 +122,7 @@ export function parsePreferences(raw: unknown): VisualPreferences {
 	}
 	return {
 		version: 1,
-		style: v.style === 'pixel' ? 'pixel' : 'modern',
+		style: v.style === undefined ? DEFAULT_VISUAL.style : v.style === 'pixel' ? 'pixel' : 'modern',
 		pixelType: v.pixelType === 'classic' ? 'classic' : 'readable',
 		material: v.material === 'matte' || v.material === 'glass' ? v.material : 'soft-glass',
 		adaptive: v.adaptive !== false,

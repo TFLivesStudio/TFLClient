@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { modalFocus } from '$lib/visual/modalFocus';
+	import { tr } from '$lib/i18n/experience';
+	import { openModal } from '$lib/state/uiState.svelte';
 	import { onMount } from 'svelte';
 	import { searchModpacks, getModpackProjectDetail, installModpack } from '$lib/api/modpacks';
 	import { createInstance } from '$lib/api';
@@ -28,6 +30,22 @@
 		onInstanceCreated?: (instance: InstanceData) => void;
 	} = $props();
 
+	const categories = [
+		['adventure', 'Aventura', 'Adventure'],
+		['combat', 'Combate', 'Combat'],
+		['economy', 'Economía', 'Economy'],
+		['game-mechanics', 'Mecánicas', 'Mechanics'],
+		['horror', 'Terror', 'Horror'],
+		['kitchen-sink', 'Variado', 'Kitchen sink'],
+		['lightweight', 'Ligero', 'Lightweight'],
+		['magic', 'Magia', 'Magic'],
+		['multiplayer', 'Multijugador', 'Multiplayer'],
+		['optimization', 'Optimización', 'Optimization'],
+		['quests', 'Misiones', 'Quests'],
+		['technology', 'Tecnología', 'Technology']
+	] as const;
+	let category = $state('');
+	let request = 0;
 	let query = $state('');
 	let debouncedQuery = $state('');
 	let debounceTimer: ReturnType<typeof setTimeout> | undefined;
@@ -53,6 +71,7 @@
 	let installError = $state<string | null>(null);
 
 	async function runSearch() {
+		const current = ++request;
 		loading = true;
 		error = null;
 		try {
@@ -60,19 +79,21 @@
 				debouncedQuery,
 				'',
 				'fabric' as Loader,
-				[],
+				category ? [category] : [],
 				offset,
 				limit,
 				sortIndex
 			);
+			if (current !== request) return;
 			hits = res.hits;
 			totalHits = res.total_hits;
 		} catch (e) {
+			if (current !== request) return;
 			error = String(e);
 			hits = [];
 			totalHits = 0;
 		} finally {
-			loading = false;
+			if (current === request) loading = false;
 		}
 	}
 
@@ -124,10 +145,14 @@
 
 	async function handleInstall(hit: ModSearchHit, versionId?: string) {
 		void versionId;
+		if (installingId) return;
 		installingId = hit.project_id;
 		installError = null;
 		try {
-			const detail = detailData ?? (await getModpackProjectDetail(hit.project_id));
+			const detail =
+				detailProjectId === hit.project_id && detailData
+					? detailData
+					: await getModpackProjectDetail(hit.project_id);
 			const mcVer = detail.game_versions[0] || '1.20.1';
 			const rawLoader = detail.loaders[0]?.toLowerCase() || 'fabric';
 			const loader: Loader = ['fabric', 'quilt', 'forge', 'neoforge'].includes(rawLoader)
@@ -139,9 +164,7 @@
 
 			installSuccessId = hit.project_id;
 			onInstanceCreated?.(inst);
-			setTimeout(() => {
-				onClose();
-			}, 900);
+			onClose();
 		} catch (e) {
 			installError = String(e);
 		} finally {
@@ -150,7 +173,11 @@
 	}
 
 	onMount(() => {
-		runSearch();
+		void runSearch();
+		return () => {
+			request++;
+			clearTimeout(debounceTimer);
+		};
 	});
 </script>
 
@@ -159,8 +186,13 @@
 		<div class="title-row">
 			<PackageOpen size={20} class="header-icon" />
 			<div>
-				<h2>Modpacks de Modrinth</h2>
-				<p class="subtitle">Explora la comunidad de modpacks y crea una instancia directamente.</p>
+				<h2>{tr('Modpacks de Modrinth', 'Modrinth modpacks')}</h2>
+				<p class="subtitle">
+					{tr(
+						'Selecciona un pack para crear su instancia.',
+						'Choose a pack to create an instance.'
+					)}
+				</p>
 			</div>
 		</div>
 		{#if !embedded}<button
@@ -174,12 +206,27 @@
 	</div>
 
 	<div class="search-bar">
+		<select
+			class="pack-filter"
+			aria-label={tr('Categoría', 'Category')}
+			value={category}
+			onchange={(e) => {
+				category = e.currentTarget.value;
+				offset = 0;
+				void runSearch();
+			}}
+		>
+			<option value="">{tr('Categorías', 'Categories')}</option>
+			{#each categories as [id, es, en] (id)}
+				<option value={id}>{tr(es, en)}</option>
+			{/each}
+		</select>
 		<div class="input-wrap" data-search-control>
 			<Search size={16} class="search-icon" />
 			<input
 				type="text"
-				aria-label="Buscar modpacks en Modrinth"
-				placeholder="Buscar modpacks en Modrinth..."
+				aria-label={tr('Buscar modpacks en Modrinth', 'Search Modrinth modpacks')}
+				placeholder={tr('Buscar modpacks en Modrinth…', 'Search Modrinth modpacks…')}
 				value={query}
 				oninput={handleQueryInput}
 			/>
@@ -189,6 +236,7 @@
 					class="clear-btn"
 					aria-label="Limpiar búsqueda"
 					onclick={() => {
+						clearTimeout(debounceTimer);
 						query = '';
 						debouncedQuery = '';
 						offset = 0;
@@ -213,7 +261,7 @@
 		{#if loading}
 			<div class="loading-state">
 				<Loader2 size={24} class="spin" />
-				<p>Buscando modpacks...</p>
+				<p>{tr('Buscando modpacks…', 'Searching modpacks…')}</p>
 			</div>
 		{:else if error}
 			<div class="error-state">
@@ -224,7 +272,7 @@
 			</div>
 		{:else if hits.length === 0}
 			<div class="empty-state">
-				<p>No se encontraron modpacks coincidentes.</p>
+				<p>{tr('No se encontraron modpacks coincidentes.', 'No matching modpacks.')}</p>
 			</div>
 		{:else}
 			<div class="hits-list">
@@ -267,9 +315,11 @@
 									data-pixel-control="primary"
 									type="button"
 									class="action-btn primary"
+									disabled={!!installingId}
 									onclick={() => handleInstall(hit)}
 								>
-									<Download size={14} /> Crear instancia
+									<Download size={14} />
+									{tr('Crear instancia', 'Create instance')}
 								</button>
 							{/if}
 						</div>
@@ -280,6 +330,15 @@
 	</div>
 
 	<div class="panel-footer">
+		<button
+			type="button"
+			class="vr-control"
+			disabled={!!installingId}
+			onclick={() => {
+				onClose();
+				openModal('createChooser');
+			}}>{t('common.back')}</button
+		>
 		<Pagination {offset} {limit} {totalHits} {loading} onPrev={handlePrev} onNext={handleNext} />
 	</div>
 {/snippet}
@@ -358,9 +417,9 @@
 	}
 
 	.panel {
-		width: 780px;
+		width: min(970px, calc(100vw - 38px));
 		max-width: 95vw;
-		height: 85vh;
+		height: min(660px, calc(100vh - 38px));
 		background: var(--bg-card);
 		border: 1px solid var(--border);
 		border-radius: var(--border-radius-lg);
@@ -420,7 +479,7 @@
 
 	.search-bar {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) minmax(120px, 28%);
+		grid-template-columns: minmax(110px, 20%) minmax(0, 1fr) minmax(120px, 23%);
 		gap: 12px;
 		align-items: center;
 		flex-shrink: 0;
@@ -664,9 +723,19 @@
 		cursor: pointer;
 	}
 
+	.pack-filter {
+		padding: 8px;
+		border: 1px solid var(--border);
+		color: var(--text-primary);
+		background: var(--bg-input);
+		border-radius: var(--border-radius-sm);
+	}
 	.panel-footer {
 		display: flex;
-		justify-content: center;
+		align-items: center;
+		gap: 8px;
+		flex-wrap: wrap;
+		justify-content: space-between;
 		padding-top: 8px;
 		border-top: 1px solid var(--border);
 		flex-shrink: 0;

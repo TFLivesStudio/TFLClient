@@ -127,23 +127,6 @@ const modalState = projectLegacyState(() => ({
 	user: appState.currentUser
 }));
 
-function closeCreator() {
-	closeModal('createChooser');
-}
-
-async function finishCreating(instance: Parameters<typeof handleCreated>[0]) {
-	closeCreator();
-	await handleCreated(instance);
-}
-
-function CreatePanelLoading() {
-	return (
-		<p className="client-create-loading" role="status">
-			{tr('Abriendo…', 'Opening…')}
-		</p>
-	);
-}
-
 export function ModalHost() {
 	const { open, contextMenu, explorer, instances, user } = useStore(
 		modalState,
@@ -155,36 +138,7 @@ export function ModalHost() {
 				<LegacyView component={Activities} props={{ onClose: () => closeModal('activities') }} />
 			)}
 			{/* DOM order determines the stacking of dialogs at the same z-index. */}
-			{open.createChooser && (
-				<CreateClientDialog
-					panels={{
-						create: (
-							<Suspense fallback={<CreatePanelLoading />}>
-								<CreateInstanceModal embedded onClose={closeCreator} onCreated={finishCreating} />
-							</Suspense>
-						),
-						modrinthModpacks: (
-							<Suspense fallback={<CreatePanelLoading />}>
-								<ModrinthModpacksModal
-									embedded
-									onClose={closeCreator}
-									onInstanceCreated={finishCreating}
-								/>
-							</Suspense>
-						),
-						tflSelection: (
-							<Suspense fallback={<CreatePanelLoading />}>
-								<TflSelection
-									embedded
-									instances={instances}
-									onClose={closeCreator}
-									onInstanceCreated={refreshInstances}
-								/>
-							</Suspense>
-						)
-					}}
-				/>
-			)}
+			{open.createChooser && <CreateClientDialog />}
 			<Suspense fallback={<LoadingDialog close={() => closeModal('importInstance')} />}>
 				{open.importInstance && (
 					<ImportInstanceModal
