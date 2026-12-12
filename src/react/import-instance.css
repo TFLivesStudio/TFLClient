@@ -1,0 +1,376 @@
+.react-import-instance { display: contents; }
+
+	.react-import-instance .overlay {
+		position: fixed;
+		inset: 0;
+		background: var(--bg-overlay);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		z-index: 100;
+	}
+
+	.react-import-instance .modal {
+		width: min(920px, calc(100vw - 38px));
+		height: min(620px, calc(100vh - 38px));
+		max-height: calc(100vh - 38px);
+		overflow-y: auto;
+		background: var(--bg-card);
+		border: 1px solid var(--border);
+		border-radius: var(--border-radius-lg);
+		padding: 24px;
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		box-shadow: var(--shadow-lg);
+	}
+
+	.react-import-instance .modal h2 {
+		font-size: var(--text-lg);
+	}
+
+	.react-import-instance .subtitle {
+		font-size: 0.8rem;
+		color: var(--text-secondary);
+		margin-bottom: 8px;
+	}
+
+	.react-import-instance .state,
+	.react-import-instance .empty {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		flex: 1;
+		gap: 8px;
+		font-size: 0.8rem;
+		color: var(--text-muted);
+		margin: 8px 0;
+	}
+
+	.react-import-instance .list {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		max-height: min(360px, 48vh);
+		min-height: 110px;
+		overflow-y: auto;
+	}
+
+	.react-import-instance .candidate {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		padding: 10px 12px;
+		border-radius: var(--border-radius);
+		border: 1px solid var(--border);
+		background: var(--bg-input);
+		color: var(--text-primary);
+		text-align: left;
+		cursor: pointer;
+	}
+
+	.react-import-instance .candidate:hover:not(:disabled) {
+		border-color: var(--accent);
+	}
+
+	.react-import-instance .candidate.selected {
+		border-color: var(--accent);
+		background: color-mix(in srgb, var(--accent) 10%, var(--bg-input));
+	}
+
+	.react-import-instance .candidate:disabled {
+		opacity: 0.5;
+		cursor: default;
+	}
+
+	.react-import-instance .c-main {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		min-width: 0;
+	}
+
+	.react-import-instance .c-name {
+		font-size: 0.86rem;
+		font-weight: 700;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.react-import-instance .c-meta {
+		font-size: 0.72rem;
+		color: var(--text-secondary);
+	}
+
+	.react-import-instance .c-source {
+		flex-shrink: 0;
+		font-size: 0.66rem;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+		color: var(--text-muted);
+	}
+
+	.react-import-instance .source-filters {
+		flex-wrap: wrap;
+	}
+	.react-import-instance .source-filters button[aria-pressed='true'] {
+		background: var(--accent);
+		color: var(--accent-text);
+	}
+	.react-import-instance .import-sources {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 8px;
+		margin-top: auto;
+		border-top: 1px solid var(--border);
+		padding-top: 14px;
+	}
+
+	.react-import-instance .import-sources .mrpack-btn {
+		flex-direction: row;
+		min-height: 40px;
+		border-style: solid;
+		background: var(--surface-card);
+	}
+
+	.react-import-instance .import-sources .mrpack-btn svg {
+		color: var(--accent);
+	}
+
+	.react-import-instance .mrpack-btn {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		padding: 10px 12px;
+		border-radius: var(--border-radius);
+		border: 1px dashed var(--border);
+		background: var(--bg-input);
+		color: var(--text-primary);
+		font-size: 0.82rem;
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.react-import-instance .mrpack-btn:hover:not(:disabled) {
+		border-color: var(--accent);
+		color: var(--accent);
+	}
+
+	.react-import-instance .mrpack-btn:disabled {
+		opacity: 0.5;
+		cursor: default;
+	}
+
+	.react-import-instance .name-field {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		margin-top: 8px;
+		font-size: 0.72rem;
+		font-weight: 700;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+		color: var(--text-muted);
+	}
+
+	.react-import-instance .name-field input {
+		padding: 8px 10px;
+		border-radius: var(--border-radius-sm);
+		border: 1px solid var(--border);
+		background: var(--bg-input);
+		color: var(--text-primary);
+		font-size: 0.86rem;
+		text-transform: none;
+		letter-spacing: 0;
+		font-weight: 500;
+	}
+
+	.react-import-instance .hint {
+		font-size: 0.72rem;
+		color: var(--text-muted);
+		margin: 0;
+	}
+
+	.react-import-instance .error {
+		font-size: 0.76rem;
+		color: var(--color-error);
+		margin: 0;
+	}
+
+	.react-import-instance .actions {
+		display: flex;
+		justify-content: flex-end;
+		gap: 8px;
+		margin-top: 12px;
+	}
+
+	.react-import-instance .actions button {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		padding: 9px 16px;
+		border-radius: var(--border-radius-sm);
+		font-weight: 600;
+		font-size: 0.82rem;
+		cursor: pointer;
+	}
+
+	.react-import-instance .secondary {
+		border: 1px solid var(--border);
+		background: var(--bg-input);
+		color: var(--text-primary);
+	}
+
+	.react-import-instance .primary {
+		border: none;
+		background: var(--accent);
+		color: var(--accent-contrast, #fff);
+	}
+
+	.react-import-instance .actions button:disabled {
+		opacity: 0.55;
+		cursor: default;
+	}
+
+
+	.react-source-review {
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
+		min-width: 0;
+	}
+	.react-source-review h2,
+	.react-source-review p {
+		margin: 0;
+	}
+	.react-source-review h2 {
+		font-size: 1.1rem;
+	}
+	.react-source-review .identity {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+	}
+	.react-source-review .identity strong {
+		font-size: 0.95rem;
+		overflow-wrap: anywhere;
+	}
+	.react-source-review p,
+	.react-source-review li,
+	.react-source-review summary {
+		font-size: 0.78rem;
+		line-height: 1.6;
+		color: var(--text-secondary);
+	}
+	.react-source-review .included,
+	.react-source-review .warnings,
+	.react-source-review .status {
+		display: flex;
+		align-items: flex-start;
+		gap: 9px;
+	}
+	.react-source-review .included svg,
+	.react-source-review .warnings svg {
+		flex: 0 0 auto;
+		margin-top: 3px;
+	}
+	.react-source-review .included {
+		background: var(--bg-input);
+		padding: 12px;
+		border-radius: var(--border-radius);
+	}
+	.react-source-review .notice {
+		border-inline-start: 3px solid var(--accent);
+		padding-inline-start: 11px;
+	}
+	.react-source-review .warnings,
+	.react-source-review .error {
+		color: var(--color-error);
+	}
+	.react-source-review .warnings p {
+		color: inherit;
+	}
+	.react-source-review details {
+		padding: 11px 0;
+		border-block: 1px solid var(--border);
+	}
+	.react-source-review summary {
+		cursor: pointer;
+	}
+	.react-source-review ul {
+		padding-inline-start: 20px;
+	}
+	.react-source-review .path,
+	.react-source-review li {
+		overflow-wrap: anywhere;
+	}
+	.react-source-review code {
+		font-size: 0.7rem;
+		color: var(--text-muted);
+	}
+	.react-source-review label {
+		font-size: 0.8rem;
+		display: flex;
+		flex-direction: column;
+		gap: 7px;
+	}
+	.react-source-review input {
+		padding: 10px;
+		border: 1px solid var(--border);
+		border-radius: var(--border-radius-sm);
+		background: var(--bg-input);
+		color: var(--text-primary);
+		font: inherit;
+	}
+	.react-source-review .actions {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		gap: 8px;
+		margin-top: 5px;
+	}
+	.react-source-review button {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		border: 1px solid var(--border);
+		border-radius: var(--border-radius-sm);
+		background: var(--bg-input);
+		color: var(--text-primary);
+		padding: 9px 13px;
+		cursor: pointer;
+		font: inherit;
+		font-size: 0.8rem;
+	}
+	.react-source-review button.primary {
+		background: var(--accent);
+		color: var(--accent-contrast, #fff);
+		border-color: var(--accent);
+	}
+	.react-source-review button:disabled {
+		opacity: 0.5;
+		cursor: default;
+	}
+	.react-source-review button:focus-visible,
+	.react-source-review input:focus-visible,
+	.react-source-review summary:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 3px;
+	}
+	.react-source-review .spin {
+		animation: source-spin 0.8s linear infinite;
+	}
+	@keyframes source-spin {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.react-source-review .spin {
+			animation: none;
+		}
+	}

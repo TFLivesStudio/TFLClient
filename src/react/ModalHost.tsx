@@ -67,9 +67,7 @@ function LoadingDialog({ close, failed = false }: { close: () => void; failed?: 
 
 const CreateInstanceModal = lazy(() => import('./CreateInstance'));
 const CreateServerModal = lazy(() => import('./CreateServer'));
-const ImportInstanceModal = lazyView(
-	() => import('$lib/components/library/ImportInstanceModal.svelte')
-);
+const ImportInstanceModal = lazy(() => import('./ImportInstance'));
 const JoinServerModal = lazy(() => import('./JoinServer'));
 const SkinManagerModal = lazy(() => import('./SkinStudio'));
 const ServerConnectionInfoModal = lazy(() => import('./ServerConnectionInfo'));
