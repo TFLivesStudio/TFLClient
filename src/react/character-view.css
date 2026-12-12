@@ -1,0 +1,145 @@
+.react-skin-view {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	max-width: 100%;
+}.react-skin-view canvas {
+	max-width: 100%;
+	object-fit: contain;
+	cursor: grab;
+	touch-action: none;
+}.react-skin-view canvas:active {
+	cursor: grabbing;
+}.react-skin-view canvas:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: -3px;
+}.react-skin-view .character-actions {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	width: 100%;
+}.react-skin-view .character-actions span {
+	font-size: 10px;
+	color: var(--text-muted);
+	text-align: center;
+}.react-skin-view .character-actions button {
+	min-width: 28px;
+	min-height: 28px;
+	padding: 4px;
+}.react-skin-view .static-view {
+	display: grid;
+	place-items: center;
+	width: 100%;
+	color: var(--text-muted);
+}.react-skin-view .viewer-toggle {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 7px;
+	padding: 8px 10px;
+	background: var(--surface-card);
+	color: var(--text-primary);
+	border: 1px solid var(--border);
+	border-radius: var(--border-radius-sm);
+	font-size: var(--text-caption);
+}.react-skin-view .pixel-person {
+	position: relative;
+	width: 128px;
+	height: 256px;
+	image-rendering: pixelated;
+}.react-skin-view .pixel-person span {
+	position: absolute;
+	background-image: var(--skin);
+	background-size: 512px auto;
+	image-rendering: pixelated;
+}.react-skin-view .head {
+	width: 64px;
+	height: 64px;
+	left: 32px;
+	top: 0;
+	background-position: -64px -64px;
+}.react-skin-view .head.outer {
+	background-position: -320px -64px;
+}.react-skin-view .body {
+	width: 64px;
+	height: 96px;
+	left: 32px;
+	top: 64px;
+	background-position: -160px -160px;
+}.react-skin-view .body.outer {
+	background-position: -160px -288px;
+}.react-skin-view .arm {
+	width: 32px;
+	height: 96px;
+	top: 64px;
+	background-position: -352px -160px;
+}.react-skin-view .arm.left {
+	left: 0;
+}.react-skin-view .arm.left.outer {
+	background-position: -352px -288px;
+}.react-skin-view .arm.right {
+	right: 0;
+	background-position: -288px -416px;
+}.react-skin-view .arm.right.outer {
+	background-position: -416px -416px;
+}.react-skin-view .pixel-person.slim .arm.left {
+	left: 8px;
+}.react-skin-view .pixel-person.slim .arm.right {
+	right: 8px;
+}.react-skin-view .pixel-person.slim .arm {
+	width: 24px;
+}.react-skin-view .leg {
+	width: 32px;
+	height: 96px;
+	top: 160px;
+	background-position: -32px -160px;
+}.react-skin-view .leg.left {
+	left: 32px;
+}.react-skin-view .leg.left.outer {
+	background-position: -32px -288px;
+}.react-skin-view .leg.right {
+	left: 64px;
+	background-position: -160px -416px;
+}.react-skin-view .leg.right.outer {
+	background-position: -32px -416px;
+}.react-skin-view .legacy .body.outer,
+.react-skin-view .legacy .arm.outer,
+.react-skin-view .legacy .leg.outer {
+	display: none;
+}.react-skin-view .legacy .arm.right {
+	background-position: -352px -160px;
+	transform: scaleX(-1);
+}.react-skin-view .legacy .leg.right {
+	background-position: -32px -160px;
+	transform: scaleX(-1);
+}.react-skin-view .breathing .body {
+	transform-origin: bottom;
+	animation: tflReactRibcage 4.3s ease-in-out infinite;
+}.react-skin-view .breathing .head {
+	animation: tflReactInhale 4.3s ease-in-out infinite;
+}.react-skin-view .breathing .arm {
+	transform-origin: top;
+	animation: tflReactInhale 4.3s 0.17s ease-in-out infinite;
+}
+
+@keyframes tflReactRibcage {
+	0%,
+	94%,
+	100% {
+		transform: scaleY(1);
+	}
+	39% {
+		transform: scaleY(1.04);
+	}
+}
+@keyframes tflReactInhale {
+	0%,
+	94%,
+	100% {
+		translate: 0 0;
+	}
+	39% {
+		translate: 0 -4px;
+	}
+}
