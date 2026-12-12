@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Loader2, Star, Trash2, Play, Pencil } from 'lucide-react';
-import { connectionIntent } from '$lib/state/uiState.svelte';
+import { connectionIntent } from '$lib/state/uiState';
 import { modalFocus } from '$lib/visual/modalFocus';
 import { getAvailableVersions, createInstance, launchInstance, getFavoriteServers, addFavoriteServer, updateFavoriteServer, removeFavoriteServer, pingServer } from '$lib/api';
 import type { InstanceData, MinecraftUser, MinecraftVersion, FavoriteServer, ServerStatus } from '$lib/types/types';
-import { t } from '$lib/i18n/index.svelte';
+import { t } from '$lib/i18n/index';
 import { tr } from '$lib/i18n/experience';
 import './join-server.css';
 

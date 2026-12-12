@@ -3,11 +3,11 @@ import { ArrowUpRight, Server } from 'lucide-react';
 import { useStore } from 'zustand';
 import { getFavoriteServers } from '$lib/api';
 import { tr } from '$lib/i18n/experience';
-import { modals, openModal, openSavedServer } from '$lib/state/uiState.svelte';
+import { modals, openModal, openSavedServer } from '$lib/state/uiState';
 import type { FavoriteServer } from '$lib/types/types';
-import { projectLegacyState } from './legacy.svelte';
+import { projectState } from '$lib/state/observable';
 
-const connection = projectLegacyState(() => modals.joinServer);
+const connection = projectState(() => modals.joinServer);
 
 export function SavedServers() {
 	const joining = useStore(connection, (state) => state.value);

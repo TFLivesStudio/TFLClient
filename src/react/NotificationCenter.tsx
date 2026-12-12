@@ -1,12 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import { Bell, CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
-import { notifications } from '$lib/visual/notifications.svelte';
+import { notifications } from '$lib/visual/notifications';
 import { vr } from '$lib/i18n/refresh';
-import { i18nState } from '$lib/i18n/index.svelte';
+import { i18nState } from '$lib/i18n/index';
 import { modalFocus } from '$lib/visual/modalFocus';
-import { projectLegacyState } from './legacy.svelte';
-const state = projectLegacyState(() => ({ items: notifications.items.map((n) => ({ ...n })), toasts: notifications.toasts.map((n) => ({ ...n })), locale: i18nState.locale }));
+import { projectState } from '$lib/state/observable';
+const state = projectState(() => ({ items: notifications.items.map((n) => ({ ...n })), toasts: notifications.toasts.map((n) => ({ ...n })), locale: i18nState.locale }));
 export function NotificationCenter() {
 	const { items, toasts, locale } = useStore(state, (s) => s.value);
 	const [open, setOpen] = useState(false);

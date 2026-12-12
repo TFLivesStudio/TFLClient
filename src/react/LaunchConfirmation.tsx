@@ -10,7 +10,7 @@ import {
 	Label
 } from '@headlessui/react';
 import { Check, Layers2 } from 'lucide-react';
-import { t } from '$lib/i18n/index.svelte';
+import { t } from '$lib/i18n/index';
 
 export function LaunchConfirmation({
 	sameAccount,

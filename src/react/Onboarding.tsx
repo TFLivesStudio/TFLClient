@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { User, Gamepad2, Loader2 } from 'lucide-react';
 import { addOfflineAccount } from '$lib/api';
 import type { MinecraftUser } from '$lib/types/types';
-import { t } from '$lib/i18n/index.svelte';
+import { t } from '$lib/i18n/index';
 import { MicrosoftSignIn } from './MicrosoftSignIn';
 import { TflLogo } from './TflLogo';
 import './authentication.css';

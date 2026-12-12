@@ -1,8 +1,8 @@
 import { Gamepad2, Boxes, Globe2, Shirt, Settings2 } from 'lucide-react';
-import { navigate, type Section } from '$lib/visual/navigation.svelte';
+import { navigate, type Section } from '$lib/visual/navigation';
 import { tr } from '$lib/i18n/experience';
 import { vr } from '$lib/i18n/refresh';
-import Tfl from '$lib/icons/Tfl.svelte';
+import Tfl from '$lib/icons/Tfl';
 import { LegacyView } from './LegacyView';
 
 const routes = [

@@ -14,14 +14,14 @@ import {
 } from 'lucide-react';
 import { useStore } from 'zustand';
 import { instanceEdition, instanceDisplayName } from '$lib/selection-identity';
-import { appState } from '$lib/state/state.svelte';
-import { experience } from '$lib/state/experience.svelte';
+import { appState } from '$lib/state/state';
+import { experience } from '$lib/state/experience';
 import { orderByActivity } from '$lib/state/instanceOrder';
 import { tr } from '$lib/i18n/experience';
-import { selectInstance } from '$lib/state/instanceState.svelte';
-import { openModal, openInstanceContextMenu } from '$lib/state/uiState.svelte';
-import { gameSession } from '$lib/state/gameSession.svelte';
-import { serverSessions } from '$lib/state/serverSessions.svelte';
+import { selectInstance } from '$lib/state/instanceState';
+import { openModal, openInstanceContextMenu } from '$lib/state/uiState';
+import { gameSession } from '$lib/state/gameSession';
+import { serverSessions } from '$lib/state/serverSessions';
 import {
 	visual,
 	instanceVisual,
@@ -29,15 +29,15 @@ import {
 	setVisual,
 	addGroup,
 	removeGroup
-} from '$lib/visual/preferences.svelte';
+} from '$lib/visual/preferences';
 import { vr } from '$lib/i18n/refresh';
-import { i18nState } from '$lib/i18n/index.svelte';
+import { i18nState } from '$lib/i18n/index';
 import { Pagination, useCapacity } from './Pagination';
 import { InstanceMark } from './InstanceMark';
 import { LaunchControl } from './LaunchControl';
 import { resolveBanner } from '$lib/visual/banners';
 import type { InstanceData } from '$lib/types/types';
-import { projectLegacyState } from './legacy.svelte';
+import { projectState } from '$lib/state/observable';
 
 function isRunning(instance: InstanceData) {
 	return instance.server_type
@@ -45,7 +45,7 @@ function isRunning(instance: InstanceData) {
 		: gameSession.running.some((session) => session.name === instance.name);
 }
 
-const library = projectLegacyState(() => ({
+const library = projectState(() => ({
 	rows: orderByActivity(appState.instances, isRunning).map((instance) => ({
 		instance,
 		running: isRunning(instance),

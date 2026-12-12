@@ -4,7 +4,7 @@ import DOMPurify from 'dompurify';
 import { ArrowLeft, Download, Check, Loader2, ExternalLink, Github, BookOpen, MessageCircle, AlertCircle } from 'lucide-react';
 import type { ModSearchHit, ContentProjectDetail, ModVersionSummary } from '$lib/types/types';
 import { openContentProjectLink } from '$lib/api/content';
-import { t } from '$lib/i18n/index.svelte';
+import { t } from '$lib/i18n/index';
 import './content-project.css';
 export type ProjectDetailProps = { kind:'mod'|'shader'|'resourcepack'|'plugin'|'modpack'; projectId:string; hit:ModSearchHit|null; detail:ContentProjectDetail|null; loading:boolean; error:string|null; installed:boolean; installing:boolean; onBack:()=>void; onInstall:(versionId?:string)=>void; loadVersions:(projectId:string)=>Promise<ModVersionSummary[]> };
 function date(iso:string) { if (!iso) return ''; const time = Date.parse(iso); return Number.isNaN(time) ? iso : new Date(time).toLocaleDateString(); }

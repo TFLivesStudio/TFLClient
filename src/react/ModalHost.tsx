@@ -6,12 +6,12 @@ import { Activities } from './Activities';
 import { CreateClientDialog } from './CreateClientDialog';
 import { ContextMenu } from './ContextMenu';
 import { buildInstanceContextMenuItems } from '$lib/app/instanceContextMenu';
-import { appState } from '$lib/state/state.svelte';
+import { appState } from '$lib/state/state';
 import {
 	handleCreated,
 	handleServerCreated,
 	refreshInstances
-} from '$lib/state/instanceState.svelte';
+} from '$lib/state/instanceState';
 import {
 	closeInstanceContextMenu,
 	closeModal,
@@ -19,8 +19,8 @@ import {
 	contentExplorer,
 	modals,
 	ui
-} from '$lib/state/uiState.svelte';
-import { projectLegacyState } from './legacy.svelte';
+} from '$lib/state/uiState';
+import { projectState } from '$lib/state/observable';
 
 function LoadingDialog({ close, failed = false }: { close: () => void; failed?: boolean }) {
 	const status = useRef<HTMLDivElement>(null);
@@ -59,7 +59,7 @@ const TflSelection = lazy(() => import('./TflSelection'));
 const ModrinthModpacksModal = lazy(() => import('./ModrinthModpacks'));
 const ContentExplorerView = lazy(() => import('./ContentExplorerView'));
 
-const modalState = projectLegacyState(() => ({
+const modalState = projectState(() => ({
 	open: { ...modals },
 	contextMenu: ui.contextMenu,
 	explorer: contentExplorer.open ? contentExplorer.params : null,

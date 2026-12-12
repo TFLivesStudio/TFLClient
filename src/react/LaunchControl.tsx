@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react';
 import { LoaderCircle, Play } from 'lucide-react';
 import { launchInstance, patchSettings } from '$lib/api';
-import { appState } from '$lib/state/state.svelte';
-import { gameSession } from '$lib/state/gameSession.svelte';
+import { appState } from '$lib/state/state';
+import { gameSession } from '$lib/state/gameSession';
 import { multiInstanceWarningKind } from '$lib/state/launch';
 import { LaunchConfirmation } from './LaunchConfirmation';
-import { t } from '$lib/i18n/index.svelte';
+import { t } from '$lib/i18n/index';
 import { instanceEdition } from '$lib/selection-identity';
 import { vr } from '$lib/i18n/refresh';
 import type { InstanceData } from '$lib/types/types';
