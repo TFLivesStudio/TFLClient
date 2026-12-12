@@ -2,7 +2,7 @@ import { useEffect,useRef,type CSSProperties } from 'react';
 import { Cpu,MemoryStick,HardDrive,Network,Activity,Monitor,GripVertical,Settings2,ArrowUp,ArrowDown } from 'lucide-react';
 import { tr } from '$lib/i18n/experience';
 import { w } from '$lib/i18n/workbench';
-import { experience,type ExperienceMode } from '$lib/state/experience.svelte';
+import { experience,type ExperienceMode } from '$lib/state/experience';
 import { reorderHandle } from '$lib/console/reorder';
 import { chartPath,monitorOf,processOf,type Sample,type ConsoleReading,type Metric,type ConsolePreferences } from '$lib/console/model';
 import { byteSize,metricSnapshot } from '$lib/console/metrics';

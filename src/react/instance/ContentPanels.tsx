@@ -3,8 +3,8 @@ import {Search,Upload,Trash2,RefreshCw,Power,Undo2,Eraser,AlertTriangle,FileText
 import type {InstanceData,InstalledModInfo,ModUpdateAvailable,ModRollbackInfo,InstalledModpack} from '$lib/types/types';
 import {getInstalledModsInfo,checkModUpdates,updateAllMods,getModVersionChangelog,findDuplicateMods,removeDuplicateMods,setModEnabled,setPluginEnabled,getModRollbackInfo,rollbackModUpdate,removeMod,getInstalledShadersInfo,removeShader,getInstalledResourcepacksInfo,removeResourcepack,getInstalledPluginsInfo,removePlugin,pickContentFiles,addLocalModFiles,addLocalShaderFiles,addLocalResourcepackFiles,addLocalPluginFiles,installShader,updateCommunityModpack,getInstanceModpacks,checkModpackUpdates,removeModpack} from '$lib/api';
 import {createContentExplorer} from '$lib/state/contentExplorer';
-import {openContentExplorer,type ContentExplorerKind} from '$lib/state/uiState.svelte';
-import {t,type TranslationKey} from '$lib/i18n/index.svelte';
+import {openContentExplorer,type ContentExplorerKind} from '$lib/state/uiState';
+import {t,type TranslationKey} from '$lib/i18n/index';
 import {tr} from '$lib/i18n/experience';
 import {ExplorerPane} from '../ContentExplorerView';
 import './instance-panels.css';

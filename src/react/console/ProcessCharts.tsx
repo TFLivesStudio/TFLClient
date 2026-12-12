@@ -1,8 +1,8 @@
 import { useEffect,useRef,useState } from 'react';
 import { listen } from '@tauri-apps/api/event';
 import { appendSample,sampleStats,monitorOf,type Sample,type ConsoleReading } from '$lib/console/model';
-import type { ExperienceMode } from '$lib/state/experience.svelte';
-import { watchConsole,moveMetric,dropMetric } from '$lib/console/preferences.svelte';
+import type { ExperienceMode } from '$lib/state/experience';
+import { watchConsole,moveMetric,dropMetric } from '$lib/console/preferences';
 import { tr } from '$lib/i18n/experience';
 import { MetricCards } from './MetricCards';
 import { useConsoleState } from './useConsoleState';

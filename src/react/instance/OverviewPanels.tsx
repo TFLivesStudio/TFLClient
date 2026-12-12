@@ -13,15 +13,15 @@ import {pingServer} from '$lib/api/servers';
 import {checkSelectionUpdate,verifySelectionIntegrity,repairSelectionInstance,installSelectionTarget,type SelectionUpdateInfo} from '$lib/api/tflSelection';
 import {instanceDisplayName,releaseLabel} from '$lib/selection-identity';
 import {tr} from '$lib/i18n/experience';
-import {t,i18nState} from '$lib/i18n/index.svelte';
+import {t,i18nState} from '$lib/i18n/index';
 import {vr} from '$lib/i18n/refresh';
-import {openSettingsAt} from '$lib/state/uiState.svelte';
-import {instanceVisual,setInstanceVisual,visual,preferenceStatus} from '$lib/visual/preferences.svelte';
+import {openSettingsAt} from '$lib/state/uiState';
+import {instanceVisual,setInstanceVisual,visual,preferenceStatus} from '$lib/visual/preferences';
 import {ARTWORKS,artworkUrl} from '$lib/visual/policy';
 import {normalized} from '$lib/settings/catalog';
 import {modalFocus} from '$lib/visual/modalFocus';
 import {appendSample,sampleStats,chartPath,type Sample} from '$lib/console/model';
-import {projectLegacyState} from '../legacy.svelte';
+import {projectState} from '$lib/state/observable';
 import {ConfirmDialog} from './ServerEditors';
 import './overview-panels.css';
 const date=(seconds:number)=>new Date(seconds*1000).toLocaleString(i18nState.locale,{dateStyle:'medium',timeStyle:'short'});
@@ -47,7 +47,7 @@ export function ManagedClientPanel({instance,running,onUpdated}:{instance:Instan
  const sel=instance.selection;if(!sel)return null;
  return <section className="react-instance-panel"><h3><ShieldCheck size={18}/> {instanceDisplayName(instance)}</h3><p>TFL Selection · Minecraft {instance.mc_version} · {releaseLabel(sel.release,sel.channel)} · {running?tr('En ejecución','Running'):tr('Instalado','Installed')}</p><div className="instance-panel-actions"><button className="vr-control" disabled={busy} onClick={()=>void run(async()=>{const u=await checkSelectionUpdate(instance.name);setUpdate(u);if(!u)setMessage(tr('Tu cliente está al día.','Your client is up to date.'))})}><RefreshCw size={15}/>{tr('Buscar actualizaciones','Check for updates')}</button><button className="vr-control" disabled={busy||running} onClick={()=>void run(async()=>setMessage((await verifySelectionIntegrity(instance.name)).is_valid?tr('Integridad verificada.','Integrity verified.'):tr('El cliente necesita reparación.','The client needs repair.')))}><ShieldCheck size={15}/>{tr('Verificar','Verify')}</button><button className="vr-control" disabled={busy||running} onClick={()=>void run(async()=>{await repairSelectionInstance(instance.name);setMessage(tr('Cliente reparado. Tus mundos y opciones se conservan.','Client repaired. Your worlds and settings are preserved.'))})}><Wrench size={15}/>{tr('Reparar','Repair')}</button></div>{update&&<div className="instance-panel-actions"><span>{releaseLabel(update.latest_release,update.channel)}</span><button className="vr-control primary" disabled={busy||running} onClick={()=>void run(async()=>{onUpdated(await installSelectionTarget(instance.name,update.target_id,update.channel));setUpdate(null);setMessage(tr('Cliente actualizado.','Client updated.'))})}>{tr('Actualizar cliente','Update client')}</button></div>}<a href={'https://github.com/TFLivesStudio/TFLClientSelection/releases/tag/selection-'+encodeURIComponent(sel.target_id)+'-v'+encodeURIComponent(sel.release)} target="_blank" rel="noreferrer">{tr('Código, licencias y documentación','Source, licenses and documentation')} ↗</a>{busy&&<p role="status">{tr('Procesando…','Working…')}</p>}{message&&<p role="status">{message}</p>}{error&&<p role="alert">{error}</p>}</section>
 }
-const appearance=projectLegacyState(()=>({instances:{...visual.instances},groups:[...visual.groups],error:preferenceStatus.error}));
+const appearance=projectState(()=>({instances:{...visual.instances},groups:[...visual.groups],error:preferenceStatus.error}));
 export function InstanceAppearance({id}:{id:string}){
  const state=useStore(appearance,s=>s.value),meta=instanceVisual(id);
  return <section className="react-instance-panel"><div className="instance-panel-actions"><strong><Image size={17}/> {vr('artwork')}</strong><button className="vr-control" aria-pressed={meta.favorite} onClick={()=>setInstanceVisual(id,{favorite:!meta.favorite})}><Star size={15}/>{vr('favorite')}</button></div><p>{vr('artworkHint')}</p><button className="vr-control" onClick={()=>openSettingsAt('background-static')}>{tr('Fondos del launcher','Launcher backgrounds')}</button><div className="artwork-options">{ARTWORKS.map(a=><button key={a} className="vr-control" aria-pressed={meta.artwork===a} aria-label={a} onClick={()=>setInstanceVisual(id,{artwork:a})}>{artworkUrl(a)?<img src={artworkUrl(a)??''} alt="" loading="lazy"/>:vr(a as 'auto'|'none')}</button>)}</div><label>{vr('group')} <select value={meta.group} onChange={e=>setInstanceVisual(id,{group:e.target.value})}><option value="">{vr('ungrouped')}</option>{state.groups.map(g=><option key={g}>{g}</option>)}</select></label>{state.error&&<p role="alert">{vr('saveError')}</p>}</section>
