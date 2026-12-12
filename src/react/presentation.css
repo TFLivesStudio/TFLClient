@@ -4,9 +4,7 @@
 .deck-backdrop,
 .deck-backdrop::after,
 .deck-backdrop > *,
-.background-live,
-.background-playback,
-.background-playback > * {
+.background-live {
 	position: absolute;
 	inset: 0;
 	width: 100%;
@@ -355,13 +353,16 @@ html:not([data-visual='pixel'])
 		transition: none;
 	}
 }
-.background-playback {
-	overflow: hidden;
-	background: #101622;
+.eldervale-thumb {
+	position: relative;
 }
-.background-playback iframe {
-	border: 0;
-	pointer-events: auto;
+.eldervale-thumb img {
+	image-rendering: pixelated;
+}
+.eldervale-thumb .background-play-icon {
+	position: absolute;
+	background: #142339dc;
+	color: white;
 }
 .background-tool {
 	z-index: 2;

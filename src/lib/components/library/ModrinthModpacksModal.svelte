@@ -19,9 +19,11 @@
 	import { t } from '$lib/i18n/index.svelte';
 
 	let {
+		embedded = false,
 		onClose,
 		onInstanceCreated
 	}: {
+		embedded?: boolean;
 		onClose: () => void;
 		onInstanceCreated?: (instance: InstanceData) => void;
 	} = $props();
@@ -152,150 +154,161 @@
 	});
 </script>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && onClose()} />
-
-<div
-	class="overlay"
-	onclick={onClose}
-	onkeydown={(e) => e.key === 'Escape' && onClose()}
-	role="button"
-	tabindex="-1"
->
-	<div
-		class="panel"
-		onclick={(e) => e.stopPropagation()}
-		onkeydown={(e) => e.stopPropagation()}
-		role="dialog"
-		use:modalFocus={onClose}
-		aria-modal="true"
-		tabindex="-1"
-	>
-		<div class="panel-header">
-			<div class="title-row">
-				<PackageOpen size={20} class="header-icon" />
-				<div>
-					<h2>Modpacks de Modrinth</h2>
-					<p class="subtitle">
-						Explora la comunidad de modpacks y crea una instancia directamente.
-					</p>
-				</div>
+{#snippet content()}
+	<div class="panel-header" class:embedded>
+		<div class="title-row">
+			<PackageOpen size={20} class="header-icon" />
+			<div>
+				<h2>Modpacks de Modrinth</h2>
+				<p class="subtitle">Explora la comunidad de modpacks y crea una instancia directamente.</p>
 			</div>
-			<button type="button" class="close-btn" onclick={onClose} aria-label={t('settings.close')}>
+		</div>
+		{#if !embedded}<button
+				type="button"
+				class="close-btn"
+				onclick={onClose}
+				aria-label={t('settings.close')}
+			>
 				<X size={16} />
-			</button>
-		</div>
+			</button>{/if}
+	</div>
 
-		<div class="search-bar">
-			<div class="input-wrap" data-search-control>
-				<Search size={16} class="search-icon" />
-				<input
-					type="text"
-					aria-label="Buscar modpacks en Modrinth"
-					placeholder="Buscar modpacks en Modrinth..."
-					value={query}
-					oninput={handleQueryInput}
-				/>
-				{#if query}
-					<button
-						type="button"
-						class="clear-btn"
-						aria-label="Limpiar b?squeda"
-						onclick={() => {
-							query = '';
-							debouncedQuery = '';
-							offset = 0;
-							runSearch();
-						}}
-					>
-						<X size={14} />
-					</button>
-				{/if}
-			</div>
-			<SortSelect value={sortIndex} hasQuery={Boolean(query.trim())} onchange={handleSortChange} />
-		</div>
-
-		{#if installError}
-			<div class="error-banner">
-				<span>{installError}</span>
-				<button type="button" onclick={() => (installError = null)}><X size={14} /></button>
-			</div>
-		{/if}
-
-		<div class="results-area">
-			{#if loading}
-				<div class="loading-state">
-					<Loader2 size={24} class="spin" />
-					<p>Buscando modpacks...</p>
-				</div>
-			{:else if error}
-				<div class="error-state">
-					<p>{error}</p>
-					<button data-pixel-control type="button" class="retry-btn" onclick={runSearch}
-						>Reintentar</button
-					>
-				</div>
-			{:else if hits.length === 0}
-				<div class="empty-state">
-					<p>No se encontraron modpacks coincidentes.</p>
-				</div>
-			{:else}
-				<div class="hits-list">
-					{#each hits as hit (hit.project_id)}
-						<div class="hit-card">
-							{#if hit.icon_url}
-								<img src={hit.icon_url} alt="" class="hit-icon" />
-							{:else}
-								<div class="hit-icon-fallback">
-									<PackageOpen size={22} />
-								</div>
-							{/if}
-							<div class="hit-content">
-								<div class="hit-title-row">
-									<button type="button" class="hit-title-btn" onclick={() => openDetail(hit)}>
-										{hit.title}
-									</button>
-									<span class="hit-author">de {hit.author}</span>
-								</div>
-								<p class="hit-desc">{hit.description}</p>
-								<div class="hit-meta">
-									<span class="meta-tag downloads">
-										<Download size={12} />
-										{hit.downloads.toLocaleString()}
-									</span>
-									<span class="meta-tag">Modrinth</span>
-								</div>
-							</div>
-							<div class="hit-actions">
-								{#if installSuccessId === hit.project_id}
-									<button data-pixel-control type="button" class="action-btn success" disabled>
-										<Check size={16} /> Instalado
-									</button>
-								{:else if installingId === hit.project_id}
-									<button data-pixel-control type="button" class="action-btn installing" disabled>
-										<Loader2 size={16} class="spin" /> Instalando...
-									</button>
-								{:else}
-									<button
-										data-pixel-control="primary"
-										type="button"
-										class="action-btn primary"
-										onclick={() => handleInstall(hit)}
-									>
-										<Download size={14} /> Crear instancia
-									</button>
-								{/if}
-							</div>
-						</div>
-					{/each}
-				</div>
+	<div class="search-bar">
+		<div class="input-wrap" data-search-control>
+			<Search size={16} class="search-icon" />
+			<input
+				type="text"
+				aria-label="Buscar modpacks en Modrinth"
+				placeholder="Buscar modpacks en Modrinth..."
+				value={query}
+				oninput={handleQueryInput}
+			/>
+			{#if query}
+				<button
+					type="button"
+					class="clear-btn"
+					aria-label="Limpiar b?squeda"
+					onclick={() => {
+						query = '';
+						debouncedQuery = '';
+						offset = 0;
+						runSearch();
+					}}
+				>
+					<X size={14} />
+				</button>
 			{/if}
 		</div>
+		<SortSelect value={sortIndex} hasQuery={Boolean(query.trim())} onchange={handleSortChange} />
+	</div>
 
-		<div class="panel-footer">
-			<Pagination {offset} {limit} {totalHits} {loading} onPrev={handlePrev} onNext={handleNext} />
+	{#if installError}
+		<div class="error-banner">
+			<span>{installError}</span>
+			<button type="button" onclick={() => (installError = null)}><X size={14} /></button>
+		</div>
+	{/if}
+
+	<div class="results-area">
+		{#if loading}
+			<div class="loading-state">
+				<Loader2 size={24} class="spin" />
+				<p>Buscando modpacks...</p>
+			</div>
+		{:else if error}
+			<div class="error-state">
+				<p>{error}</p>
+				<button data-pixel-control type="button" class="retry-btn" onclick={runSearch}
+					>Reintentar</button
+				>
+			</div>
+		{:else if hits.length === 0}
+			<div class="empty-state">
+				<p>No se encontraron modpacks coincidentes.</p>
+			</div>
+		{:else}
+			<div class="hits-list">
+				{#each hits as hit (hit.project_id)}
+					<div class="hit-card">
+						{#if hit.icon_url}
+							<img src={hit.icon_url} alt="" class="hit-icon" />
+						{:else}
+							<div class="hit-icon-fallback">
+								<PackageOpen size={22} />
+							</div>
+						{/if}
+						<div class="hit-content">
+							<div class="hit-title-row">
+								<button type="button" class="hit-title-btn" onclick={() => openDetail(hit)}>
+									{hit.title}
+								</button>
+								<span class="hit-author">de {hit.author}</span>
+							</div>
+							<p class="hit-desc">{hit.description}</p>
+							<div class="hit-meta">
+								<span class="meta-tag downloads">
+									<Download size={12} />
+									{hit.downloads.toLocaleString()}
+								</span>
+								<span class="meta-tag">Modrinth</span>
+							</div>
+						</div>
+						<div class="hit-actions">
+							{#if installSuccessId === hit.project_id}
+								<button data-pixel-control type="button" class="action-btn success" disabled>
+									<Check size={16} /> Instalado
+								</button>
+							{:else if installingId === hit.project_id}
+								<button data-pixel-control type="button" class="action-btn installing" disabled>
+									<Loader2 size={16} class="spin" /> Instalando...
+								</button>
+							{:else}
+								<button
+									data-pixel-control="primary"
+									type="button"
+									class="action-btn primary"
+									onclick={() => handleInstall(hit)}
+								>
+									<Download size={14} /> Crear instancia
+								</button>
+							{/if}
+						</div>
+					</div>
+				{/each}
+			</div>
+		{/if}
+	</div>
+
+	<div class="panel-footer">
+		<Pagination {offset} {limit} {totalHits} {loading} onPrev={handlePrev} onNext={handleNext} />
+	</div>
+{/snippet}
+
+<svelte:window onkeydown={(e) => !embedded && e.key === 'Escape' && onClose()} />
+
+{#if embedded}
+	<div class="panel embedded">{@render content()}</div>
+{:else}
+	<div
+		class="overlay"
+		onclick={onClose}
+		onkeydown={(e) => e.key === 'Escape' && onClose()}
+		role="button"
+		tabindex="-1"
+	>
+		<div
+			class="panel"
+			onclick={(e) => e.stopPropagation()}
+			onkeydown={(e) => e.stopPropagation()}
+			role="dialog"
+			use:modalFocus={onClose}
+			aria-modal="true"
+			tabindex="-1"
+		>
+			{@render content()}
 		</div>
 	</div>
-</div>
+{/if}
 
 {#if detailProjectId}
 	<ProjectDetailView
@@ -324,6 +337,15 @@
 {/if}
 
 <style>
+	.panel.embedded {
+		width: 100%;
+		max-width: none;
+		max-height: none;
+		box-shadow: none;
+		border: 0;
+		background: transparent;
+	}
+
 	.overlay {
 		position: fixed;
 		inset: 0;

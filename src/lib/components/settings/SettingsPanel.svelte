@@ -1,4 +1,5 @@
 <script lang="ts">
+	import RamWakeSlider from './RamWakeSlider.svelte';
 	import MicrosoftSignIn from '$lib/components/auth/MicrosoftSignIn.svelte';
 	import { authText, authError } from '$lib/i18n/auth';
 	import IntegrationsSettings from './IntegrationsSettings.svelte';
@@ -521,16 +522,15 @@
 									'Leave memory available for the operating system. Individual instance settings can override these values.'
 								)}
 							</p>{/if}
-						<label class="ram-slider"
-							>{tr('Límite máximo (MB)', 'Maximum limit (MB)')}<input
-								type="range"
-								min="512"
-								max={Math.max(ramTotal ?? 16384, maxRam)}
-								step="256"
-								bind:value={maxRam}
-								oninput={scheduleRam}
-							/><output>{maxRam} MB</output></label
-						>{#if ramMessage}<p role="status" class="hint">
+						<RamWakeSlider
+							value={maxRam}
+							max={Math.max(ramTotal ?? 16384, maxRam || 512)}
+							label={tr('Límite máximo (MB)', 'Maximum limit (MB)')}
+							onChange={(value) => {
+								maxRam = value;
+								scheduleRam();
+							}}
+						/>{#if ramMessage}<p role="status" class="hint">
 								{ramMessage}
 							</p>{/if}{#if experience.mode === 'advanced'}<button
 								type="button"
@@ -1277,18 +1277,6 @@
 		padding: 0 0 16px;
 	}
 
-	.ram-slider {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		font-size: 12px;
-		margin: 16px 0;
-	}
-	.ram-slider input {
-		flex: 1;
-		min-width: 60px;
-		accent-color: var(--accent);
-	}
 	.panel-body > :global(.setting-group) {
 		margin-bottom: 26px;
 	}

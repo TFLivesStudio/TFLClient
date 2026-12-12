@@ -263,3 +263,29 @@ html[data-visual='pixel'][data-theme='light'] .app-shell .workspace-panel .setti
 	border-color: #a8b7ce;
 	background-color: #f4f7fc;
 }
+
+html[data-visual='pixel'] :is(.launcher-dialog-panel, .launcher-form-scope [role='dialog']) {
+	background: var(--surface-workspace);
+	box-shadow:
+		inset 0 2px var(--pixel-highlight),
+		inset 0 -3px var(--pixel-shade);
+}
+html[data-visual='pixel']
+	:is(.launcher-dialog, .launcher-form-scope)
+	:is(button, select, .candidate),
+html[data-visual='pixel'] .instance-detail :is(.ram-section, .quick-card, .hero) {
+	clip-path: var(--pixel-cut);
+	border-radius: 0;
+	box-shadow:
+		inset 0 1px var(--pixel-highlight),
+		inset 0 -2px var(--pixel-shade);
+}
+html[data-visual='pixel']
+	:is(.launcher-dialog, .launcher-form-scope)
+	:is(button, select):focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: -3px;
+}
+html[data-visual='pixel'] .launcher-dialog button[data-selected] {
+	border-color: var(--accent);
+}

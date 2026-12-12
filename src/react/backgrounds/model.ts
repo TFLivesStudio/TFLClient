@@ -1,11 +1,11 @@
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { create } from 'zustand';
 import { getCustomWallpaperPath } from '$lib/api';
-import catalog from './catalog.json';
 
 export const defaultBackground = '/scenes/lobby-dusk.png';
 const KEY = 'tfl-background-v1';
 const builtin = 'static:dusk';
+export const eldervale = 'animated:eldervale';
 const legacy = 'static:legacy';
 export type BackgroundTab = 'static' | 'animated';
 
@@ -26,7 +26,7 @@ interface BackgroundState {
 }
 
 export const useBackground = create<BackgroundState>(() => ({
-	selection: builtin,
+	selection: eldervale,
 	uploads: [],
 	ready: false
 }));
@@ -58,12 +58,6 @@ async function accessImages<T>(
 	}
 }
 
-export function animatedId(selection: string) {
-	if (!selection.startsWith('animated:')) return null;
-	const id = selection.slice(9);
-	return catalog.some((entry) => entry.id === id) ? id : null;
-}
-
 export function chooseBackground(selection: string) {
 	localStorage.setItem(KEY, selection);
 	useBackground.setState({ selection });
@@ -85,9 +79,14 @@ export function loadBackgrounds() {
 			const path = await getCustomWallpaperPath().catch(() => null);
 			if (path) uploads.push({ id: legacy, name: 'Wallpaper', url: convertFileSrc(path) });
 		}
-		const selected = stored ?? (uploads.some(({ id }) => id === legacy) ? legacy : builtin);
-		const selection =
-			animatedId(selected) || uploads.some(({ id }) => id === selected) ? selected : builtin;
+		const selected = stored ?? (uploads.some(({ id }) => id === legacy) ? legacy : eldervale);
+		const selection = selected.startsWith('animated:')
+			? eldervale
+			: selected === builtin || uploads.some(({ id }) => id === selected)
+				? selected
+				: eldervale;
+		if (stored?.startsWith('animated:') && stored !== selection)
+			localStorage.setItem(KEY, selection);
 		useBackground.setState({ ready: true, uploads, selection });
 	})();
 	return initialization;

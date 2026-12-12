@@ -88,6 +88,7 @@
 
 	type TabKey =
 		| 'details'
+		| 'settings'
 		| 'mods'
 		| 'shaders'
 		| 'resourcepacks'
@@ -134,6 +135,7 @@
 	let error = $state<string | null>(null);
 	const validTabs: TabKey[] = [
 		'details',
+		'settings',
 		'mods',
 		'shaders',
 		'resourcepacks',
@@ -877,6 +879,15 @@
 				class:active={tab === 'backups'}
 				onclick={() => (tab = 'backups')}>{vr('backups')}</button
 			>
+			<button
+				class="tab-btn"
+				class:active={tab === 'settings'}
+				type="button"
+				aria-current={tab === 'settings' ? 'page' : undefined}
+				onclick={() => (tab = 'settings')}
+			>
+				{tr('Configuración', 'Settings')}
+			</button>
 		</nav>
 
 		<div class="tab-content">
@@ -886,6 +897,20 @@
 						running={gameSession.running.some((r) => r.name === instance.name)}
 						onUpdated={onChanged}
 					/>{/if}
+				{#if !isServer}
+					<div class="instance-overview">
+						<section class="ram-section">
+							<h3>{tr('Versión y loader', 'Version and loader')}</h3>
+							<p>Minecraft {instance.mc_version} · {instanceEdition(instance)}</p>
+						</section>
+						<section class="ram-section">
+							<h3>{tr('Actividad', 'Activity')}</h3>
+							<p>{lastPlayedLabel}</p>
+							{#if playTimeLabel}<p>{t('instanceDetail.playTimeTitle')} · {playTimeLabel}</p>{/if}
+						</section>
+					</div>
+				{/if}
+
 				{#if isServer}
 					<ServerDashboard
 						{instance}
@@ -1002,6 +1027,25 @@
 					<button type="button" class="vr-control" onclick={() => openModal('activities')}
 						>{tr('Ver Actividades', 'View Activities')}</button
 					>{/if}
+			{:else if tab === 'settings'}
+				<section class="ram-section instance-configuration">
+					<h3>{tr('Información de la instancia', 'Instance information')}</h3>
+					<dl>
+						<div>
+							<dt>{tr('Nombre', 'Name')}</dt>
+							<dd>{instance.name}</dd>
+						</div>
+						<div>
+							<dt>Minecraft</dt>
+							<dd>{instance.mc_version}</dd>
+						</div>
+						<div>
+							<dt>Loader</dt>
+							<dd>{instanceEdition(instance)}</dd>
+						</div>
+					</dl>
+				</section>
+
 				{#if advanced}<section class="ram-section">
 						<span class="section-label">{t('instanceDetail.ram.sectionLabel')}</span>
 						<p class="hint">
@@ -1140,6 +1184,29 @@
 {/if}
 
 <style>
+	.instance-overview {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+		gap: 12px;
+	}
+	.instance-configuration dl {
+		display: grid;
+		gap: 6px;
+		margin-top: 8px;
+	}
+	.instance-configuration dl div {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: 8px 16px;
+		padding: 8px 0;
+		border-top: 1px solid var(--border);
+	}
+	.instance-configuration dd {
+		margin: 0;
+		overflow-wrap: anywhere;
+	}
+
 	.instance-detail {
 		padding: 32px 32px 0;
 		display: flex;

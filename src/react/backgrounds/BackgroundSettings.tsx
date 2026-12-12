@@ -2,11 +2,10 @@ import { useEffect, useId, useState, type ChangeEvent } from 'react';
 import { Tab, TabGroup, TabList, TabPanel, TabPanels } from '@headlessui/react';
 import { Check, ImagePlus, Play, Trash2, X } from 'lucide-react';
 import { tr } from '$lib/i18n/experience';
-import catalog from './catalog.json';
 import { AnimatedBackground } from './BackgroundLayer';
 
 import {
-	animatedId,
+	eldervale,
 	builtinBackground,
 	chooseBackground,
 	defaultBackground,
@@ -20,7 +19,7 @@ import {
 export function BackgroundSettings({ activeTab }: { activeTab?: BackgroundTab }) {
 	const { selection, uploads, ready } = useBackground();
 	const [tab, setTab] = useState(0);
-	const [preview, setPreview] = useState<string | null>(null);
+	const [preview, setPreview] = useState(false);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState('');
 	const uploader = useId();
@@ -56,14 +55,13 @@ export function BackgroundSettings({ activeTab }: { activeTab?: BackgroundTab })
 		{ id: builtinBackground, name: tr('Atardecer pixel', 'Pixel dusk'), url: defaultBackground },
 		...uploads
 	];
-	const activeAnimation = animatedId(selection);
 	return (
 		<TabGroup
 			className="background-library"
 			selectedIndex={tab}
 			onChange={(index) => {
 				setTab(index);
-				setPreview(null);
+				setPreview(false);
 			}}
 		>
 			<TabList className="background-tabs" aria-label={tr('Tipo de fondo', 'Background type')}>
@@ -130,47 +128,46 @@ export function BackgroundSettings({ activeTab }: { activeTab?: BackgroundTab })
 				</TabPanel>
 				<TabPanel className="background-panel" tabIndex={-1} data-setting="background-animated">
 					<div className="background-grid">
-						{catalog.map(({ id, name }) => (
-							<div className="background-tile is-animated" key={id}>
+						<div className="background-tile is-animated">
+							<button
+								type="button"
+								className="background-card"
+								aria-pressed={selection === eldervale}
+								disabled={!ready}
+								onClick={() => {
+									chooseBackground(eldervale);
+									setPreview(true);
+								}}
+							>
+								<span className="background-thumb eldervale-thumb">
+									<img src="/scenes/eldervale.png" alt="" />
+									{!preview && (
+										<span className="background-play-icon">
+											<Play size={18} aria-hidden="true" />
+										</span>
+									)}
+								</span>
+								<span className="background-caption">
+									<strong>Eldervale</strong>
+									{selection === eldervale && <Check size={14} />}
+								</span>
+							</button>
+							{preview && (
+								<div className="background-live">
+									<AnimatedBackground />
+								</div>
+							)}
+							{preview && (
 								<button
 									type="button"
-									className="background-card"
-									aria-pressed={activeAnimation === id}
-									disabled={!ready}
-									onClick={() => {
-										chooseBackground('animated:' + id);
-										setPreview(id);
-									}}
+									className="background-tool"
+									aria-label={tr('Cerrar vista previa', 'Close preview')}
+									onClick={() => setPreview(false)}
 								>
-									<span className="background-thumb">
-										{preview !== id && (
-											<span className="background-play-icon">
-												<Play size={18} aria-hidden="true" />
-											</span>
-										)}
-									</span>
-									<span className="background-caption">
-										<strong>{name}</strong>
-										{activeAnimation === id && <Check size={14} />}
-									</span>
+									<X size={14} />
 								</button>
-								{preview === id && (
-									<div className="background-live">
-										<AnimatedBackground id={id} />
-									</div>
-								)}
-								{preview === id && (
-									<button
-										type="button"
-										className="background-tool"
-										aria-label={tr('Cerrar vista previa', 'Close preview') + ' ' + name}
-										onClick={() => setPreview(null)}
-									>
-										<X size={14} />
-									</button>
-								)}
-							</div>
-						))}
+							)}
+						</div>
 					</div>
 				</TabPanel>
 			</TabPanels>

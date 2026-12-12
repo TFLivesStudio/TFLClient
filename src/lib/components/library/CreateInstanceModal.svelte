@@ -4,12 +4,15 @@
 	import { getAvailableVersions, createInstance } from '$lib/api';
 	import type { InstanceData, MinecraftVersion, Loader } from '$lib/types/types';
 	import { Loader2 } from 'lucide-svelte';
+	import { tr } from '$lib/i18n/experience';
 	import { t } from '$lib/i18n/index.svelte';
 
 	let {
+		embedded = false,
 		onClose,
 		onCreated
 	}: {
+		embedded?: boolean;
 		onClose: () => void;
 		onCreated: (instance: InstanceData) => void;
 	} = $props();
@@ -36,11 +39,14 @@
 	// Vanilla: los loaders raramente sueltan build para versiones que
 	// todavía ni son release.
 	let showExperimental = $state(false);
+	let versionQuery = $state('');
 	const versions = $derived(
 		selectedLoader === 'vanilla' && showExperimental
 			? allVersions
 			: allVersions.filter((v) => v.type === 'release')
 	);
+
+	const visibleVersions = $derived(versions.filter(({ id }) => id.includes(versionQuery.trim())));
 
 	$effect(() => {
 		if (versions.length > 0 && !versions.some((v) => v.id === selectedVersion)) {
@@ -60,7 +66,7 @@
 	});
 
 	async function handleCreate() {
-		if (!name.trim() || !selectedVersion) return;
+		if (!name.trim() || !selectedVersion || creating) return;
 		creating = true;
 		error = null;
 		try {
@@ -74,41 +80,46 @@
 	}
 </script>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && onClose()} />
+{#snippet content()}
+	<h2>{t('createInstance.title')}</h2>
 
-<div
-	class="overlay"
-	onclick={onClose}
-	onkeydown={(e) => e.key === 'Escape' && onClose()}
-	role="button"
-	tabindex="-1"
->
-	<div
-		class="modal"
-		onclick={(e) => e.stopPropagation()}
-		onkeydown={(e) => e.stopPropagation()}
-		role="dialog"
-		use:modalFocus={onClose}
-		aria-modal="true"
-		tabindex="-1"
-	>
-		<h2>{t('createInstance.title')}</h2>
+	<label for="instance-name">{t('createInstance.nameLabel')}</label>
+	<input
+		id="instance-name"
+		type="text"
+		bind:value={name}
+		placeholder={t('createInstance.namePlaceholder')}
+		autocomplete="off"
+	/>
 
-		<label for="instance-name">{t('createInstance.nameLabel')}</label>
-		<input
-			id="instance-name"
-			type="text"
-			bind:value={name}
-			placeholder={t('createInstance.namePlaceholder')}
-			autocomplete="off"
-		/>
-
-		<label for="instance-version">{t('createInstance.versionLabel')}</label>
-		{#if loadingVersions}
-			<div class="loading">
-				<Loader2 size={16} class="spin" />
-				{t('createInstance.loadingVersions')}
-			</div>
+	<label for="instance-version">{t('createInstance.versionLabel')}</label>
+	{#if loadingVersions}
+		<div class="loading">
+			<Loader2 size={16} class="spin" />
+			{t('createInstance.loadingVersions')}
+		</div>
+	{:else}
+		{#if embedded}
+			<input
+				type="search"
+				id="instance-version"
+				bind:value={versionQuery}
+				placeholder={tr('Buscar versión…', 'Search versions…')}
+			/>
+			{#if visibleVersions.length}
+				<select
+					class="version-list"
+					aria-label={t('createInstance.versionLabel')}
+					bind:value={selectedVersion}
+					size="6"
+				>
+					{#each visibleVersions as v (v.id)}
+						<option value={v.id}>{v.id}</option>
+					{/each}
+				</select>
+			{:else}
+				<p class="hint">{tr('No hay versiones que coincidan.', 'No matching versions.')}</p>
+			{/if}
 		{:else}
 			<select id="instance-version" bind:value={selectedVersion}>
 				{#each versions as v (v.id)}
@@ -116,56 +127,108 @@
 				{/each}
 			</select>
 		{/if}
+	{/if}
 
-		{#if selectedLoader === 'vanilla'}
-			<label class="checkbox-row">
-				<input type="checkbox" bind:checked={showExperimental} />
-				{t('createInstance.experimentalToggle')}
-			</label>
-		{/if}
+	{#if selectedLoader === 'vanilla'}
+		<label class="checkbox-row">
+			<input type="checkbox" bind:checked={showExperimental} />
+			{t('createInstance.experimentalToggle')}
+		</label>
+	{/if}
 
-		<label for="instance-loader">{t('createInstance.loaderLabel')}</label>
-		<div class="loader-grid" id="instance-loader">
-			{#each LOADERS as l (l.id)}
-				<button
-					data-pixel-control
-					type="button"
-					class="loader-btn"
-					class:active={selectedLoader === l.id}
-					style="--loader-color: {l.color}"
-					onclick={() => (selectedLoader = l.id)}
-				>
-					<span class="loader-dot"></span>
-					{l.label}
-				</button>
-			{/each}
-		</div>
-
-		<p class="hint">{t('createInstance.loaderHint')}</p>
-
-		{#if error}
-			<p class="error">{error}</p>
-		{/if}
-
-		<div class="actions">
-			<button data-pixel-control type="button" class="btn" onclick={onClose}
-				>{t('common.cancel')}</button
-			>
+	<label for="instance-loader">{t('createInstance.loaderLabel')}</label>
+	<div class="loader-grid" id="instance-loader">
+		{#each LOADERS as l (l.id)}
 			<button
-				data-pixel-control="primary"
+				data-pixel-control
 				type="button"
-				class="btn primary"
-				disabled={creating || !name.trim() || !selectedVersion}
-				onclick={handleCreate}
+				class="loader-btn"
+				class:active={selectedLoader === l.id}
+				style="--loader-color: {l.color}"
+				onclick={() => (selectedLoader = l.id)}
 			>
-				{#if creating}<Loader2 size={16} class="spin" />{/if}
-				{t('createInstance.create')}
+				<span class="loader-dot"></span>
+				{l.label}
 			</button>
+		{/each}
+	</div>
+
+	<p class="hint">{t('createInstance.loaderHint')}</p>
+
+	{#if error}
+		<p class="error">{error}</p>
+	{/if}
+
+	<div class="actions">
+		<button data-pixel-control type="button" class="btn" onclick={onClose}
+			>{t('common.cancel')}</button
+		>
+		<button
+			data-pixel-control="primary"
+			type="button"
+			class="btn primary"
+			disabled={creating ||
+				!name.trim() ||
+				!selectedVersion ||
+				(embedded && !visibleVersions.some((v) => v.id === selectedVersion))}
+			onclick={handleCreate}
+		>
+			{#if creating}<Loader2 size={16} class="spin" />{/if}
+			{t('createInstance.create')}
+		</button>
+	</div>
+{/snippet}
+
+<svelte:window onkeydown={(e) => !embedded && e.key === 'Escape' && onClose()} />
+
+{#if embedded}
+	<div class="modal embedded">{@render content()}</div>
+{:else}
+	<div
+		class="overlay"
+		onclick={onClose}
+		onkeydown={(e) => e.key === 'Escape' && onClose()}
+		role="button"
+		tabindex="-1"
+	>
+		<div
+			class="modal"
+			onclick={(e) => e.stopPropagation()}
+			onkeydown={(e) => e.stopPropagation()}
+			role="dialog"
+			use:modalFocus={onClose}
+			aria-modal="true"
+			tabindex="-1"
+		>
+			{@render content()}
 		</div>
 	</div>
-</div>
+{/if}
 
 <style>
+	.version-list {
+		display: block;
+		width: 100%;
+		margin-top: 8px;
+		padding: 4px;
+		background: var(--bg-input);
+		color: var(--text-primary);
+		border: 1px solid var(--border);
+		border-radius: var(--border-radius-sm);
+	}
+	.version-list option {
+		padding: 4px 8px;
+	}
+
+	.modal.embedded {
+		width: 100%;
+		max-width: none;
+		max-height: none;
+		box-shadow: none;
+		border: 0;
+		background: transparent;
+	}
+
 	.overlay {
 		position: fixed;
 		inset: 0;

@@ -40,5 +40,3 @@ src-tauri/permissions/
 /src-tauri/binaries/
 
 # Separately licensed React Bits renderer build
-/.react-bits-cache/
-/static/react-bits/

@@ -36,10 +36,12 @@
 
 	let {
 		instances,
+		embedded = false,
 		onClose,
 		onInstanceCreated
 	}: {
 		instances: InstanceData[];
+		embedded?: boolean;
 		onClose: () => void;
 		onInstanceCreated?: (instance: InstanceData) => void;
 	} = $props();
@@ -223,355 +225,367 @@
 	}
 </script>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && onClose()} />
-
-<div
-	class="overlay"
-	onclick={onClose}
-	onkeydown={(e) => e.key === 'Escape' && onClose()}
-	role="button"
-	tabindex="-1"
->
-	<div
-		class="panel"
-		onclick={(e) => e.stopPropagation()}
-		onkeydown={(e) => e.stopPropagation()}
-		role="dialog"
-		use:modalFocus={onClose}
-		aria-modal="true"
-		tabindex="-1"
-	>
-		<!-- Encabezado del modal -->
-		<div class="panel-header">
-			<div class="title-row">
-				<Tfl width="20" height="20" />
-				<h2>TFL Selection</h2>
-			</div>
-			<button type="button" class="close-btn" onclick={onClose} aria-label={t('settings.close')}>
+{#snippet content()}
+	<!-- Encabezado del modal -->
+	<div class="panel-header">
+		<div class="title-row">
+			<Tfl width="20" height="20" />
+			<h2>TFL Selection</h2>
+		</div>
+		{#if !embedded}<button
+				type="button"
+				class="close-btn"
+				onclick={onClose}
+				aria-label={t('settings.close')}
+			>
 				<X size={16} />
+			</button>{/if}
+	</div>
+
+	<!-- Hero oficial -->
+	<div class="selection-hero">
+		<div class="hero-mark">
+			<Tfl width="32" height="32" />
+		</div>
+		<div class="hero-text">
+			<span class="eyebrow">{t('selectionLibrary.title')}</span>
+			<p class="subtitle">
+				{t('selectionLibrary.description')}
+			</p>
+		</div>
+	</div>
+
+	{#if loading}
+		<div class="loading-state">
+			<Loader2 size={24} class="spin" />
+			<span>Verificando catálogo firmado con Ed25519...</span>
+		</div>
+	{:else if catalogError}
+		<div class="error-banner">
+			<AlertTriangle size={18} />
+			<div>
+				<strong>No se pudo cargar el catálogo de TFL Selection</strong>
+				<p>{catalogError}</p>
+			</div>
+			<button data-pixel-control type="button" class="retry-btn" onclick={() => loadCatalog(true)}>
+				<RefreshCw size={14} /> Reintentar
 			</button>
 		</div>
-
-		<!-- Hero oficial -->
-		<div class="selection-hero">
-			<div class="hero-mark">
-				<Tfl width="32" height="32" />
-			</div>
-			<div class="hero-text">
-				<span class="eyebrow">{t('selectionLibrary.title')}</span>
-				<p class="subtitle">
-					{t('selectionLibrary.description')}
-				</p>
-			</div>
+	{:else if !activeTarget}
+		<div class="empty-state">
+			<p>{t('selectionLibrary.empty')}</p>
 		</div>
-
-		{#if loading}
-			<div class="loading-state">
-				<Loader2 size={24} class="spin" />
-				<span>Verificando catálogo firmado con Ed25519...</span>
-			</div>
-		{:else if catalogError}
-			<div class="error-banner">
-				<AlertTriangle size={18} />
-				<div>
-					<strong>No se pudo cargar el catálogo de TFL Selection</strong>
-					<p>{catalogError}</p>
-				</div>
-				<button
-					data-pixel-control
-					type="button"
-					class="retry-btn"
-					onclick={() => loadCatalog(true)}
-				>
-					<RefreshCw size={14} /> Reintentar
-				</button>
-			</div>
-		{:else if !activeTarget}
-			<div class="empty-state">
-				<p>{t('selectionLibrary.empty')}</p>
-			</div>
-		{:else}
-			{#if targets.length > 1}<label class="form-row"
-					>{tr('Cliente', 'Client')}<select bind:value={selectedTargetId} disabled={installing}
-						>{#each targets as target (target.targetId)}<option value={target.targetId}
-								>{clientDisplayName(target.displayName, target.minecraftVersion)}</option
-							>{/each}</select
-					></label
-				>{/if}
-			{@const ch = activeTarget.channels}
-			{@const activePointer = ch.find((c) => c.channel === selectedChannel) ?? ch[0]}
-			<div class="target-card">
-				<!-- Header de la tarjeta del target -->
-				<div class="target-header">
-					<div class="target-identity">
-						<div class="target-icon">
-							<img src="/images/tfl.svg" width="36" height="36" alt="" />
-						</div>
-						<div>
-							<div class="target-title-row">
-								<h3 class="target-title">{activeClientName}</h3>
-								{#if activePointer}
-									<span class="badge badge-channel">
-										{releaseLabel(activePointer.release, selectedChannel)}
-									</span>
-								{/if}
-							</div>
-							<p class="target-summary">
-								{tr(
-									'Un cliente mantenido por TFLives, con actualizaciones y reparaci\u00f3n integradas.',
-									'A client maintained by TFLives, with integrated updates and repair.'
-								)}
-							</p>
-						</div>
+	{:else}
+		{#if targets.length > 1}<label class="form-row"
+				>{tr('Cliente', 'Client')}<select bind:value={selectedTargetId} disabled={installing}
+					>{#each targets as target (target.targetId)}<option value={target.targetId}
+							>{clientDisplayName(target.displayName, target.minecraftVersion)}</option
+						>{/each}</select
+				></label
+			>{/if}
+		{@const ch = activeTarget.channels}
+		{@const activePointer = ch.find((c) => c.channel === selectedChannel) ?? ch[0]}
+		<div class="target-card">
+			<!-- Header de la tarjeta del target -->
+			<div class="target-header">
+				<div class="target-identity">
+					<div class="target-icon">
+						<img src="/images/tfl.svg" width="36" height="36" alt="" />
 					</div>
-				</div>
-
-				<!-- Píldoras de especificaciones técnicas -->
-				<div class="specs-grid">
-					<div class="spec-pill">
-						<span class="spec-label">Minecraft</span>
-						<span class="spec-value">{activeTarget.minecraftVersion}</span>
-					</div>
-
-					<div class="spec-pill">
-						<span class="spec-label">Seguridad</span>
-						<span class="spec-value">Ed25519 + SHA-256</span>
-					</div>
-				</div>
-
-				<!-- Estado / Acciones de Instalación -->
-				<div class="target-main-action">
-					{#if installedInstance}
-						<div class="installed-panel">
-							<p>
-								{installedInstance.selection
-									? releaseLabel(
-											installedInstance.selection.release,
-											installedInstance.selection.channel
-										)
-									: ''}
-							</p>
-							<code>{installedInstance.selection?.release}</code>
-							<div class="installed-header">
-								<div class="status-indicator">
-									<span class="status-dot"></span>
-									<span
-										>Instalada como <strong>{instanceDisplayName(installedInstance)}</strong></span
-									>
-								</div>
-								{#if isRunning}
-									<span class="badge badge-running">En ejecución</span>
-								{/if}
-							</div>
-
-							<!-- Botonera de acciones -->
-							<div class="actions-row">
-								<button
-									data-pixel-control="primary"
-									type="button"
-									class="primary-btn play-btn"
-									disabled={isRunning}
-									onclick={handleLaunch}
-								>
-									<Play size={16} />
-									<span>{isRunning ? 'Ejecutándose' : 'Jugar ahora'}</span>
-								</button>
-
-								<button
-									data-pixel-control
-									type="button"
-									class="secondary-btn"
-									disabled={checkingUpdate}
-									onclick={handleCheckUpdate}
-									title="Buscar actualizaciones oficiales"
-								>
-									<RefreshCw size={14} class={checkingUpdate ? 'spin' : ''} />
-									<span>Actualizaciones</span>
-								</button>
-
-								<button
-									data-pixel-control
-									type="button"
-									class="secondary-btn"
-									disabled={verifying}
-									onclick={handleVerify}
-									title="Verificar integridad del cliente oficial"
-								>
-									<ShieldCheck size={14} class={verifying ? 'spin' : ''} />
-									<span>Verificar</span>
-								</button>
-
-								<button
-									data-pixel-control
-									type="button"
-									class="secondary-btn"
-									disabled={repairing}
-									onclick={handleRepair}
-									title="Restaurar archivos corruptos o ausentes"
-								>
-									<Wrench size={14} class={repairing ? 'spin' : ''} />
-									<span>Reparar</span>
-								</button>
-							</div>
-
-							<!-- Respuestas de comprobaciones -->
-							{#if upToDate}
-								<div class="notice-box notice-success">
-									<Check size={15} />
-									<span>Tu instancia está al día con la última versión oficial.</span>
-								</div>
-							{/if}
-
-							{#if updateInfo}
-								<div class="notice-box notice-info">
-									<AlertTriangle size={15} />
-									<span
-										>Nueva versión disponible: v{updateInfo.latest_release} (actual: v{updateInfo.current_release}).</span
-									>
-									<button data-pixel-control type="button" class="btn-sm" onclick={handleInstall}>
-										Actualizar
-									</button>
-								</div>
-							{/if}
-
-							{#if integrityReport}
-								<div
-									class="notice-box {integrityReport.is_valid
-										? 'notice-success'
-										: 'notice-warning'}"
-								>
-									{#if integrityReport.is_valid}
-										<Check size={15} />
-										<span
-											>{tr(
-												'Los archivos del cliente coinciden con la versi\u00f3n oficial.',
-												'Client files match the official release.'
-											)}</span
-										>
-									{:else}
-										<ShieldAlert size={15} />
-										<div>
-											<strong
-												>{tr(
-													'El cliente necesita reparaci\u00f3n. Tus archivos personales se conservan.',
-													'The client needs repair. Your personal files are preserved.'
-												)}</strong
-											>
-										</div>
-										<button data-pixel-control type="button" class="btn-sm" onclick={handleRepair}>
-											Reparar ahora
-										</button>
-									{/if}
-								</div>
-							{/if}
-
-							{#if repairSuccess}
-								<div class="notice-box notice-success">
-									<Check size={15} />
-									<span
-										>Instancia reparada exitosamente. Tus configuraciones y mundos siguen intactos.</span
-									>
-								</div>
+					<div>
+						<div class="target-title-row">
+							<h3 class="target-title">{activeClientName}</h3>
+							{#if activePointer}
+								<span class="badge badge-channel">
+									{releaseLabel(activePointer.release, selectedChannel)}
+								</span>
 							{/if}
 						</div>
-					{:else}
-						<!-- Formulario de instalación nueva -->
-						<div class="install-form">
-							<div class="form-row">
-								<label for="instance-name-input">Nombre de la instancia:</label>
-								<input
-									id="instance-name-input"
-									type="text"
-									bind:value={customInstanceName}
-									placeholder={activeClientName}
-									disabled={installing}
-								/>
+						<p class="target-summary">
+							{tr(
+								'Un cliente mantenido por TFLives, con actualizaciones y reparaci\u00f3n integradas.',
+								'A client maintained by TFLives, with integrated updates and repair.'
+							)}
+						</p>
+					</div>
+				</div>
+			</div>
+
+			<!-- Píldoras de especificaciones técnicas -->
+			<div class="specs-grid">
+				<div class="spec-pill">
+					<span class="spec-label">Minecraft</span>
+					<span class="spec-value">{activeTarget.minecraftVersion}</span>
+				</div>
+
+				<div class="spec-pill">
+					<span class="spec-label">Seguridad</span>
+					<span class="spec-value">Ed25519 + SHA-256</span>
+				</div>
+			</div>
+
+			<!-- Estado / Acciones de Instalación -->
+			<div class="target-main-action">
+				{#if installedInstance}
+					<div class="installed-panel">
+						<p>
+							{installedInstance.selection
+								? releaseLabel(
+										installedInstance.selection.release,
+										installedInstance.selection.channel
+									)
+								: ''}
+						</p>
+						<code>{installedInstance.selection?.release}</code>
+						<div class="installed-header">
+							<div class="status-indicator">
+								<span class="status-dot"></span>
+								<span>Instalada como <strong>{instanceDisplayName(installedInstance)}</strong></span
+								>
 							</div>
-
-							<div class="form-row">
-								<label for="channel-select">Canal oficial:</label>
-								<select id="channel-select" bind:value={selectedChannel} disabled={installing}>
-									{#each ch as c (c.channel)}
-										<option value={c.channel}>{c.channel.toUpperCase()} • v{c.release}</option>
-									{/each}
-								</select>
-							</div>
-
-							{#if activeTarget.support.state === 'launcher-update-required'}
-								<div class="notice-box notice-warning">
-									<AlertTriangle size={15} />
-									<span>
-										Actualizá TFL Client para instalar esta versión: {activeTarget.support.reason}.
-									</span>
-								</div>
+							{#if isRunning}
+								<span class="badge badge-running">En ejecución</span>
 							{/if}
+						</div>
 
-							{#if installError}
-								<div class="notice-box notice-warning">
-									<AlertTriangle size={15} />
-									<span>{installError}</span>
-								</div>
-							{/if}
-
-							<!-- Progreso de descarga en vivo -->
-							{#if activeDownloadTask}
-								<div class="progress-box">
-									<div class="progress-header">
-										<span class="progress-stage"
-											>{tr('Instalando cliente', 'Installing client')}</span
-										>
-									</div>
-									<div class="progress-bar-bg">
-										<div
-											class="progress-bar-fill"
-											style="width: {activeDownloadTask.bytesTotal > 0
-												? Math.min(
-														100,
-														Math.round(
-															(activeDownloadTask.bytesCurrent / activeDownloadTask.bytesTotal) *
-																100
-														)
-													)
-												: 0}%"
-										></div>
-									</div>
-									<div class="progress-footer">
-										<span class="current-file">
-											{tr('Preparando el cliente oficial', 'Preparing official client')}
-										</span>
-										<span class="bytes-info">
-											{(activeDownloadTask.bytesCurrent / 1048576).toFixed(1)} / {(
-												activeDownloadTask.bytesTotal / 1048576
-											).toFixed(1)} MB
-										</span>
-									</div>
-								</div>
-							{/if}
-
+						<!-- Botonera de acciones -->
+						<div class="actions-row">
 							<button
 								data-pixel-control="primary"
 								type="button"
-								class="primary-btn install-btn"
-								disabled={installing || activeTarget.support.state !== 'supported'}
-								onclick={handleInstall}
+								class="primary-btn play-btn"
+								disabled={isRunning}
+								onclick={handleLaunch}
 							>
-								{#if installing}
-									<Loader2 size={16} class="spin" />
-									<span>{t('selectionLibrary.installing', { name: activeClientName })}</span>
-								{:else}
-									<Download size={16} />
-									<span>{t('selectionLibrary.install', { name: activeClientName })}</span>
-								{/if}
+								<Play size={16} />
+								<span>{isRunning ? 'Ejecutándose' : 'Jugar ahora'}</span>
+							</button>
+
+							<button
+								data-pixel-control
+								type="button"
+								class="secondary-btn"
+								disabled={checkingUpdate}
+								onclick={handleCheckUpdate}
+								title="Buscar actualizaciones oficiales"
+							>
+								<RefreshCw size={14} class={checkingUpdate ? 'spin' : ''} />
+								<span>Actualizaciones</span>
+							</button>
+
+							<button
+								data-pixel-control
+								type="button"
+								class="secondary-btn"
+								disabled={verifying}
+								onclick={handleVerify}
+								title="Verificar integridad del cliente oficial"
+							>
+								<ShieldCheck size={14} class={verifying ? 'spin' : ''} />
+								<span>Verificar</span>
+							</button>
+
+							<button
+								data-pixel-control
+								type="button"
+								class="secondary-btn"
+								disabled={repairing}
+								onclick={handleRepair}
+								title="Restaurar archivos corruptos o ausentes"
+							>
+								<Wrench size={14} class={repairing ? 'spin' : ''} />
+								<span>Reparar</span>
 							</button>
 						</div>
-					{/if}
-				</div>
+
+						<!-- Respuestas de comprobaciones -->
+						{#if upToDate}
+							<div class="notice-box notice-success">
+								<Check size={15} />
+								<span>Tu instancia está al día con la última versión oficial.</span>
+							</div>
+						{/if}
+
+						{#if updateInfo}
+							<div class="notice-box notice-info">
+								<AlertTriangle size={15} />
+								<span
+									>Nueva versión disponible: v{updateInfo.latest_release} (actual: v{updateInfo.current_release}).</span
+								>
+								<button data-pixel-control type="button" class="btn-sm" onclick={handleInstall}>
+									Actualizar
+								</button>
+							</div>
+						{/if}
+
+						{#if integrityReport}
+							<div
+								class="notice-box {integrityReport.is_valid ? 'notice-success' : 'notice-warning'}"
+							>
+								{#if integrityReport.is_valid}
+									<Check size={15} />
+									<span
+										>{tr(
+											'Los archivos del cliente coinciden con la versi\u00f3n oficial.',
+											'Client files match the official release.'
+										)}</span
+									>
+								{:else}
+									<ShieldAlert size={15} />
+									<div>
+										<strong
+											>{tr(
+												'El cliente necesita reparaci\u00f3n. Tus archivos personales se conservan.',
+												'The client needs repair. Your personal files are preserved.'
+											)}</strong
+										>
+									</div>
+									<button data-pixel-control type="button" class="btn-sm" onclick={handleRepair}>
+										Reparar ahora
+									</button>
+								{/if}
+							</div>
+						{/if}
+
+						{#if repairSuccess}
+							<div class="notice-box notice-success">
+								<Check size={15} />
+								<span
+									>Instancia reparada exitosamente. Tus configuraciones y mundos siguen intactos.</span
+								>
+							</div>
+						{/if}
+					</div>
+				{:else}
+					<!-- Formulario de instalación nueva -->
+					<div class="install-form">
+						<div class="form-row">
+							<label for="instance-name-input">Nombre de la instancia:</label>
+							<input
+								id="instance-name-input"
+								type="text"
+								bind:value={customInstanceName}
+								placeholder={activeClientName}
+								disabled={installing}
+							/>
+						</div>
+
+						<div class="form-row">
+							<label for="channel-select">Canal oficial:</label>
+							<select id="channel-select" bind:value={selectedChannel} disabled={installing}>
+								{#each ch as c (c.channel)}
+									<option value={c.channel}>{c.channel.toUpperCase()} • v{c.release}</option>
+								{/each}
+							</select>
+						</div>
+
+						{#if activeTarget.support.state === 'launcher-update-required'}
+							<div class="notice-box notice-warning">
+								<AlertTriangle size={15} />
+								<span>
+									Actualizá TFL Client para instalar esta versión: {activeTarget.support.reason}.
+								</span>
+							</div>
+						{/if}
+
+						{#if installError}
+							<div class="notice-box notice-warning">
+								<AlertTriangle size={15} />
+								<span>{installError}</span>
+							</div>
+						{/if}
+
+						<!-- Progreso de descarga en vivo -->
+						{#if activeDownloadTask}
+							<div class="progress-box">
+								<div class="progress-header">
+									<span class="progress-stage">{tr('Instalando cliente', 'Installing client')}</span
+									>
+								</div>
+								<div class="progress-bar-bg">
+									<div
+										class="progress-bar-fill"
+										style="width: {activeDownloadTask.bytesTotal > 0
+											? Math.min(
+													100,
+													Math.round(
+														(activeDownloadTask.bytesCurrent / activeDownloadTask.bytesTotal) * 100
+													)
+												)
+											: 0}%"
+									></div>
+								</div>
+								<div class="progress-footer">
+									<span class="current-file">
+										{tr('Preparando el cliente oficial', 'Preparing official client')}
+									</span>
+									<span class="bytes-info">
+										{(activeDownloadTask.bytesCurrent / 1048576).toFixed(1)} / {(
+											activeDownloadTask.bytesTotal / 1048576
+										).toFixed(1)} MB
+									</span>
+								</div>
+							</div>
+						{/if}
+
+						<button
+							data-pixel-control="primary"
+							type="button"
+							class="primary-btn install-btn"
+							disabled={installing || activeTarget.support.state !== 'supported'}
+							onclick={handleInstall}
+						>
+							{#if installing}
+								<Loader2 size={16} class="spin" />
+								<span>{t('selectionLibrary.installing', { name: activeClientName })}</span>
+							{:else}
+								<Download size={16} />
+								<span>{t('selectionLibrary.install', { name: activeClientName })}</span>
+							{/if}
+						</button>
+					</div>
+				{/if}
 			</div>
-		{/if}
+		</div>
+	{/if}
+{/snippet}
+
+<svelte:window onkeydown={(e) => !embedded && e.key === 'Escape' && onClose()} />
+
+{#if embedded}
+	<div class="panel embedded">{@render content()}</div>
+{:else}
+	<div
+		class="overlay"
+		onclick={onClose}
+		onkeydown={(e) => e.key === 'Escape' && onClose()}
+		role="button"
+		tabindex="-1"
+	>
+		<div
+			class="panel"
+			onclick={(e) => e.stopPropagation()}
+			onkeydown={(e) => e.stopPropagation()}
+			role="dialog"
+			use:modalFocus={onClose}
+			aria-modal="true"
+			tabindex="-1"
+		>
+			{@render content()}
+		</div>
 	</div>
-</div>
+{/if}
 
 <style>
+	.panel.embedded {
+		width: 100%;
+		max-width: none;
+		max-height: none;
+		box-shadow: none;
+		border: 0;
+		background: transparent;
+	}
+
 	.overlay {
 		position: fixed;
 		inset: 0;

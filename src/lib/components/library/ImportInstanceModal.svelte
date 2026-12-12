@@ -369,7 +369,7 @@
 	}
 
 	.modal {
-		width: 480px;
+		width: min(720px, calc(100vw - 32px));
 		max-height: 80vh;
 		overflow-y: auto;
 		background: var(--bg-card);
@@ -406,7 +406,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
-		max-height: 260px;
+		max-height: min(320px, 42vh);
 		overflow-y: auto;
 	}
 
