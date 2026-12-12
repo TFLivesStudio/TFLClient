@@ -2,7 +2,7 @@
 .app-shell .main-content > .vr-page,.app-shell .main-content > .tfl-workspace,.app-shell .server-tab-panels .vr-page { width:100%;max-width:none;margin-inline:0;box-sizing:border-box; }
 .app-shell .main-content > .react-studio-scope { width:100%;height:100%;min-height:0; }
 .app-shell .instance-detail .detail-workspace .tabs { display:flex;flex-wrap:wrap;align-items:stretch;gap:5px; }
-html[data-theme] .app-shell .instance-detail .detail-workspace .tabs .tab-btn.active { color:var(--text-primary)!important;background:color-mix(in srgb,var(--accent) 23%,var(--surface-card))!important;border:1px solid var(--accent)!important;box-shadow:inset 0 -2px var(--accent); }
+html[data-theme]:not([data-visual='pixel']) .app-shell .instance-detail .detail-workspace .tabs .tab-btn.active { color:var(--text-primary)!important;background:color-mix(in srgb,var(--accent) 23%,var(--surface-card))!important;border:1px solid var(--accent)!important;box-shadow:inset 0 -2px var(--accent); }
 html[data-theme] .app-shell .instance-detail .detail-workspace .tabs .tab-btn.active :is(span,svg) { color:inherit!important;opacity:1!important;visibility:visible!important; }
 .app-shell .instance-detail .detail-workspace .tabs .tab-btn span { display:inline!important;white-space:nowrap; }
 .app-shell .instance-detail .detail-workspace .tabs .tab-btn svg { display:block;flex:none; }

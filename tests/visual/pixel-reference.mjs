@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { withFixture } from './fixture.mjs';
+const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
+const browser=await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
+const output='artifacts/pixel-reference';
+await mkdir(output,{recursive:true});
+async function sample(page,selector,label,theme){
+ const el=page.locator(selector).first();await el.waitFor();
+ const read=()=>el.evaluate(node=>{const s=getComputedStyle(node);return {cut:s.clipPath,frame:s.borderImageSource,shadow:s.boxShadow,outline:s.outlineStyle,border:s.borderTopColor,background:s.backgroundColor};});
+ const normal=await read();
+ assert.match(normal.cut,/polygon\(/,label+' stepped corners');
+ assert.match(normal.frame,new RegExp('pixel-frame-'+theme+'\\.svg'),label+' neutral edge');
+ assert.equal(normal.shadow,'none',label+' no colored shadow');
+ await el.hover();const hover=await read();
+ await page.mouse.move(1,1);await el.focus();const focus=await read();
+ for(const state of [hover,focus]){
+  assert.equal(state.border,normal.border,label+' fixed neutral border');
+  assert.equal(state.frame,normal.frame,label+' fixed frame');
+  assert.equal(state.outline,'none',label+' no focus ring');
+  assert.equal(state.shadow,'none',label+' no focus shadow');
+ }
+}
+try{
+ for(const theme of ['dark','light','oled']){
+  const page=await browser.newPage({viewport:{width:1280,height:820}});
+  await page.addInitScript(withFixture({language:'en',theme:theme==='light'?'light':'dark',mode:'advanced',skin:true}));
+  await page.addInitScript(t=>{localStorage.setItem('tfl-visual-refresh-v1',JSON.stringify({style:'pixel',pixelType:'readable',customAccent:'#ff00ff'}));localStorage.setItem('tfl-surface',t==='oled'?'oled':'obsidian');},theme);
+  await page.goto(process.env.VISUAL_URL||'http://localhost:1423');
+  await page.waitForFunction(()=>document.documentElement.dataset.visual==='pixel');
+  await sample(page,'.titlebar-controls .titlebar-btn',theme+' window key',theme);
+  await sample(page,'.deck-launch .vr-control.primary',theme+' launch',theme);
+  await page.screenshot({path:output+'/'+theme+'-home.png'});
+  await page.locator('.deck-rail button').nth(4).click();
+  await sample(page,'.language-select-trigger',theme+' language',theme);
+  await sample(page,'.panel-tabs .ptab.active',theme+' active tab',theme);
+  await page.locator('.language-select-trigger').click();
+  await page.locator('.language-select-menu').waitFor();
+  assert.match(await page.locator('.language-select-menu').evaluate(el=>getComputedStyle(el).clipPath),/polygon\(/);
+  await page.screenshot({path:output+'/'+theme+'-dropdown.png'});
+  await page.keyboard.press('Escape');
+  await page.close();
+ }
+ console.log('PASS stepped neutral buttons, frames, hover and focus in dark, light and OLED');
+}finally{await browser.close();}

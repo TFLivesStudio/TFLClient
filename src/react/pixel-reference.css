@@ -1,0 +1,127 @@
+/* Reference contract: a neutral key with a 1px staircase at each corner.
+ * All framed surfaces share the same silhouette and nine-slice edge.
+ * A real cut is used instead of a rounded radius or a square border.
+ * Applies to portal menus, onboarding and standalone console windows as well. */
+html[data-visual="pixel"] {
+ --pixel-cut: polygon(0 3px,1px 3px,1px 1px,3px 1px,3px 0,calc(100% - 3px) 0,calc(100% - 3px) 1px,calc(100% - 1px) 1px,calc(100% - 1px) 3px,100% 3px,100% calc(100% - 3px),calc(100% - 1px) calc(100% - 3px),calc(100% - 1px) calc(100% - 1px),calc(100% - 3px) calc(100% - 1px),calc(100% - 3px) 100%,3px 100%,3px calc(100% - 1px),1px calc(100% - 1px),1px calc(100% - 3px),0 calc(100% - 3px));
+ --small-cut: var(--pixel-cut);
+ --pixel-frame: url("/ui/pixel-frame-dark.svg");
+ --pixel-key: #292d3c;
+ --pixel-key-hover: #323746;
+ --pixel-key-down: #1e222e;
+ --pixel-key-selected: #383e4c;
+ --pixel-key-text: #e8eaf0;
+ --pixel-neutral-edge: #050810;
+ --pixel-neutral-fill: #1b202c;
+ --pixel-focus: #a2a8b3;
+ --key-ink: var(--pixel-neutral-edge);
+ --key-focus: var(--pixel-neutral-edge);
+ --pixel-outline-color: var(--pixel-neutral-edge);
+ --pixel-rim-dark: var(--pixel-neutral-edge);
+ --pixel-button: var(--pixel-key);
+ --pixel-button-hover: var(--pixel-key-hover);
+ --pixel-plate: var(--pixel-key);
+ --pixel-stone: var(--pixel-key);
+ --pixel-action: var(--pixel-key);
+ --pixel-action-hover: var(--pixel-key-hover);
+ --pixel-action-text: var(--pixel-key-text);
+ --key-relief: none;
+ --panel-relief: none;
+}
+html[data-visual="pixel"][data-theme="light"] {
+ --pixel-frame: url("/ui/pixel-frame-light.svg");
+ --pixel-key: #e4e8ef; --pixel-key-hover: #d5dce6;
+ --pixel-key-down: #c3cbd8; --pixel-key-selected: #cbd4e1;
+ --pixel-key-text: #182230; --pixel-neutral-edge: #7e899b;
+ --pixel-neutral-fill: #f3f5f8; --pixel-focus: #536172;
+}
+html[data-visual="pixel"][data-surface="oled"]:not([data-theme="light"]) {
+ --pixel-frame: url("/ui/pixel-frame-oled.svg");
+ --pixel-key: #181b23; --pixel-key-hover: #242832;
+ --pixel-key-down: #0d1016; --pixel-key-selected: #30343e;
+ --pixel-neutral-edge: #383d48; --pixel-neutral-fill: #101319;
+}
+/* Existing image cards retain artwork, and scrollable layout containers are not clipped. */
+html[data-visual="pixel"] :is(#root,body) :is([data-tfl-material], [role="dialog"], [role="listbox"], [role="menu"], .deck-stage, .deck-panel, .deck-feature, .deck-flyout, .deck-confirm-panel, .deck-quick, .deck-hardware, .vr-library-row, .vr-preview, .hero, .vr-editorial, .library-empty, .style-option, .theme-card, .scene-tile, .quality-card, .background-card, .background-upload, .home-organization-preview, .home-organization-control, .launcher-dialog-panel, .onboarding-card, .option-card, .auth-status, .auth-notice, .preference-row, .setting-group, .settings-result, .studio-controls, .viewer-row, .tabs, .ram-section, .properties, .quick-card, .connection-section, .connection-address, .server-spotlight, .directory-saved, .public-server-card, .file-item, .world-item, .backup-item, .content-row, .chart-card, .config-dialog, .metric-detail-dialog, .designer-preview, .inspector, .mold, .progress-card, .update-badge, .notification-drawer, .activity-section, .activity-notice, .activity-server, .activity-empty, .activities, .drag-card, .react-palette-scope .palette, .react-tips-scope .panel, .react-settings-confirm-card, .react-extensions article, .react-extensions section:not(.setting-group), .instance-activity section, .console .log, .react-console-view .log, .react-console-view .log-output, .react-console-view .log-lines, .language-select-menu, .tfl-tooltip-bubble) {
+ border-radius: 0 !important;
+ clip-path: var(--pixel-cut) !important;
+ border-color: var(--pixel-neutral-edge) !important;
+ border-image: var(--pixel-frame) 4 / 4px / 0 stretch !important;
+ outline: none !important;
+ box-shadow: none !important;
+}
+/* Decorative unframed setting wrapper must stay transparent and not clip menus. */
+html[data-visual="pixel"] :is(#root,body) .setting-group[data-setting="language"] {
+ border:0 !important; border-image:none !important; clip-path:none !important;
+}
+html[data-visual="pixel"] :is(#root,body) :is(button:not(.accent-swatch):not([role="switch"]):not(.deck-account), select, [role="button"]:not(.accent-swatch):not([role="switch"]), [role="option"], [role="menuitem"], .deck-option, .deck-check, .candidate, .tfl-btn, .tfl-icon-btn, .vr-control, .language-select-trigger,input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="hidden"]):not([type="file"]):not([data-search-control] input):not(.library-search input):not(.settings-search input):not(.creation-search input):not(.react-palette-scope .input-row input), textarea, [data-search-control], .library-search, .settings-search, .creation-search, .react-palette-scope .input-row, .icon-search, .search-row) {
+ border-radius:0 !important;
+ clip-path:var(--pixel-cut) !important;
+ border-color:var(--pixel-neutral-edge) !important;
+ border-image:var(--pixel-frame) 4 / 4px / 0 stretch !important;
+ outline:none !important;
+ box-shadow:none !important;
+ text-shadow:none !important;
+}
+html[data-visual="pixel"] :is(#root,body) :is(button:not(.accent-swatch):not([role="switch"]):not(.deck-account):not(.style-option):not(.theme-card):not(.scene-tile):not(.quality-card):not(.background-card):not(.instance-open):not(.content-row):not(.scene-card):not(.wallpaper-card):not(.collection-card), select, [role="option"], [role="menuitem"], .deck-option, .deck-check, .language-select-trigger) {
+ background:var(--pixel-key) !important;
+ color:var(--pixel-key-text) !important;
+}
+html[data-visual="pixel"] :is(#root,body) :is(button:not(.accent-swatch):not([role="switch"]):not(.deck-account):not(.style-option):not(.theme-card):not(.scene-tile):not(.quality-card):not(.background-card):not(.instance-open):not(.content-row):not(.scene-card):not(.wallpaper-card):not(.collection-card), select, [role="option"], [role="menuitem"], .deck-option, .deck-check, .language-select-trigger):is(.active,.selected,[aria-pressed="true"],[aria-selected="true"],[aria-current="page"],[data-selected],[data-open]) {
+ background:var(--pixel-key-selected) !important;
+ color:var(--pixel-key-text) !important;
+}
+html[data-visual="pixel"] :is(#root,body) :is(button:not(.accent-swatch):not([role="switch"]):not(.deck-account):not(.style-option):not(.theme-card):not(.scene-tile):not(.quality-card):not(.background-card):not(.instance-open):not(.content-row):not(.scene-card):not(.wallpaper-card):not(.collection-card), select, [role="option"], [role="menuitem"], .deck-option, .deck-check, .language-select-trigger):is(:hover,:focus-visible,[data-focus]):not(:disabled) {
+ background:var(--pixel-key-hover) !important;
+ color:var(--pixel-key-text) !important;
+ border-color:var(--pixel-neutral-edge) !important;
+}
+html[data-visual="pixel"] :is(#root,body) :is(button:not(.accent-swatch):not([role="switch"]):not(.deck-account):not(.style-option):not(.theme-card):not(.scene-tile):not(.quality-card):not(.background-card):not(.instance-open):not(.content-row):not(.scene-card):not(.wallpaper-card):not(.collection-card), select, [role="option"], [role="menuitem"], .deck-option, .deck-check, .language-select-trigger):active:not(:disabled) {
+ background:var(--pixel-key-down) !important;
+ translate:none !important;
+}
+html[data-visual="pixel"] :is(#root,body) :is(button:not(.accent-swatch):not([role="switch"]):not(.deck-account), select, [role="button"]:not(.accent-swatch):not([role="switch"]), [role="option"], [role="menuitem"], .deck-option, .deck-check, .candidate, .tfl-btn, .tfl-icon-btn, .vr-control, .language-select-trigger):is(:focus-visible,[data-focus]) {
+ outline:none !important; box-shadow:none !important;
+}
+/* A keyboard focus cue is neutral and lives in the content, never around the frame. */
+html[data-visual="pixel"] :is(#root,body) :is(button:not(.accent-swatch):not([role="switch"]):not(.deck-account):not(.style-option):not(.theme-card):not(.scene-tile):not(.quality-card):not(.background-card):not(.instance-open):not(.content-row):not(.scene-card):not(.wallpaper-card):not(.collection-card), select, [role="option"], [role="menuitem"], .deck-option, .deck-check, .language-select-trigger):focus-visible:not(:disabled) { text-decoration:underline; text-underline-offset:3px; }
+html[data-visual="pixel"] :is(#root,body) :is(button:not(.accent-swatch):not([role="switch"]):not(.deck-account):not(.style-option):not(.theme-card):not(.scene-tile):not(.quality-card):not(.background-card):not(.instance-open):not(.content-row):not(.scene-card):not(.wallpaper-card):not(.collection-card), select, [role="option"], [role="menuitem"], .deck-option, .deck-check, .language-select-trigger) svg:not([data-preserve-color]) { color:inherit !important; }
+html[data-visual="pixel"] :is(#root,body) :is(button:not(.accent-swatch):not([role="switch"]):not(.deck-account):not(.style-option):not(.theme-card):not(.scene-tile):not(.quality-card):not(.background-card):not(.instance-open):not(.content-row):not(.scene-card):not(.wallpaper-card):not(.collection-card), select, [role="option"], [role="menuitem"], .deck-option, .deck-check, .language-select-trigger):disabled { opacity:.48; cursor:not-allowed; }
+/* No colored left stripe or split square buttons. */
+html[data-visual="pixel"] :is(#root,body) .deck-rail button[aria-current]::before { display:none !important; }
+html[data-visual="pixel"] :is(#root,body) .deck-stage .deck-launch { gap:5px; filter:none !important; }
+html[data-visual="pixel"] :is(#root,body) .deck-stage .deck-launch .deck-launch-copy > span { color:inherit !important; }
+html[data-visual="pixel"] :is(#root,body) .deck-stage .deck-quick button { color:var(--pixel-key-text) !important; }
+html[data-visual="pixel"] :is(#root,body) .titlebar .deck-account { clip-path:none !important; border-image:none !important; background:transparent !important; outline:none !important; box-shadow:none !important; }
+html[data-visual="pixel"] :is(#root,body) .titlebar .deck-account::before {
+ clip-path:var(--pixel-cut) !important; border-radius:0 !important;
+ border-color:var(--pixel-neutral-edge) !important;
+ border-image:var(--pixel-frame) 4 / 4px / 0 stretch !important;
+ background:var(--pixel-key) !important; box-shadow:none !important;
+}
+html[data-visual="pixel"] :is(#root,body) .titlebar .deck-account:is(:hover,:focus-visible,[data-open])::before { background:var(--pixel-key-hover) !important; }
+html[data-visual="pixel"] :is(#root,body) .titlebar .deck-account:focus-visible > span { text-decoration:underline; }
+html[data-visual="pixel"] :is(#root,body) .titlebar .deck-account:active::before { background:var(--pixel-key-down) !important; }
+/* Keep image and text-only instance links transparent rather than drawing a second nested frame. */
+html[data-visual="pixel"] :is(#root,body) .instance-open { clip-path:var(--pixel-cut) !important; border-image:none !important; border-color:transparent !important; background:transparent !important; }
+html[data-visual="pixel"] :is(#root,body) .instance-open:focus-visible { text-decoration:underline; }
+/* The chosen accent remains meaningful for swatches, progress and switches, not outlines. */
+html[data-visual="pixel"] :is(#root,body) :is(.accent-swatch, [role="switch"], .preference-switch i, .mcp-toggle, .wake-slider__bar, .wake-slider__handle) {
+ clip-path:var(--pixel-cut) !important; border-radius:0 !important; outline:none !important;
+ border-color:var(--pixel-neutral-edge) !important; box-shadow:none !important;
+}
+html[data-visual="pixel"] :is(#root,body) :is(.preference-switch i::before,.mcp-toggle::before) { clip-path:var(--pixel-cut); border-radius:0; }
+html[data-visual="pixel"] :is(#root,body) :is(.accent-swatch,[role="switch"],.mcp-toggle):focus-visible { filter:brightness(1.14); }
+html[data-visual="pixel"] :is(#root,body) :is(.style-option,.theme-card,.scene-tile,.background-card,.quality-card):is(:hover,:focus-visible,[aria-pressed="true"]) {
+ background-color:var(--pixel-key-selected) !important;
+ border-color:var(--pixel-neutral-edge) !important;
+}
+html[data-visual="pixel"] :is(#root,body) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="hidden"]):not([type="file"]):not([data-search-control] input):not(.library-search input):not(.settings-search input):not(.creation-search input):not(.react-palette-scope .input-row input), textarea, [data-search-control], .library-search, .settings-search, .creation-search, .react-palette-scope .input-row, .icon-search, .search-row):focus-within { border-color:var(--pixel-neutral-edge) !important; outline:none !important; box-shadow:none !important; }
+html[data-visual="pixel"] :is(#root,body) :is(.language-option-check,.language-chevron) { color:var(--pixel-key-text) !important; }
+html[data-visual="pixel"] :is(#root,body) .language-select-menu .language-option { border-image:none !important; border-color:transparent !important; }
+html[data-visual="pixel"] :is(#root,body) .language-select-menu .language-option[data-selected] { background:var(--pixel-key-selected) !important; }
+/* Neutral normal typography; explicit Classic font remains an independent preference. */
+html[data-visual="pixel"]:not([data-pixel-type="classic"]) :is(h1,h2,h3,.vr-heading,.vr-eyebrow,.hero-name,.section-label,.panel-header,.nav-label) { font-family:var(--font-family,Inter,sans-serif); letter-spacing:normal; }
+@media (forced-colors:active) {
+ html[data-visual="pixel"] :is(#root,body) :is(button,select,input,textarea,[role="option"],[role="menuitem"]):focus-visible { outline:1px solid ButtonText !important; outline-offset:-3px; }
+}

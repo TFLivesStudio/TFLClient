@@ -7,6 +7,7 @@ on:
       - tests/visual/reimagined-motion.mjs
       - tests/visual/reimagined-layout.mjs
       - tests/visual/reimagined-languages.mjs
+      - tests/visual/pixel-reference.mjs
       - tests/unit/builtin-languages.test.mjs
       - tests/unit/languages.test.mjs
       - tests/unit/international-layout.test.mjs
@@ -154,6 +155,7 @@ jobs:
             sleep 1
           done
           curl -fsS "$VISUAL_URL" >/dev/null
+          node tests/visual/pixel-reference.mjs
           node tests/visual/reimagined-languages.mjs
           node tests/visual/reimagined-motion.mjs
           node tests/visual/reimagined-layout.mjs
@@ -165,4 +167,5 @@ jobs:
             artifacts/reimagined-motion/
             artifacts/reimagined-layout/
             artifacts/reimagined-languages/
+            artifacts/pixel-reference/
           if-no-files-found: warn
