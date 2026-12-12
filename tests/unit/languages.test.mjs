@@ -4,7 +4,6 @@ import { readFile, writeFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
-import { compileModule } from 'svelte/compiler';
 import {
 	canonicalLocale,
 	phraseKey,
@@ -72,7 +71,7 @@ test('translation data rejects HTML, scripts, CSS, unknown forms and placeholder
 	);
 });
 
-// Exercise the real compiled Svelte i18n state with isolated settings/IPC boundaries.
+// Exercise the native i18n state with isolated settings/IPC boundaries.
 // These are unit tests, not native launcher or external-client evidence.
 async function runtime() {
 	const parent = resolve(root, 'artifacts/unit-i18n');
@@ -93,7 +92,7 @@ async function runtime() {
 		resolve(temp, 'invoke.mjs'),
 		"export async function invoke(){ return 'data:image/png;base64,AAAA'; }"
 	);
-	const source = await readFile(resolve(root, 'src/lib/i18n/index.svelte.ts'), 'utf8');
+	const source = await readFile(resolve(root, 'src/lib/i18n/index.ts'), 'utf8');
 	let js = ts.transpileModule(source, {
 		compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ESNext }
 	}).outputText;
@@ -101,7 +100,8 @@ async function runtime() {
 		'./es': pathToFileURL(resolve(root, 'src/lib/i18n/es.ts')).href,
 		'./en': pathToFileURL(resolve(root, 'src/lib/i18n/en.ts')).href,
 		'./language': pathToFileURL(resolve(root, 'src/lib/i18n/language.ts')).href,
-		'$lib/state/state.svelte': stateUrl,
+		'$lib/state/state': stateUrl,
+		'$lib/state/observable': pathToFileURL(resolve(root, 'src/lib/state/observable.ts')).href,
 		'$lib/api/settings': apiUrl,
 		'$lib/api/invoke': invokeUrl
 	};
@@ -113,7 +113,7 @@ async function runtime() {
 	);
 	await writeFile(
 		resolve(temp, 'runtime.mjs'),
-		compileModule(js, { filename: resolve(temp, 'runtime.svelte.js'), generate: 'client' }).js.code
+		js
 	);
 	const module = await import(pathToFileURL(resolve(temp, 'runtime.mjs')).href);
 	const { fixture } = await import(apiUrl);

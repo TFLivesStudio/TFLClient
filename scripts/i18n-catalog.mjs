@@ -96,8 +96,11 @@ await scan(child);
 		}
 	}
 }
-await scan(resolve(root, 'src'));
 const destination = resolve(root, 'src/lib/i18n/catalog.v1.json');
+// Retain previously published translation IDs for installed language addons.
+const prior = JSON.parse(await readFile(destination, 'utf8'));
+for (const [id, value] of Object.entries(prior.messages)) if (!messages.has(id)) add(id, value.source);
+await scan(resolve(root, 'src'));
 const body = await format(
 	JSON.stringify({
 		schemaVersion: 1,

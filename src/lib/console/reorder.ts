@@ -1,5 +1,5 @@
 import { METRICS, type Metric } from './model';
-import { dropMetric } from './preferences.svelte';
+import { dropMetric } from './preferences';
 /** Pointer handles work with Tauri's native file-drop handler enabled on Windows.
  * HTML5 drag/drop remains available on cards in other webviews. */
 export function reorderHandle(

@@ -63,9 +63,8 @@ test('every mountain and ground layer joins spatially, including translated copi
 });
 test('all scene preview/landscape and hero paths have no pointer-derived terrain displacement', () => {
 	for (const path of [
-		'src/lib/scenes/SceneStage.svelte',
-		'src/lib/scenes/SceneFrame.svelte',
-		'src/lib/scenes/PixelLandscape.svelte',
+		'src/lib/scenes/landscapeRenderer.ts',
+		'src/lib/scenes/layeredArt.ts',
 		'src/lib/visual/motion.ts',
 		'src/react/HomeHero.tsx'
 	]) {
