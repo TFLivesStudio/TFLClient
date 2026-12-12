@@ -104,9 +104,7 @@ function DeferredSettings() {
 	);
 }
 const TflSelection = lazy(() => import('./TflSelection'));
-const ModrinthModpacksModal = lazyView(
-	() => import('$lib/components/library/ModrinthModpacksModal.svelte')
-);
+const ModrinthModpacksModal = lazy(() => import('./ModrinthModpacks'));
 const ContentExplorerView = lazyView(
 	() => import('$lib/components/library/ContentExplorerView.svelte')
 );

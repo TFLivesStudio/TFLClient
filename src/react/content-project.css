@@ -1,0 +1,243 @@
+
+	.react-project-detail {
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
+	}
+
+	.react-project-detail .back-btn {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		align-self: flex-start;
+		padding: 5px 10px;
+		border-radius: var(--border-radius-sm);
+		border: 1px solid var(--border);
+		background: var(--bg-input);
+		color: var(--text-secondary);
+		font-size: 0.72rem;
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.react-project-detail .centered {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		padding: 30px 0;
+	}
+
+	.react-project-detail .centered.error {
+		color: var(--color-error);
+	}
+
+	.react-project-detail .header {
+		display: flex;
+		align-items: flex-start;
+		gap: 12px;
+	}
+
+	.react-project-detail .icon,
+	.react-project-detail .icon-fallback {
+		width: 56px;
+		height: 56px;
+		border-radius: var(--border-radius-sm);
+		flex-shrink: 0;
+		background: var(--bg-input);
+		object-fit: cover;
+	}
+
+	.react-project-detail .header-info {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.react-project-detail .header-info h2 {
+		margin: 0;
+		font-size: 1.05rem;
+	}
+
+	.react-project-detail .author {
+		font-size: 0.74rem;
+		color: var(--text-muted);
+	}
+
+	.react-project-detail .stats {
+		display: flex;
+		gap: 10px;
+		margin-top: 4px;
+		font-size: 0.72rem;
+		color: var(--text-muted);
+	}
+
+	.react-project-detail .install-btn {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		padding: 8px 14px;
+		border-radius: var(--border-radius-sm);
+		border: 1px solid var(--accent);
+		background: color-mix(in srgb, var(--accent) 16%, var(--bg-input));
+		color: var(--accent);
+		font-weight: 700;
+		font-size: 0.78rem;
+		cursor: pointer;
+		flex-shrink: 0;
+	}
+
+	.react-project-detail .install-btn:disabled {
+		opacity: 0.6;
+		cursor: not-allowed;
+	}
+
+	.react-project-detail .installed-badge {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 36px;
+		height: 36px;
+		flex-shrink: 0;
+		border-radius: var(--border-radius-sm);
+		border: 1px solid color-mix(in srgb, #22c55e 45%, var(--border));
+		background: color-mix(in srgb, #22c55e 16%, var(--bg-input));
+		color: #22c55e;
+	}
+
+	.react-project-detail .chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 5px;
+	}
+
+	.react-project-detail .chip {
+		padding: 2px 9px;
+		border-radius: 999px;
+		border: 1px solid var(--border);
+		font-size: 0.66rem;
+		color: var(--text-secondary);
+	}
+
+	.react-project-detail .dates {
+		font-size: 0.68rem;
+		color: var(--text-muted);
+		margin: 0;
+	}
+
+	.react-project-detail .gallery {
+		display: flex;
+		gap: 8px;
+		overflow-x: auto;
+		padding-bottom: 4px;
+	}
+
+	.react-project-detail .gallery img {
+		height: 120px;
+		border-radius: var(--border-radius-sm);
+		flex-shrink: 0;
+	}
+
+	.react-project-detail .description {
+		font-size: 0.8rem;
+		line-height: 1.55;
+		color: var(--text-secondary);
+		max-width: 100%;
+		overflow-wrap: break-word;
+	}
+
+	.react-project-detail .description img {
+		max-width: 100%;
+	}
+
+	.react-project-detail .description a {
+		color: var(--accent);
+	}
+
+	.react-project-detail .description pre {
+		overflow-x: auto;
+		padding: 8px;
+		background: var(--bg-input);
+		border-radius: var(--border-radius-sm);
+	}
+
+	.react-project-detail h3 {
+		font-size: 0.78rem;
+		margin: 0 0 6px;
+		color: var(--text-primary);
+	}
+
+	.react-project-detail .versions-list {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		max-height: 220px;
+		overflow-y: auto;
+	}
+
+	.react-project-detail .version-row {
+		display: flex;
+		justify-content: space-between;
+		padding: 6px 10px;
+		border-radius: var(--border-radius-sm);
+		border: 1px solid var(--border);
+		background: var(--bg-input);
+		color: var(--text-secondary);
+		font-size: 0.72rem;
+		cursor: pointer;
+	}
+
+	.react-project-detail .version-row:hover:not(:disabled) {
+		border-color: var(--accent);
+		color: var(--accent);
+	}
+
+	.react-project-detail .version-row:disabled {
+		opacity: 0.6;
+		cursor: not-allowed;
+	}
+
+	.react-project-detail .version-date {
+		color: var(--text-muted);
+	}
+
+	.react-project-detail .links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+
+	.react-project-detail .link-btn {
+		display: flex;
+		align-items: center;
+		gap: 5px;
+		padding: 5px 10px;
+		border-radius: var(--border-radius-sm);
+		border: 1px solid var(--border);
+		background: var(--bg-input);
+		color: var(--text-secondary);
+		font-size: 0.7rem;
+		cursor: pointer;
+	}
+
+	.react-project-detail .link-btn:hover {
+		border-color: var(--accent);
+		color: var(--accent);
+	}
+
+	.react-project-detail .hint {
+		color: var(--text-secondary);
+		font-size: 0.78rem;
+	}
+
+	.react-project-detail .spin {
+		animation: tfl-spin 0.8s linear infinite;
+	}
+
+	@keyframes tfl-spin {
+		from {
+			transform: rotate(0deg);
+		}
+		to {
+			transform: rotate(360deg);
+		}
+	}
