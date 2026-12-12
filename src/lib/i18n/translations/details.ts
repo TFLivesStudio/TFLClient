@@ -1,5 +1,5 @@
 // English source | Portuguese | German | Russian | Hindi | Japanese | French | Turkish | Korean
-export const detailsRows = [
+export const detailRows = [
   "Add from file|Adicionar de um arquivo|Aus Datei hinzufügen|Добавить из файла|फ़ाइल से जोड़ें|ファイルから追加|Ajouter depuis un fichier|Dosyadan ekle|파일에서 추가",
   "Everything up to date — no updates.|Tudo está atualizado.|Alles ist auf dem neuesten Stand.|Всё обновлено.|सभी नवीनतम संस्करण पर हैं।|すべて最新です。|Tout est à jour.|Her şey güncel.|모두 최신 상태입니다.",
   "What's new|Novidades|Neuigkeiten|Что нового|नया क्या है|新着情報|Nouveautés|Yenilikler|새로운 기능",
