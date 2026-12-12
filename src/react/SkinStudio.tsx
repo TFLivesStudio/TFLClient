@@ -2,19 +2,19 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { useStore } from 'zustand';
 import { X, Upload, RotateCcw, Loader2, Ban, Plus, Check, UserRound } from 'lucide-react';
 import { getMojangProfile, setSkinFromFile, resetSkin, setActiveCape, hideCape, pickImageFile } from '$lib/api';
-import { appState } from '$lib/state/state.svelte';
+import { appState } from '$lib/state/state';
 import { fallbackSkin, resolveOfflineSkin, characterProfile, type PlayerSkin } from '$lib/visual/offlineSkin';
 import { vr } from '$lib/i18n/refresh';
 import { tr } from '$lib/i18n/experience';
-import { t, i18nState } from '$lib/i18n/index.svelte';
+import { t, i18nState } from '$lib/i18n/index';
 import { modalFocus } from '$lib/visual/modalFocus';
 import type { MojangProfile } from '$lib/types/types';
 import { CharacterViewer } from './CharacterViewer';
 import { StudioAccounts } from './StudioAccounts';
-import { projectLegacyState } from './legacy.svelte';
+import { projectState } from '$lib/state/observable';
 import './skin-studio.css';
 
-const accountState = projectLegacyState(() => ({ user: appState.currentUser, locale: i18nState.locale }));
+const accountState = projectState(() => ({ user: appState.currentUser, locale: i18nState.locale }));
 type Preview = PlayerSkin & { name: string };
 type Tab = 'skin' | 'cape' | 'accounts';
 

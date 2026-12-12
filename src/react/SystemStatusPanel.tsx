@@ -1,12 +1,12 @@
 import { Cpu, Monitor, MemoryStick, HardDrive } from 'lucide-react';
 import { useStore } from 'zustand';
-import { experience } from '$lib/state/experience.svelte';
-import { t, i18nState } from '$lib/i18n/index.svelte';
+import { experience } from '$lib/state/experience';
+import { t, i18nState } from '$lib/i18n/index';
 import { tr } from '$lib/i18n/experience';
 import type { SystemStatus } from '$lib/types/types';
-import { projectLegacyState } from './legacy.svelte';
+import { projectState } from '$lib/state/observable';
 import './home-widgets.css';
-const prefs = projectLegacyState(() => ({ mode: experience.mode, locale: i18nState.locale }));
+const prefs = projectState(() => ({ mode: experience.mode, locale: i18nState.locale }));
 export function SystemStatusPanel({ status, loading, onRetry, compact = false }: { status: SystemStatus | null; loading: boolean; onRetry: () => void; compact?: boolean }) {
 	const { mode } = useStore(prefs, (s) => s.value);
 	const advanced = !compact && mode === 'advanced', unavailable = tr('No disponible', 'Unavailable');

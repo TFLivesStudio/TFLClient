@@ -1,5 +1,5 @@
 import { lazy } from 'react';
-import { navigate } from '$lib/visual/navigation.svelte';
+import { navigate } from '$lib/visual/navigation';
 
 const goHome = () => navigate('home');
 

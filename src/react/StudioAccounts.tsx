@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { UserRound, Check } from 'lucide-react';
 import { getUserList, switchUser } from '$lib/api';
-import { appState } from '$lib/state/state.svelte';
+import { appState } from '$lib/state/state';
 import { authText } from '$lib/i18n/auth';
-import { closeModal, openSettingsAt } from '$lib/state/uiState.svelte';
+import { closeModal, openSettingsAt } from '$lib/state/uiState';
 import { vr } from '$lib/i18n/refresh';
 import type { MinecraftUser } from '$lib/types/types';
 

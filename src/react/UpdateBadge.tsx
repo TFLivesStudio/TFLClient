@@ -1,12 +1,12 @@
 import { useStore } from 'zustand';
 import { Download, RotateCw, AlertTriangle, X, Loader2 } from 'lucide-react';
-import { updateState, downloadUpdate, installDownloadedUpdate, retryUpdate, dismissUpdateBadge } from '$lib/state/updateState.svelte';
+import { updateState, downloadUpdate, installDownloadedUpdate, retryUpdate, dismissUpdateBadge } from '$lib/state/updateState';
 import { isBadgeVisible, progressPercent } from '$lib/state/updateMachine';
-import { t, i18nState } from '$lib/i18n/index.svelte';
-import { isSidebarEffectiveCollapsed, SIDEBAR_COLLAPSED_WIDTH, SIDEBAR_EXPANDED_WIDTH } from '$lib/state/viewport.svelte';
+import { t, i18nState } from '$lib/i18n/index';
+import { isSidebarEffectiveCollapsed, SIDEBAR_COLLAPSED_WIDTH, SIDEBAR_EXPANDED_WIDTH } from '$lib/state/viewport';
 import { formatVersion } from '$lib/version';
-import { projectLegacyState } from './legacy.svelte';
-const state = projectLegacyState(() => ({ update: { ...updateState }, collapsed: isSidebarEffectiveCollapsed(), locale: i18nState.locale }));
+import { projectState } from '$lib/state/observable';
+const state = projectState(() => ({ update: { ...updateState }, collapsed: isSidebarEffectiveCollapsed(), locale: i18nState.locale }));
 export function UpdateBadge() {
 	const { update, collapsed } = useStore(state, (s) => s.value);
 	if (!isBadgeVisible(update, update.dismissed)) return null;

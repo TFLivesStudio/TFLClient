@@ -3,18 +3,18 @@ import { ArrowLeft, ChevronRight, Copy, ListTodo, Minus, Search, Square, X } fro
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useStore } from 'zustand';
 import { NotificationCenter } from './NotificationCenter';
-import { i18nState, t } from '$lib/i18n/index.svelte';
+import { i18nState, t } from '$lib/i18n/index';
 import { tr } from '$lib/i18n/experience';
 import { vr } from '$lib/i18n/refresh';
-import { appState } from '$lib/state/state.svelte';
-import { openModal } from '$lib/state/uiState.svelte';
+import { appState } from '$lib/state/state';
+import { openModal } from '$lib/state/uiState';
 import { serverTasksStore } from '$lib/state/serverTasks';
-import { navigate } from '$lib/visual/navigation.svelte';
+import { navigate } from '$lib/visual/navigation';
 import { instanceDisplayName } from '$lib/selection-identity';
 import { AccountMenu } from './AccountMenu';
-import { projectLegacyState } from './legacy.svelte';
+import { projectState } from '$lib/state/observable';
 
-const titleBar = projectLegacyState(() => ({
+const titleBar = projectState(() => ({
 	account: appState.currentUser,
 	selected: appState.selectedInstance,
 	locale: i18nState.locale

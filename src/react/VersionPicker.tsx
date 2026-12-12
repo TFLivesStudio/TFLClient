@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Check, LayoutGrid, List, Loader2, Search, X } from 'lucide-react';
 import { tr } from '$lib/i18n/experience';
-import { t } from '$lib/i18n/index.svelte';
+import { t } from '$lib/i18n/index';
 import { minecraftFamily, resolveBanner } from '$lib/visual/banners';
 import { modalFocus } from '$lib/visual/modalFocus';
 import './creation.css';

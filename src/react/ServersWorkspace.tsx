@@ -15,8 +15,8 @@ import { pingServer, getFavoriteServers } from '$lib/api/servers';
 import type { ServerStatus } from '$lib/types/types';
 import { tr } from '$lib/i18n/experience';
 import { useStore } from 'zustand';
-import { projectLegacyState } from './legacy.svelte';
-import { modals, openModal, openSavedServer } from '$lib/state/uiState.svelte';
+import { projectState } from '$lib/state/observable';
+import { modals, openModal, openSavedServer } from '$lib/state/uiState';
 import { LibraryView } from './LibraryView';
 import { directory } from './serverDirectory';
 import { Pagination } from './Pagination';
@@ -40,7 +40,7 @@ function queryStatus(address: string) {
 }
 
 const covers = ['26.3', '1.19.4', '1.21.4', '1.18.2'];
-const joinState = projectLegacyState(() => ({ joining: modals.joinServer }));
+const joinState = projectState(() => ({ joining: modals.joinServer }));
 let lastTab = 0;
 
 export function ServersWorkspace() {

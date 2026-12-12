@@ -3,7 +3,7 @@ import { Sparkles, X, ExternalLink } from 'lucide-react';
 import { modalFocus } from '$lib/visual/modalFocus';
 import { openExternalUrl } from '$lib/api';
 import { RELEASE_NOTES } from '$lib/releaseNotes';
-import { t, type TranslationKey } from '$lib/i18n/index.svelte';
+import { t, type TranslationKey } from '$lib/i18n/index';
 import { formatVersion } from '$lib/version';
 const STORAGE_KEY = 'tfl-last-seen-version';
 type Mode = 'none' | 'first-run' | 'update';

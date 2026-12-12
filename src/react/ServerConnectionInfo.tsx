@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import { Wifi, Globe } from 'lucide-react';
 import { modalFocus } from '$lib/visual/modalFocus';
-import { t } from '$lib/i18n/index.svelte';
+import { t } from '$lib/i18n/index';
 import './server-dialogs.css';
 export default function ServerConnectionInfo({ onDone }: { onDone: () => void }) {
 	const dialog = useRef<HTMLDivElement>(null), done = useRef(onDone);
