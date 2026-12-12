@@ -1,4 +1,4 @@
-import { tick } from 'svelte';
+import { flushSync } from 'react-dom';
 import { effects } from './runtime';
 let pending: ViewTransition | undefined;
 /** Navigation updates immediately inside the snapshot callback; operations never await effects. */
@@ -17,8 +17,10 @@ export function transitionToInstance(id: string, change: () => void) {
 	source.style.viewTransitionName = 'instance-artwork';
 	let destination: HTMLElement | null = null;
 	const result = document.startViewTransition(async () => {
-		change();
-		await tick();
+		flushSync(change);
+		// Native store projections publish in a microtask, before the next paint.
+		await Promise.resolve();
+		flushSync(() => {});
 		source.style.viewTransitionName = '';
 		destination = document.querySelector<HTMLElement>(selector);
 		if (destination) destination.style.viewTransitionName = 'instance-artwork';
