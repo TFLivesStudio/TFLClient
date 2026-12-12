@@ -1,3 +1,6 @@
+import { i18nState, syncAddonLanguages } from '$lib/i18n/index';
+import type { AddonCatalog } from '$lib/addons/model';
+import { invoke } from '$lib/api/invoke';
 import { prefetchCharacter } from '$lib/visual/offlineSkin';
 import { startPreferenceAuthority } from '$lib/integrations/preferences';
 import { restoreVisualPreferences } from '$lib/visual/preferences';
@@ -47,6 +50,12 @@ async function bootApp() {
 			const value = localStorage.getItem(`tfl-${key}`);
 			if (value) document.documentElement.setAttribute(`data-${key}`, value);
 		}
+		const syncLogSettings=async()=>{
+		 try{appState.settings=await getSettings();document.documentElement.lang=i18nState.locale;document.documentElement.dataset.mode=appState.settings.ui_mode??'simple';}catch{/* keep local fallback */}
+		 try{syncAddonLanguages(await invoke<AddonCatalog>('addons_list'));document.documentElement.lang=i18nState.locale;}catch{/* built-in fallback */}
+		};
+		void syncLogSettings();
+		void listen('settings-changed',()=>void syncLogSettings());
 		ui.loading = false;
 		return;
 	}

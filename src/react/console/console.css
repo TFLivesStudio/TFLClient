@@ -703,7 +703,8 @@
 .react-console-layout.side .charts-slot { width:36%; }
 
 /* Live telemetry reflows in the space available; only the log has a scrollbar. */
-.react-console-view > .react-console-layout { container:console-layout / size;gap:6px; }
+.react-console-view { container:console-layout / size; }
+.react-console-view > .react-console-layout { gap:6px; }
 .react-console-view > .react-console-layout.has-charts:not(.side) .charts-slot { flex:0 0 auto;max-height:none;overflow:visible; }
 .react-console-view > .react-console-layout .log-slot { min-height:92px; }
 .react-console-view > .react-console-layout .react-process-charts { min-width:0;container:console-charts / inline-size; }
@@ -751,4 +752,19 @@
  .react-console-view > .react-console-layout.side { flex-direction:column; }
  .react-console-view > .react-console-layout.side .charts-slot { width:100%; }
  .react-console-view > .react-console-layout.side .charts-slot .process-charts { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+
+/* Allow the graph section to occupy a substantial portion of a tall window,
+   while retaining a separate, full-width scrolling log. */
+@container console-layout (min-height:760px) {
+ .react-console-view > .react-console-layout:not(.side) .plot { height:clamp(38px,6cqh,68px); }
+ .react-console-view > .react-console-layout:not(.side) .chart-card { padding:10px 12px 6px; }
+}
+@container console-layout (max-height:440px) {
+ .react-console-view > .react-console-layout .chart-card { padding:4px 5px 2px; }
+ .react-console-view > .react-console-layout .metric-label { font-size:10px; }
+ .react-console-view > .react-console-layout .metric-icon { width:18px;height:18px; }
+ .react-console-view > .react-console-layout .metric-ring { width:18px;height:18px; }
+ .react-console-view > .react-console-layout .metric-value { font-size:15px; }
+ .react-console-view > .react-console-layout .plot { height:17px;min-height:17px; }
 }

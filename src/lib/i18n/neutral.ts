@@ -178,17 +178,13 @@ const esTerms:readonly (readonly [string,string])[]=[
   [
     "Ajustes",
     "Configuración"
-  ],
-  [
-    "gráficas",
-    "gráficos"
   ]
 ];
 function applyTerms(value:string,terms:readonly (readonly [string,string])[]){
  for(const [from,to] of terms){
   // Unicode boundaries are important for regional words ending in an accent.
   const pattern=new RegExp('(?<![\\p{L}\\p{N}_])'+from+'(?![\\p{L}\\p{N}_])','gu');
-  value=value.replace(pattern,to);
+  value=value.split(/(\{\{[A-Za-z_][A-Za-z0-9_]*\}\})/g).map((part,index)=>index%2?part:part.replace(pattern,to)).join('');
  }
  return value;
 }

@@ -2,7 +2,9 @@ import { useEffect,useRef,useState } from 'react';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { invoke } from '@tauri-apps/api/core';
-import { t,type TranslationKey } from '$lib/i18n/index';
+import { useStore } from 'zustand';
+import { projectState } from '$lib/state/observable';
+import { i18nState,t,type TranslationKey } from '$lib/i18n/index';
 import { diagnoseCrash,setModEnabled,rollbackModUpdate,getConsoleMetrics } from '$lib/api';
 import type { CrashSuspect } from '$lib/types/types';
 import { Square,X,Loader2 } from 'lucide-react';
@@ -11,6 +13,7 @@ import './log-window.css';
 const instanceName=(window as unknown as {__TFL_LOG_INSTANCE__?:string}).__TFL_LOG_INSTANCE__??'';
 type LogLine={stream:'stdout'|'stderr';line:string};
 const MAX_LINES=5000;
+const language=projectState(()=>i18nState.locale);
 const readStats=()=>getConsoleMetrics(instanceName);
 const KNOWN_ERRORS: { pattern: RegExp; key: TranslationKey }[] = [
 	{
@@ -48,6 +51,7 @@ const KNOWN_ERRORS: { pattern: RegExp; key: TranslationKey }[] = [
 ];
 
 export function InstanceLogWindow(){
+ useStore(language,s=>s.value);
  const [lines,setLines]=useState<LogLine[]>([]),[exitCode,setExitCode]=useState<number|null|undefined>(undefined),[stopping,setStopping]=useState(false);
  const [friendlyError,setFriendlyError]=useState<string|null>(null),[suspects,setSuspects]=useState<CrashSuspect[]>([]),[rollbackAvailable,setRollbackAvailable]=useState(false),[disabledSuspects,setDisabledSuspects]=useState<Set<string>>(new Set()),[rolledBack,setRolledBack]=useState(false),[actionBusy,setActionBusy]=useState<string|null>(null),[actionError,setActionError]=useState<string|null>(null);
  const stopped=useRef(false),alive=useRef(false),friendly=useRef<string|null>(null),pending=useRef(false);

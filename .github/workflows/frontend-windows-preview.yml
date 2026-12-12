@@ -5,6 +5,7 @@ on:
     paths:
       - src/**
       - tests/visual/reimagined-motion.mjs
+      - tests/visual/reimagined-layout.mjs
       - tests/visual/native-motion.mjs
       - tests/visual/fixture.mjs
       - static/**
@@ -148,9 +149,12 @@ jobs:
           done
           curl -fsS "$VISUAL_URL" >/dev/null
           node tests/visual/reimagined-motion.mjs
+          node tests/visual/reimagined-layout.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
           name: reimagined-motion-evidence
-          path: artifacts/reimagined-motion/
+          path: |
+            artifacts/reimagined-motion/
+            artifacts/reimagined-layout/
           if-no-files-found: warn
