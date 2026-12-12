@@ -127,7 +127,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run check
       - run: bun run build
-      - run: node --test tests/unit/international-layout.test.mjs
+      - run: node --test tests/unit/international-layout.test.mjs tests/unit/builtin-languages.test.mjs tests/unit/languages.test.mjs
       - name: Install isolated Chromium tools
         shell: bash
         run: |
@@ -151,6 +151,7 @@ jobs:
             sleep 1
           done
           curl -fsS "$VISUAL_URL" >/dev/null
+          node tests/visual/reimagined-languages.mjs
           node tests/visual/reimagined-motion.mjs
           node tests/visual/reimagined-layout.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -160,4 +161,5 @@ jobs:
           path: |
             artifacts/reimagined-motion/
             artifacts/reimagined-layout/
+            artifacts/reimagined-languages/
           if-no-files-found: warn

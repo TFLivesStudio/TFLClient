@@ -6,12 +6,14 @@ import { extraRows } from './translations/extra.ts';
 import { advancedRows } from './translations/advanced.ts';
 export const translatedLocales=['pt-BR','de-DE','ru-RU','hi-IN','ja-JP','fr-FR','tr-TR','ko-KR'] as const;
 const translations=new Map<string,readonly string[]>();
+// A malformed entry must never prevent the launcher from opening.
+export const translationIssues: string[] = [];
 for(const line of (coreRows+'\n'+detailRows+'\n'+workflowRows+'\n'+extraRows+'\n'+advancedRows).split('\n')){
  if(!line.trim())continue;
  const [encoded,...values]=line.split('|');
  const source=encoded.replaceAll('↵','\n');
- if(values.length!==translatedLocales.length||values.some(v=>!validLanguageMessage(v,source)))throw new Error('Invalid built-in translation: '+source);
- if(translations.has(source))throw new Error('Duplicate built-in translation: '+source);
+ if(values.length!==translatedLocales.length||values.some(v=>!validLanguageMessage(v,source))){ translationIssues.push('Invalid built-in translation: '+source); continue; }
+ if(translations.has(source)){ translationIssues.push('Duplicate built-in translation: '+source); continue; }
  translations.set(source,values);
 }
 export function builtinMessage(locale:string,source:string):LanguageMessage|undefined {

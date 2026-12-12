@@ -1,3 +1,4 @@
+import { i18nState, languageState } from '$lib/i18n/index';
 import { navigate } from '$lib/visual/navigation';
 import { useEffect } from 'react';
 import { useStore } from 'zustand';
@@ -17,7 +18,9 @@ import { projectState } from '$lib/state/observable';
 const app = projectState(() => ({
 	instances: appState.instances.slice(),
 	blocked: isCommandPaletteBlocked(),
-	needsOnboarding: flow.needsOnboarding
+	needsOnboarding: flow.needsOnboarding,
+	locale: i18nState.locale,
+	languagePacks: languageState.addons
 }));
 
 function blockNativeContextMenu(event: MouseEvent) {

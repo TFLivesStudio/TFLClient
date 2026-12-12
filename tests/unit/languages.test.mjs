@@ -99,6 +99,9 @@ async function runtime() {
 	const mappings = {
 		'./es': pathToFileURL(resolve(root, 'src/lib/i18n/es.ts')).href,
 		'./en': pathToFileURL(resolve(root, 'src/lib/i18n/en.ts')).href,
+		'./neutral': pathToFileURL(resolve(root, 'src/lib/i18n/neutral.ts')).href,
+		'./builtins': pathToFileURL(resolve(root, 'src/lib/i18n/builtins.ts')).href,
+		'./builtinMessages': pathToFileURL(resolve(root, 'src/lib/i18n/builtinMessages.ts')).href,
 		'./language': pathToFileURL(resolve(root, 'src/lib/i18n/language.ts')).href,
 		'$lib/state/state': stateUrl,
 		'$lib/state/observable': pathToFileURL(resolve(root, 'src/lib/state/observable.ts')).href,
@@ -140,7 +143,7 @@ test('real runtime switches live, updates, falls back on removal and retains las
 		await i18n.setLocale('pt-BR');
 		assert.equal(i18n.i18nState.locale, 'pt-BR');
 		assert.equal(i18n.t('common.back'), 'Voltar');
-		assert.equal(i18n.t('ui.retry'), 'Retry');
+		assert.equal(i18n.t('ui.retry'), "Tentar novamente");
 		assert.equal(i18n.t('selectionLibrary.install', { name: 'TFLClient' }), 'Instalar TFLClient');
 		assert.equal(i18n.localizePhrase('Copiado', 'Copied'), 'Copiado pelo exemplo');
 		assert.equal(
@@ -156,8 +159,8 @@ test('real runtime switches live, updates, falls back on removal and retains las
 		i18n.syncAddonLanguages(snapshot);
 		assert.equal(i18n.t('common.back'), 'Retornar');
 		i18n.syncAddonLanguages({ ...snapshot, safeMode: true });
-		assert.equal(i18n.i18nState.locale, 'en-US');
-		assert.equal(i18n.t('common.back'), 'Back');
+		assert.equal(i18n.i18nState.locale, 'pt-BR');
+		assert.equal(i18n.t('common.back'), 'Voltar');
 		await i18n.setLocale('en-US');
 		fixture.fail = true;
 		await i18n.setLocale('es-419');
@@ -177,7 +180,7 @@ test('runtime rejects conflicting package locales and malicious messages determi
 		malicious.languages[0].messages['common.back'] = '<script>IPC()</script>';
 		i18n.syncAddonLanguages({ safeMode: false, addons: [{ manifest: malicious, enabled: true }] });
 		await i18n.setLocale('pt-BR');
-		assert.equal(i18n.t('common.back'), 'Back');
+		assert.equal(i18n.t('common.back'), 'Voltar');
 		const other = structuredClone(example);
 		other.id = 'test.other-language';
 		for (const addons of [
@@ -191,8 +194,9 @@ test('runtime rejects conflicting package locales and malicious messages determi
 			]
 		]) {
 			i18n.syncAddonLanguages({ safeMode: false, addons });
-			assert.ok(!i18n.languageOptions().some((language) => language.locale === 'pt-BR'));
-			assert.equal(i18n.i18nState.locale, 'en-US');
+			assert.equal(i18n.languageOptions().filter((language) => language.locale === 'pt-BR').length, 1);
+			assert.equal(i18n.i18nState.locale, 'pt-BR');
+			assert.equal(i18n.t('common.back'), 'Voltar');
 		}
 	} finally {
 		await context.close();

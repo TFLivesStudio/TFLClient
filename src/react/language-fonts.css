@@ -1,0 +1,12 @@
+/* Native script shaping takes priority over decorative pixel typefaces.
+   System fonts are available offline; no network or font download required. */
+:lang(hi) { --script-font: 'Nirmala UI', Mangal, 'Noto Sans Devanagari', sans-serif; }
+:lang(ja) { --script-font: 'Yu Gothic UI', 'Meiryo', 'Noto Sans CJK JP', sans-serif; }
+:lang(ko) { --script-font: 'Malgun Gothic', 'Noto Sans CJK KR', sans-serif; }
+:lang(ru) { --script-font: 'Segoe UI', 'Noto Sans', sans-serif; }
+html:is(:lang(hi), :lang(ja), :lang(ko), :lang(ru)) :is(button, input, select, textarea, h1, h2, h3, h4, p, span, label, strong, small, a, time, li, dt, dd):not(code *, pre *) {
+  font-family: var(--script-font) !important;
+  letter-spacing: normal;
+}
+.language-option strong:is(:lang(hi), :lang(ja), :lang(ko), :lang(ru)) { font-family: var(--script-font) !important; letter-spacing: normal; }
+.language-option strong { line-height: 1.5; }

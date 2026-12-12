@@ -190,13 +190,17 @@ export function translateMessage(
 	const language = activeLanguage();
 	const source = (catalog.messages as Record<string, { source: string }>)[key];
 	const contribution = language.messages[key];
+	const native = builtinMessage(language.locale, english);
+	const validContribution = contribution && source?.source === english && validLanguageMessage(contribution, english);
 	const value =
-		contribution && source?.source === english && validLanguageMessage(contribution, english)
+		validContribution
 			? contribution
-			: builtinMessage(language.locale,english) ?? (language.fallback === 'en-US'
+			: native ?? (language.fallback === 'en-US'
 				? neutralBuiltin(english,'en-US')
 				: neutralBuiltin(spanish,'es-419'));
-	return formatLanguageMessage(value, language.locale, vars);
+	// English/Spanish plural suffixes are not grammatical in other languages.
+	const parameters = !validContribution && native && key === 'instanceDetail.integrityMissing' && vars ? { ...vars, plural: '' } : vars;
+	return formatLanguageMessage(value, language.locale, parameters);
 }
 export function localizePhrase(spanish: string, english: string): string {
 	return translateMessage(phraseKey(english), spanish, english);

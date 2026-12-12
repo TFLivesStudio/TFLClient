@@ -4,3 +4,6 @@
 .language-picker .language-option { min-width:0;min-height:46px;width:100%; }
 .language-option img { flex:none;object-fit:cover;border:1px solid var(--border);border-radius:2px; }
 .language-option strong { overflow-wrap:anywhere;font-weight:600; }
+
+.preference-row:has(.language-picker) { flex-wrap: wrap; }
+.preference-row .language-picker { flex: 1 0 100%; min-width: 0; }
