@@ -1,65 +1,84 @@
-// Runs against the production Vite preview. The IPC fixture is not native Windows certification.
+// Production Vite preview: exercise hostile motion preferences, RAF starvation,
+ // software rendering and WebGL absence. Native packaged WebView2 is tested separately.
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { withFixture } from './fixture.mjs';
-
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const browser = await chromium.launch({
-	headless: true,
-	args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
-	...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
+ headless: true,
+ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
+ ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
 });
 const output = process.env.MOTION_OUTPUT || 'artifacts/reimagined-motion';
 await mkdir(output, { recursive: true });
-try {
-	for (const quality of ['Lite', 'Experience']) {
-		const page = await browser.newPage({
-			viewport: { width: 1100, height: 700 },
-			reducedMotion: 'no-preference'
-		});
-		const errors = [];
-		page.on('pageerror', (error) => errors.push(error.message));
-		await page.addInitScript(withFixture({ quality, premium: false, skin: true, username: 'Dream' }, () => {
-			localStorage.setItem('tfl-background-v1', 'animated:eldervale');
-		}));
-		await page.goto(process.env.VISUAL_URL || 'http://localhost:1423');
-		const scene = page.locator('.deck-stage .deck-backdrop canvas');
-		const avatar = page.locator('.deck-stage .react-skin-view');
-		await page.waitForFunction(() => document.querySelector('.deck-stage .deck-backdrop canvas')?.dataset.sceneState === 'running', undefined, { timeout: 20000 });
-		await page.waitForFunction(() => document.querySelector('.deck-stage .react-skin-view')?.dataset.characterState === 'ready', undefined, { timeout: 20000 });
-		const initial = await scene.evaluate((node) => ({
-			time: Number(node.dataset.sceneTime),
-			frame: Number(node.dataset.sceneFrame),
-			pixels: node.toDataURL()
-		}));
-		const pose = await avatar.getAttribute('data-character-pose');
-		const frame = Number(await avatar.getAttribute('data-character-frame'));
-		assert.ok(pose);
-		await page.waitForTimeout(1200);
-		assert.ok(Number(await scene.getAttribute('data-scene-time')) > initial.time);
-		assert.ok(Number(await scene.getAttribute('data-scene-frame')) > initial.frame);
-		assert.notEqual(await scene.evaluate((node) => node.toDataURL()), initial.pixels, 'scene pixels change');
-		assert.ok(Number(await avatar.getAttribute('data-character-frame')) > frame);
-		assert.notEqual(await avatar.getAttribute('data-character-pose'), pose, 'pose changes over time');
-		await page.screenshot({ path: output + '/' + quality + '-animated.png' });
-
-		await page.emulateMedia({ reducedMotion: 'reduce' });
-		await page.waitForFunction(() => document.querySelector('.deck-stage .deck-backdrop canvas')?.dataset.sceneReason === 'reduced-motion');
-		await page.waitForFunction(() => document.querySelector('.deck-stage .react-skin-view')?.dataset.characterReason === 'reduced-motion');
-		const pausedScene = await scene.getAttribute('data-scene-time');
-		const pausedAvatar = await avatar.getAttribute('data-character-frame');
-		await page.waitForTimeout(500);
-		assert.equal(await scene.getAttribute('data-scene-time'), pausedScene);
-		assert.equal(await avatar.getAttribute('data-character-frame'), pausedAvatar);
-		await page.emulateMedia({ reducedMotion: 'no-preference' });
-		await page.waitForFunction(() => document.querySelector('.deck-stage .deck-backdrop canvas')?.dataset.sceneState === 'running');
-		await page.waitForTimeout(1000);
-		assert.ok(Number(await scene.getAttribute('data-scene-time')) > Number(pausedScene));
-		assert.ok(Number(await avatar.getAttribute('data-character-frame')) > Number(pausedAvatar));
-		assert.deepEqual(errors, []);
-		console.log(quality + ': actual canvas pixels and character poses change; reduced motion pauses and resumes.');
-		await page.close();
-	}
-} finally {
-	await browser.close();
+const sceneSelector='.deck-stage .deck-backdrop canvas', avatarSelector='.deck-stage .react-skin-view';
+async function sample(page, fallback=false) {
+ return page.evaluate(({sceneSelector,avatarSelector,fallback})=>{
+  const scene=document.querySelector(sceneSelector),avatar=document.querySelector(avatarSelector);
+  return {time:Number(scene.dataset.sceneTime),sceneFrame:Number(scene.dataset.sceneFrame),pixels:scene.toDataURL(),
+   avatarFrame:Number(fallback?avatar.dataset.characterFallbackFrame:avatar.dataset.characterFrame),
+   pose:fallback?avatar.dataset.characterFallbackPose:avatar.dataset.characterPose,
+   transform:fallback?getComputedStyle(avatar.querySelector('.head')).transform:null,
+   state:avatar.dataset.characterState};
+ },{sceneSelector,avatarSelector,fallback});
 }
+async function assertMotion(page,fallback,label){
+ const before=await sample(page,fallback);
+ assert.ok(before.pose,label+' pose initialized');
+ await page.waitForTimeout(1350);
+ const after=await sample(page,fallback);
+ assert.ok(after.time>before.time+0.5,label+' world clock advances');
+ assert.ok(after.sceneFrame>before.sceneFrame,label+' canvas frames advance');
+ assert.notEqual(after.pixels,before.pixels,label+' canvas pixels actually change');
+ assert.ok(after.avatarFrame>before.avatarFrame,label+' avatar frames advance');
+ assert.notEqual(after.pose,before.pose,label+' avatar joints actually change');
+ if(fallback) assert.notEqual(after.transform,before.transform,label+' software fallback transform changes');
+}
+try {
+ for (const {quality,fallback,starved} of [
+  {quality:'Lite',fallback:false,starved:false},
+  {quality:'Experience',fallback:false,starved:true},
+  {quality:'Lite',fallback:true,starved:true}
+ ]) {
+  const name=quality+(fallback?'-software':'-3d');
+  const page=await browser.newPage({viewport:{width:1100,height:700},reducedMotion:'reduce'});
+  const errors=[];page.on('pageerror',error=>errors.push(error.message));
+  await page.addInitScript(withFixture({quality,premium:false,skin:true,username:'Dream'},({fallback,starved})=>{
+   localStorage.setItem('tfl-background-v1','animated:eldervale');
+   if(fallback){
+    const get=HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext=function(type,...args){
+     if(/^webgl|^experimental-webgl/.test(type))return null;
+     return get.call(this,type,...args);
+    };
+   }
+   if(starved){
+    // Simulate an occluded compositor which never invokes RAF.
+    const real=window.requestAnimationFrame.bind(window);
+    window.__restoreFrame=()=>{window.requestAnimationFrame=real};
+    window.requestAnimationFrame=()=>-1;
+   }
+  },{fallback,starved}));
+  await page.goto(process.env.VISUAL_URL||'http://localhost:1423');
+  await page.waitForFunction(s=>document.querySelector(s)?.dataset.sceneState==='running',sceneSelector,{timeout:25000});
+  await page.waitForFunction(({selector,fallback})=>{
+   const d=document.querySelector(selector)?.dataset;
+   return fallback?d?.characterState==='fallback'&&Number(d.characterFallbackFrame)>2:d?.characterState==='ready'&&Number(d.characterFrame)>2;
+  },{selector:avatarSelector,fallback},{timeout:25000});
+  assert.equal(await page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches),true);
+  await page.evaluate(()=>{
+   const r=document.documentElement;
+   for(const name of ['data-reduce-motion','data-no-infinite-fx','data-visual-paused','data-system-reduce-motion'])r.setAttribute(name,'');
+   r.dataset.quality='lite';
+  });
+  await assertMotion(page,fallback,name+' reduced/legacy flags'+(starved?' / RAF unavailable':''));
+  await page.screenshot({path:output+'/'+name+'-reduced.png'});
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.evaluate(()=>window.__restoreFrame?.());
+  await assertMotion(page,fallback,name+' after restore');
+  await page.screenshot({path:output+'/'+name+'-restored.png'});
+  assert.deepEqual(errors,[]);
+  console.log(name+': real scene pixels and avatar poses advance under reduced motion, legacy flags and '+(starved?'RAF starvation.':'normal RAF.'));
+  await page.close();
+ }
+} finally { await browser.close(); }

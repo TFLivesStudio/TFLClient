@@ -150,7 +150,7 @@ export class CharacterController {
 		p.headY = this.dragging ? 0 : this.headTargetY;
 		// A short inhale, longer release and a rest at the bottom. The shoulders
 		// follow the rib cage with a small delay, independent of the gaze.
-		if (this.state === 'idle' && this.gesture <= 0 && !this.dragging) {
+		if ((this.state === 'idle' || this.state === 'success') && this.gesture <= 0) {
 			const phase = (t * 0.234 + 0.035 * Math.sin(t * 0.64)) % 1;
 			const breath = phase < 0.39 ? smooth(phase / 0.39) : 1 - smooth((phase - 0.39) / 0.55);
 			const shoulders = 0.5 - 0.5 * Math.cos(phase * Math.PI * 2);
@@ -165,7 +165,7 @@ export class CharacterController {
 			p.rightArmX = -0.048 - 0.053 * hands - 0.044 * shoulders;
 			p.leftArmZ = 0.066 + 0.054 * shoulders + 0.016 * settle;
 			p.rightArmZ = -0.066 - 0.054 * shoulders + 0.016 * settle;
-			if (!this.tracking) {
+			if (!this.tracking && !this.dragging) {
 				const glance = idleGlance(t);
 				p.headY = glance.yaw + 0.028 * Math.sin(0.87 * t);
 				p.headX = 0.042 - 0.05 * breath + glance.anticipation + 0.016 * Math.sin(0.75 * t);

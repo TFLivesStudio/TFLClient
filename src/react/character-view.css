@@ -165,3 +165,5 @@
 .skin-error {
 	color: #ffb4b4;
 }
+
+.react-skin-view .animated-fallback > svg { transform: translateX(var(--pose-shift, 0px)) translateY(var(--pose-head-y, 0px)); }

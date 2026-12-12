@@ -2610,8 +2610,7 @@ export function mountEldervale(canvasElement) {
    if (failures === 1) console.error('[Eldervale] Recovering renderer', error);
   }
  }
- const onLost = (event) => {
-  event.preventDefault();
+ const onLost = () => {
   lost = true;
   status('recovering', 'context-lost');
  };

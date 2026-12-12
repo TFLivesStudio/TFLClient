@@ -89,7 +89,7 @@ export function CharacterViewer({
 		element.dataset.characterReason = '';
 		element.dataset.characterFrame = '0';
 		const fail = (reason: string, error?: unknown) => {
-			if (disposed) return;
+			if (disposed || lastError) return;
 			lastError = true;
 			stop?.();
 			stop = undefined;
@@ -187,7 +187,7 @@ export function CharacterViewer({
 			node.removeEventListener('webglcontextlost', lost);
 			node.removeEventListener('webglcontextrestored', restored);
 			if (viewer.current === current) viewer.current = null;
-			current?.dispose();
+			try { current?.dispose(); } catch (error) { console.warn('[CharacterViewer] Renderer disposal', error); }
 		};
 	}, [skinUrl, capeUrl, model, width, height, attempt, controller]);
 

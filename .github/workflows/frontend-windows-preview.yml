@@ -5,6 +5,7 @@ on:
     paths:
       - src/**
       - tests/visual/reimagined-motion.mjs
+      - tests/visual/native-motion.mjs
       - tests/visual/fixture.mjs
       - static/**
       - extensions/react-bits/**
@@ -62,10 +63,14 @@ jobs:
           La vista previa guarda su perfil en %LOCALAPPDATA%\TFLClient-Preview.
           Puedes comenzar con una cuenta local para probar la interfaz.
           '@
-      - name: Verify packaged executable starts
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Verify packaged executable and native animations
         shell: pwsh
         run: |
           $env:TFL_DATA_DIR = Join-Path $env:RUNNER_TEMP 'tfl-preview-smoke'
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222 --remote-debugging-address=127.0.0.1 --force-prefers-reduced-motion'
           New-Item -ItemType Directory -Path $env:TFL_DATA_DIR | Out-Null
           $app = Start-Process -FilePath './TFLClient-Preview/tflclient.exe' -WorkingDirectory './TFLClient-Preview' -PassThru
           try {
@@ -78,9 +83,17 @@ jobs:
             } while ((Get-Date) -lt $deadline)
             if ($app.MainWindowHandle -eq 0 -or !$app.Responding) { throw 'Launcher window did not respond' }
             Write-Output "Preview process created a responding window: $($app.MainWindowTitle)"
+            node tests/visual/native-motion.mjs
+            if ($LASTEXITCODE -ne 0) { throw "Native animation regression failed" }
           } finally {
             if (!$app.HasExited) { Stop-Process -Id $app.Id }
           }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: native-webview2-motion-evidence
+          path: artifacts/native-motion/
+          if-no-files-found: warn
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: TFLClient-Preview-Windows-x64
