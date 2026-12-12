@@ -70,7 +70,7 @@ const CreateServerModal = lazy(() => import('./CreateServer'));
 const ImportInstanceModal = lazyView(
 	() => import('$lib/components/library/ImportInstanceModal.svelte')
 );
-const JoinServerModal = lazyView(() => import('$lib/components/library/JoinServerModal.svelte'));
+const JoinServerModal = lazy(() => import('./JoinServer'));
 const SkinManagerModal = lazy(() => import('./SkinStudio'));
 const ServerConnectionInfoModal = lazy(() => import('./ServerConnectionInfo'));
 let loadedSettings: Component<{ onClose: () => void }> | undefined;
