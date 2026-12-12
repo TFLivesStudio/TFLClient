@@ -103,7 +103,7 @@ function DeferredSettings() {
 		<LoadingDialog close={closeSettings} failed={failed} />
 	);
 }
-const TflSelection = lazyView(() => import('$lib/components/library/TflSelection.svelte'));
+const TflSelection = lazy(() => import('./TflSelection'));
 const ModrinthModpacksModal = lazyView(
 	() => import('$lib/components/library/ModrinthModpacksModal.svelte')
 );
