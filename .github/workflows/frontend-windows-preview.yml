@@ -4,6 +4,8 @@ on:
     branches: [feat/frontend-reimagined]
     paths:
       - src/**
+      - tests/visual/reimagined-motion.mjs
+      - tests/visual/fixture.mjs
       - static/**
       - extensions/react-bits/**
       - scripts/prepare-react-bits.mjs
@@ -17,6 +19,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: frontend-windows-preview-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   preview:
@@ -81,3 +87,51 @@ jobs:
           path: TFLClient-Preview/
           if-no-files-found: error
           retention-days: 7
+
+  motion-regression:
+    name: React animation regression (production Chromium)
+    if: github.ref_name == 'feat/frontend-reimagined'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: '1.4.5'
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - name: Install isolated Chromium tools
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/tfl-browser"
+          cd "$RUNNER_TEMP/tfl-browser"
+          echo '{"private":true}' > package.json
+          bun add --exact playwright@1.57.0
+          ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Assert animated pixels and character poses
+        shell: bash
+        env:
+          VISUAL_URL: http://localhost:1423
+        run: |
+          set -euo pipefail
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/tfl-browser/node_modules/playwright/index.mjs"
+          bun run preview -- --host 127.0.0.1 --port 1423 > /tmp/tfl-preview.log 2>&1 &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..40}; do
+            if curl -fsS "$VISUAL_URL" >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS "$VISUAL_URL" >/dev/null
+          node tests/visual/reimagined-motion.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: reimagined-motion-evidence
+          path: artifacts/reimagined-motion/
+          if-no-files-found: warn
