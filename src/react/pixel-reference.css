@@ -42,7 +42,7 @@ html[data-visual="pixel"][data-surface="oled"]:not([data-theme="light"]) {
  --pixel-neutral-edge: #383d48; --pixel-neutral-fill: #101319;
 }
 /* Existing image cards retain artwork, and scrollable layout containers are not clipped. */
-html[data-visual="pixel"] :is(#root,body) :is([data-tfl-material], [role="dialog"], [role="listbox"], [role="menu"], .deck-stage, .deck-panel, .deck-feature, .deck-flyout, .deck-confirm-panel, .deck-quick, .deck-hardware, .vr-library-row, .vr-preview, .hero, .vr-editorial, .library-empty, .style-option, .theme-card, .scene-tile, .quality-card, .background-card, .background-upload, .home-organization-preview, .home-organization-control, .launcher-dialog-panel, .onboarding-card, .option-card, .auth-status, .auth-notice, .preference-row, .setting-group, .settings-result, .studio-controls, .viewer-row, .tabs, .ram-section, .properties, .quick-card, .connection-section, .connection-address, .server-spotlight, .directory-saved, .public-server-card, .file-item, .world-item, .backup-item, .content-row, .chart-card, .config-dialog, .metric-detail-dialog, .designer-preview, .inspector, .mold, .progress-card, .update-badge, .notification-drawer, .activity-section, .activity-notice, .activity-server, .activity-empty, .activities, .drag-card, .react-palette-scope .palette, .react-tips-scope .panel, .react-settings-confirm-card, .react-extensions article, .react-extensions section:not(.setting-group), .instance-activity section, .console .log, .react-console-view .log, .react-console-view .log-output, .react-console-view .log-lines, .language-select-menu, .tfl-tooltip-bubble) {
+html[data-visual="pixel"] :is(#root,body) :is([data-tfl-material], [role="dialog"], [role="listbox"], [role="menu"], .deck-stage, .deck-panel, .deck-feature, .deck-flyout, .deck-confirm-panel, .deck-quick, .deck-hardware, .vr-library-row, .vr-preview, .hero, .vr-editorial, .library-empty, .style-option, .theme-card, .scene-tile, .quality-card, .background-card, .background-upload, .home-organization-preview, .home-organization-control, .launcher-dialog-panel, .onboarding-card, .option-card, .auth-status, .auth-notice, .preference-row, .setting-group, .settings-result, .studio-controls, .viewer-row, .tabs, .ram-section, .properties, .quick-card, .connection-section, .connection-address, .server-spotlight, .directory-saved, .public-server-card, .file-item, .world-item, .backup-item, .content-row, .chart-card, .config-dialog, .metric-detail-dialog, .designer-preview, .inspector, .mold, .progress-card, .update-badge, .notification-drawer, .activity-section, .activity-notice, .activity-server, .activity-empty, .activities, .drag-card, .react-palette-scope .palette, .react-tips-scope .panel, .react-settings-confirm-card, .react-extensions article, .react-extensions section:not(.setting-group), .instance-activity section, .console .log, .react-console-view .log, .react-console-view .log-output, .react-console-view .log-lines, .language-select-menu, .tfl-tooltip-bubble, .creation-wizard, .creation-chooser, .creation-symbol, .creation-gallery article, .creation-summary, .creation-consent, .creation-segment, .creation-patches, .react-content-explorer .panel, .category-panel, .favorite-card, .result-row, .version-row, .react-context-menu, .react-system-status.card, .react-system-status.elevated, .react-import-instance .modal, .react-source-review .included, .react-instance-panel, .react-instance-panel fieldset, .instance-confirm, .screenshot-preview, .react-join-server .modal, .fav-row, .react-modrinth-packs .panel, .hit-card, .error-banner, .react-selection .panel, .selection-hero, .target-card, .notice-box, .progress-box, .react-activities-scope article, .react-connection-scope .card, .react-connection-scope .row, .character-studio, .react-studio-scope .look, .react-studio-scope .switcher, .react-studio-scope .tool, .react-studio-scope .item, .studio-accounts, .account-row, .react-settings-host .panel, .react-console-settings .log-inspect, .react-console-settings .pending, .react-console-settings .simple-metric-grid label, .react-instance-panel .entry-main, .react-log-window .friendly-error, .react-log-window .suspect-row, .style-art, .theme-art, .creation-cover, .preview-block, .stat-chip, .loader-badge, .meta-tag, .spec-pill, .directory-language, .tfl-instance-mark, .instance-mark, .hero-icon, .installed-content-icon, .public-server-icon, .hit-icon, .target-icon, .metric-icon, .react-project-detail .gallery img, .screenshot-preview img, .artwork-options img) {
  border-radius: 0 !important;
  clip-path: var(--pixel-cut) !important;
  border-color: var(--pixel-neutral-edge) !important;
@@ -110,7 +110,7 @@ html[data-visual="pixel"] :is(#root,body) :is(.accent-swatch, [role="switch"], .
  clip-path:var(--pixel-cut) !important; border-radius:0 !important; outline:none !important;
  border-color:var(--pixel-neutral-edge) !important; box-shadow:none !important;
 }
-html[data-visual="pixel"] :is(#root,body) :is(.preference-switch i::before,.mcp-toggle::before) { clip-path:var(--pixel-cut); border-radius:0; }
+html[data-visual="pixel"] :is(#root,body) .preference-switch i::before, html[data-visual="pixel"] :is(#root,body) .mcp-toggle::before { clip-path:var(--pixel-cut); border-radius:0; }
 html[data-visual="pixel"] :is(#root,body) :is(.accent-swatch,[role="switch"],.mcp-toggle):focus-visible { filter:brightness(1.14); }
 html[data-visual="pixel"] :is(#root,body) :is(.style-option,.theme-card,.scene-tile,.background-card,.quality-card):is(:hover,:focus-visible,[aria-pressed="true"]) {
  background-color:var(--pixel-key-selected) !important;
@@ -124,4 +124,32 @@ html[data-visual="pixel"] :is(#root,body) .language-select-menu .language-option
 html[data-visual="pixel"]:not([data-pixel-type="classic"]) :is(h1,h2,h3,.vr-heading,.vr-eyebrow,.hero-name,.section-label,.panel-header,.nav-label) { font-family:var(--font-family,Inter,sans-serif); letter-spacing:normal; }
 @media (forced-colors:active) {
  html[data-visual="pixel"] :is(#root,body) :is(button,select,input,textarea,[role="option"],[role="menuitem"]):focus-visible { outline:1px solid ButtonText !important; outline-offset:-3px; }
+}
+
+/* Compact titlebar keys follow the supplied reference: 28 x 26, 8px gaps. */
+html[data-visual="pixel"] :is(#root,body) .titlebar-controls { gap:8px; }
+html[data-visual="pixel"] :is(#root,body) .titlebar-controls .titlebar-btn {
+ width:28px; min-width:28px; height:26px; min-height:26px; padding:0;
+ border:1px solid var(--pixel-neutral-edge) !important;
+ border-image:var(--pixel-frame) 4 / 4px / 0 stretch !important;
+}
+html[data-visual="pixel"] :is(#root,body) .titlebar-controls .titlebar-btn svg { width:14px;height:14px;stroke-width:1.6; }
+html[data-visual="pixel"] :is(#root,body) :is(button,select,[role="option"],[role="menuitem"]) { transition-property:opacity,background-color,color; }
+html[data-visual="pixel"] :is(#root,body) :is(.deck-first,.deck-picker,.deck-game-details,.deck-launch .vr-control.primary) {
+ border:1px solid var(--pixel-neutral-edge) !important;
+ border-image:var(--pixel-frame) 4 / 4px / 0 stretch !important;
+}
+html[data-visual="pixel"] :is(#root,body) :is(.react-studio-scope .item,.creation-gallery article,.target-card,.favorite-card,.result-row,.hit-card):is(:hover,:focus-visible,[aria-pressed="true"]) {
+ border-color:var(--pixel-neutral-edge) !important; box-shadow:none !important;
+}
+html[data-visual="pixel"] :is(#root,body) :is(.style-art,.theme-art,.creation-cover,.hero-icon,.tfl-instance-mark,.instance-mark,.installed-content-icon,.metric-icon,.hit-icon,.target-icon,.public-server-icon,.react-project-detail .gallery img,.screenshot-preview img,.artwork-options img) {
+ border-image:none !important; box-shadow:none !important;
+}
+html[data-visual="pixel"] :is(#root,body) :is(.wake-slider__handle,.wake-slider__bar,.progress-track,.progress-fill,.badge-progress,.badge-progress-fill,.progress-bar-bg,.progress-bar-fill) {
+ border-radius:0!important;clip-path:polygon(0 1px,1px 1px,1px 0,calc(100% - 1px) 0,calc(100% - 1px) 1px,100% 1px,100% calc(100% - 1px),calc(100% - 1px) calc(100% - 1px),calc(100% - 1px) 100%,1px 100%,1px calc(100% - 1px),0 calc(100% - 1px)) !important;
+}
+html[data-visual="pixel"]:not([data-pixel-type="classic"]) :is(#root,body) .react-studio-scope h3 {font-family:var(--font-family,Inter,sans-serif);}
+/* Search inputs never receive a second cut or frame inside their outer shell. */
+html[data-visual="pixel"] :is(#root,body) :is([data-search-control],.library-search,.settings-search,.creation-search,.search-row,.icon-search,.input-row) input {
+ border:0 !important;border-image:none !important;box-shadow:none !important;background:transparent !important;clip-path:none !important;
 }
