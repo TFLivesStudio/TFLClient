@@ -1,0 +1,176 @@
+.react-activities-scope { display: contents; }
+
+	.react-activities-scope .activity-scrim {
+		position: fixed;
+		inset: 0;
+		z-index: 90;
+		background: var(--bg-overlay);
+		display: flex;
+		justify-content: flex-end;
+	}
+	.react-activities-scope .activities {
+		width: min(620px, 100%);
+		padding: 24px;
+		background: var(--bg-card);
+		color: var(--text-primary);
+		border-inline-start: 1px solid var(--border);
+		overflow-y: auto;
+	}
+	.react-activities-scope header,
+	.react-activities-scope .task-heading,
+	.react-activities-scope footer {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+	}
+	.react-activities-scope header {
+		justify-content: space-between;
+		margin-bottom: 24px;
+	}
+	.react-activities-scope h2 {
+		margin: 0 0 8px;
+	}
+	.react-activities-scope p,
+	.react-activities-scope small {
+		color: var(--text-secondary);
+		font-size: 12px;
+		line-height: 1.6;
+	}
+	.react-activities-scope .task-list {
+		display: grid;
+		gap: 16px;
+	}
+	.react-activities-scope article {
+		padding: 18px;
+		border: 1px solid var(--border);
+		border-radius: var(--border-radius);
+	}
+	.react-activities-scope .task-heading > div {
+		flex: 1;
+		min-width: 0;
+	}
+	.react-activities-scope strong,
+	.react-activities-scope small {
+		display: block;
+		overflow-wrap: anywhere;
+	}
+	.react-activities-scope .task-heading > span {
+		font-size: 12px;
+	}
+	.react-activities-scope progress {
+		width: 100%;
+		margin: 16px 0 6px;
+		accent-color: var(--accent);
+	}
+	.react-activities-scope footer {
+		margin-top: 16px;
+		flex-wrap: wrap;
+	}
+	.react-activities-scope .error {
+		color: var(--color-error);
+	}
+	.react-activities-scope .empty {
+		padding: 30px 0;
+	}
+
+.react-connection-scope { display: contents; }
+
+	.react-connection-scope .overlay {
+		position: fixed;
+		inset: 0;
+		background: var(--bg-overlay);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		z-index: 300;
+	}
+
+	.react-connection-scope .card {
+		width: min(460px, calc(100vw - 32px));
+		background: var(--bg-card);
+		border: 1px solid var(--border);
+		border-radius: var(--border-radius-lg);
+		padding: 28px;
+		box-shadow: var(--shadow-lg);
+	}
+
+	.react-connection-scope .card h1 {
+		font-size: var(--text-lg);
+		margin-bottom: 8px;
+	}
+
+	.react-connection-scope .lead {
+		color: var(--text-secondary);
+		font-size: 0.82rem;
+		margin-bottom: 18px;
+	}
+
+	.react-connection-scope .rows {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+
+	.react-connection-scope .row {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		padding: 14px 16px;
+		border-radius: var(--border-radius);
+		border: 1px solid var(--border);
+		background: var(--bg-input);
+	}
+
+	.react-connection-scope .row-icon {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 36px;
+		height: 36px;
+		flex-shrink: 0;
+		border-radius: var(--border-radius-sm);
+		background: color-mix(in srgb, var(--accent) 16%, transparent);
+		color: var(--accent);
+	}
+
+	.react-connection-scope .row-text {
+		display: flex;
+		flex-direction: column;
+		gap: 3px;
+	}
+
+	.react-connection-scope .row-title {
+		font-size: 0.86rem;
+		font-weight: 700;
+		color: var(--text-primary);
+	}
+
+	.react-connection-scope .row-sub {
+		font-size: 0.72rem;
+		color: var(--text-muted);
+		line-height: 1.4;
+	}
+
+	.react-connection-scope .prompt-error {
+		margin-top: 10px;
+		font-size: 0.74rem;
+		color: var(--color-error);
+	}
+
+	.react-connection-scope .ok-btn {
+		width: 100%;
+		margin-top: 18px;
+		padding: 11px;
+		border-radius: var(--border-radius-sm);
+		border: 1px solid var(--accent);
+		background: var(--accent);
+		color: var(--accent-text);
+		font-weight: 700;
+		font-size: 0.85rem;
+		cursor: pointer;
+	}
+
+	.react-connection-scope .ok-btn:disabled {
+		opacity: 0.6;
+		cursor: not-allowed;
+	}

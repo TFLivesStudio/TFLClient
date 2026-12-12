@@ -3,7 +3,7 @@ import { tr } from '$lib/i18n/experience';
 import { modalFocus } from '$lib/visual/modalFocus';
 import { useStore } from 'zustand';
 import type { Component } from 'svelte';
-import Activities from '$lib/components/library/Activities.svelte';
+import { Activities } from './Activities';
 import { CreateClientDialog } from './CreateClientDialog';
 import ContextMenu from '$lib/components/ui/ContextMenu.svelte';
 import { buildInstanceContextMenuItems } from '$lib/app/instanceContextMenu';
@@ -65,20 +65,14 @@ function LoadingDialog({ close, failed = false }: { close: () => void; failed?: 
 	);
 }
 
-const CreateInstanceModal = lazyView(
-	() => import('$lib/components/library/CreateInstanceModal.svelte')
-);
-const CreateServerModal = lazyView(
-	() => import('$lib/components/library/CreateServerModal.svelte')
-);
+const CreateInstanceModal = lazy(() => import('./CreateInstance'));
+const CreateServerModal = lazy(() => import('./CreateServer'));
 const ImportInstanceModal = lazyView(
 	() => import('$lib/components/library/ImportInstanceModal.svelte')
 );
 const JoinServerModal = lazyView(() => import('$lib/components/library/JoinServerModal.svelte'));
 const SkinManagerModal = lazy(() => import('./SkinStudio'));
-const ServerConnectionInfoModal = lazyView(
-	() => import('$lib/components/library/ServerConnectionInfoModal.svelte')
-);
+const ServerConnectionInfoModal = lazy(() => import('./ServerConnectionInfo'));
 let loadedSettings: Component<{ onClose: () => void }> | undefined;
 
 function closeSettings() {
@@ -135,7 +129,7 @@ export function ModalHost() {
 	return (
 		<>
 			{open.activities && (
-				<LegacyView component={Activities} props={{ onClose: () => closeModal('activities') }} />
+				<Activities onClose={() => closeModal('activities')} />
 			)}
 			{/* DOM order determines the stacking of dialogs at the same z-index. */}
 			{open.createChooser && <CreateClientDialog />}
