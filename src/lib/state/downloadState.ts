@@ -51,12 +51,7 @@ export function initDownloadListener() {
 			delete downloadTasks[d.task];
 		} else if (payload.type === 'DownloadFailed') {
 			const d = payload.data as { task: string; error: string };
-			if (downloadTasks[d.task]) {
-				downloadTasks[d.task].failed = d.error;
-			}
-			setTimeout(() => {
-				delete downloadTasks[d.task];
-			}, 5000);
+			delete downloadTasks[d.task]; // The notification history owns terminal errors; never remove a retried task later.
 		}
 	});
 }

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, ChevronRight, Copy, ListTodo, Minus, Search, Square, X } from 'lucide-react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useStore } from 'zustand';
-import { NotificationCenter } from './NotificationCenter';
+import { NotificationTrigger } from './NotificationCenter';
 import { i18nState, t } from '$lib/i18n/index';
 import { tr } from '$lib/i18n/experience';
 import { vr } from '$lib/i18n/refresh';
@@ -20,7 +20,7 @@ const titleBar = projectState(() => ({
 	locale: i18nState.locale
 }));
 
-export function TitleBar() {
+export function TitleBar({notificationsOpen,notificationsDisabled,onNotifications}:{notificationsOpen:boolean;notificationsDisabled:boolean;onNotifications:()=>void}) {
 	const { account, selected } = useStore(titleBar, (state) => state.value);
 	const pending = useStore(serverTasksStore, (state) => state.items.some((task) => ['preparing', 'downloading'].includes(task.status)));
 	const [maximized, setMaximized] = useState(false);
@@ -75,7 +75,7 @@ export function TitleBar() {
 				<Search size={15} />
 				<kbd>{shortcut}</kbd>
 			</button>
-			<NotificationCenter />
+			<NotificationTrigger open={notificationsOpen} disabled={notificationsDisabled} onClick={onNotifications}/>
 			<button
 				type="button"
 				className="titlebar-search"

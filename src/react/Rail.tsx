@@ -12,7 +12,7 @@ const routes = [
 	['preferences', Settings2]
 ] as const;
 
-export function Rail({ current }: { current: Section | null }) {
+export function Rail({ current,onNavigate }: { current: Section | null;onNavigate?:()=>void }) {
 	return (
 		<nav className="deck-rail" aria-label={tr('Espacios de trabajo', 'Workspaces')}>
 			{routes.map(([id, Icon]) => (
@@ -21,7 +21,7 @@ export function Rail({ current }: { current: Section | null }) {
 					type="button"
 					aria-label={vr(id)}
 					aria-current={current === id ? 'page' : undefined}
-					onClick={() => navigate(id)}
+					onClick={() => {onNavigate?.();navigate(id);}}
 				>
 					<Icon size={20} />
 					<span>

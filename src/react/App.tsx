@@ -8,8 +8,6 @@ import { isLogWindow, startApp } from '$lib/app/bootstrap';
 import { InstanceLogWindow } from './InstanceLogWindow';
 import { CommandPalette } from './CommandPalette';
 import { WhatsNewTips } from './WhatsNewTips';
-import { DownloadProgressBar } from './DownloadProgressBar';
-import { UpdateBadge } from './UpdateBadge';
 import { appState } from '$lib/state/state';
 import { selectInstance } from '$lib/state/instanceState';
 import { flow, isCommandPaletteBlocked, openModal } from '$lib/state/uiState';
@@ -49,8 +47,6 @@ export function App() {
 					{!needsOnboarding && <WhatsNewTips />}
 				</>
 			)}
-			<DownloadProgressBar />
-			<UpdateBadge />
 		</>
 	);
 }

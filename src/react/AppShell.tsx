@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import { startServerTasks } from '$lib/state/serverTasks';
 import { contentExplorer, flow, modals, ui } from '$lib/state/uiState';
@@ -13,6 +13,7 @@ import { Rail } from './Rail';
 import { Onboarding } from './Onboarding';
 import { InstanceDetail } from './instance/InstanceDetail';
 import { HomeView } from './HomeView';
+import { NotificationCenter } from './NotificationCenter';
 import { TflLogo } from './TflLogo';
 import { appState } from '$lib/state/state';
 import { initViewportListener } from '$lib/state/viewport';
@@ -38,8 +39,12 @@ const shell = projectState(() => ({
 export function AppShell() {
 	const state = useStore(shell, (store) => store.value);
 	const main = useRef<HTMLElement>(null);
+	const home = useRef<HTMLElement>(null);
+	const [noticesOpen,setNoticesOpen]=useState(false);
+	const homeActive=!noticesOpen&&!state.selected&&state.section==='home';
+	const closeNotices=()=>{setNoticesOpen(false);requestAnimationFrame(()=>document.getElementById('notification-trigger')?.focus());};
 	const ready = !state.loading && !state.onboarding;
-	const revealKey = `${state.selected?.uuid ?? state.section}:${state.motion}`;
+	const revealKey = `${noticesOpen?'notifications':state.selected?.uuid ?? state.section}:${state.motion}`;
 
 	useEffect(() => {
 		restoreVisualPreferences();
@@ -60,14 +65,17 @@ export function AppShell() {
 		};
 	}, [state.overlay]);
 	useEffect(() => {
-		if (!ready || !main.current) return;
-		const action = reveal(main.current, revealKey);
+		const target=homeActive?home.current:main.current;
+		if (!ready || !target || noticesOpen) return;
+		const action = reveal(target, revealKey);
 		return () => action.destroy();
-	}, [ready, revealKey]);
+	}, [ready, revealKey, homeActive, noticesOpen]);
+	useEffect(()=>{if(!ready)setNoticesOpen(false);},[ready]);
+	useEffect(()=>{if(!noticesOpen)return;const key=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!state.overlay){e.preventDefault();closeNotices();}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[noticesOpen,state.overlay]);
 
 	return (
 		<div className="app-shell">
-			<TitleBar />
+			<TitleBar notificationsOpen={noticesOpen} notificationsDisabled={!ready} onNotifications={()=>setNoticesOpen(v=>!v)} />
 			{state.loading ? (
 				<div className="tfl-loading" role="status" aria-label="TFL Client">
 					<TflLogo />
@@ -76,12 +84,15 @@ export function AppShell() {
 				<Onboarding onDone={handleOnboardingDone} />
 			) : (
 				<div className="app-body">
-					<Rail
+					<Rail onNavigate={()=>setNoticesOpen(false)}
 						current={
-							state.selected ? (state.selected.server_type ? 'servers' : 'library') : state.section
+							noticesOpen ? null : state.selected ? (state.selected.server_type ? 'servers' : 'library') : state.section
 						}
 					/>
-					<main className="main-content" ref={main}>
+					<main className="main-content" ref={home} hidden={!homeActive}><HomeView active={homeActive} /></main>
+					<main className="main-content" ref={main} hidden={homeActive}>
+						{noticesOpen ? <NotificationCenter onClose={closeNotices}/> : null}
+						{!noticesOpen && (
 						{state.selected ? (
 							<InstanceDetail key={`${state.selected.uuid}-${state.navNonce}`} instance={state.selected} initialTab={state.initialTab} onChanged={handleInstanceChanged}/>
 						) : state.section === 'library' ? (
@@ -99,8 +110,8 @@ export function AppShell() {
 								{state.section === 'preferences' ? <PreferencesWorkspace /> : <StudioWorkspace />}
 							</Suspense>
 						) : (
-							<HomeView />
-						)}
+							null
+						))}
 					</main>
 				</div>
 			)}

@@ -1,52 +1,91 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useStore } from 'zustand';
-import { Bell, CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
+import { Bell, CheckCircle2, AlertCircle, Info, ArrowLeft, Download, Trash2, ListTodo } from 'lucide-react';
 import { notifications } from '$lib/visual/notifications';
+import { downloadTasks } from '$lib/state/downloadState';
+import { updateState } from '$lib/state/updateState';
+import { isBadgeVisible } from '$lib/state/updateMachine';
+import { serverTasksStore } from '$lib/state/serverTasks';
+import { openModal } from '$lib/state/uiState';
 import { vr } from '$lib/i18n/refresh';
+import { tr } from '$lib/i18n/experience';
 import { i18nState } from '$lib/i18n/index';
-import { modalFocus } from '$lib/visual/modalFocus';
 import { projectState } from '$lib/state/observable';
-const state = projectState(() => ({ items: notifications.items.map((n) => ({ ...n })), toasts: notifications.toasts.map((n) => ({ ...n })), locale: i18nState.locale }));
-export function NotificationCenter() {
-	const { items, toasts, locale } = useStore(state, (s) => s.value);
-	const [open, setOpen] = useState(false);
-	const dialog = useRef<HTMLDivElement>(null);
-	const unread = items.filter((n) => !n.read).length;
-	useLayoutEffect(() => {
-		if (!open || !dialog.current) return;
-		const trap = modalFocus(dialog.current, () => setOpen(false));
-		return () => trap.destroy();
-	}, [open]);
-	useEffect(() => {
-		if (!toasts.length) return;
-		const timer = setTimeout(() => {
-			notifications.toasts = notifications.toasts.filter((n) => n.time + 6000 > Date.now());
-		}, Math.max(0, Math.min(...toasts.map((n) => n.time + 6000)) - Date.now()));
-		return () => clearTimeout(timer);
-	}, [toasts]);
-	return <div className="react-notice-scope">
-		<button type="button" className="notice-trigger" aria-label={vr('notifications')} aria-expanded={open} onClick={() => {
-			if (!open) for (const item of notifications.items) item.read = true;
-			setOpen(!open);
-		}}><Bell size={17} />{unread > 0 && <span className="notice-dot">{unread}</span>}</button>
-		{open && <div className="notice-scrim" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
-			<div ref={dialog} className="notice-center" role="dialog" aria-modal="true" aria-label={vr('notifications')}>
-				<header><div><h2>{vr('notifications')}</h2><p>{vr('notificationsRetention')}</p></div><button type="button" className="vr-control" aria-label={vr('cancel')} onClick={() => setOpen(false)}><X size={17} /></button></header>
-				<div className="notice-list">
-					{items.length ? items.map((notice) => <article key={notice.id} className={notice.kind === 'error' ? 'error' : undefined}>
-						{notice.kind === 'success' ? <CheckCircle2 size={19} /> : notice.kind === 'error' ? <AlertCircle size={19} /> : <Info size={19} />}
-						<div><strong>{vr(notice.title)}</strong><p>{notice.message}</p><small>{new Date(notice.time).toLocaleTimeString(locale)}</small></div>
-					</article>) : <div className="notice-empty"><CheckCircle2 size={36} /><h3>{vr('noNotifications')}</h3><p>{vr('noNotificationsHint')}</p></div>}
-				</div>
-				{items.length > 0 && <button type="button" className="vr-control" onClick={() => { notifications.items = []; notifications.toasts = []; }}>{vr('clear')}</button>}
-			</div>
-		</div>}
-		<div className="notice-toasts" aria-live="polite" aria-atomic="false">
-			{toasts.map((notice) => <div key={notice.id} className={'notice-toast' + (notice.kind === 'error' ? ' error' : '')}>
-				<span>{notice.kind === 'error' ? <AlertCircle size={19} /> : notice.kind === 'info' ? <Info size={19} /> : <CheckCircle2 size={19} />}</span>
-				<div><strong>{vr(notice.title)}</strong><p>{notice.message}</p></div>
-				<button type="button" aria-label={vr('cancel')} onClick={() => { notifications.toasts = notifications.toasts.filter((n) => n.id !== notice.id); }}><X size={15} /></button>
-			</div>)}
-		</div>
-	</div>;
+import { DownloadProgressBar, taskLabel } from './DownloadProgressBar';
+import { UpdateBadge } from './UpdateBadge';
+import './notifications.css';
+
+const state = projectState(() => ({
+ items: notifications.items.map(n => ({...n})),
+ tasks: Object.values(downloadTasks).filter(task => !task.failed).map(task => ({...task})),
+ updateVisible: isBadgeVisible(updateState,updateState.dismissed) || ['downloading','installing'].includes(updateState.phase),
+ updateRunning: ['downloading','installing'].includes(updateState.phase),
+ locale:i18nState.locale
+}));
+const runningServer = (status: string) => status === 'preparing' || status === 'downloading';
+
+export function NotificationTrigger({open,onClick,disabled=false}:{open:boolean;onClick:()=>void;disabled?:boolean}) {
+ const {items,tasks,updateVisible,updateRunning}=useStore(state,s=>s.value);
+ const serverCount=useStore(serverTasksStore,s=>s.items.filter(t=>runningServer(t.status)).length);
+ const active=tasks.length+serverCount+Number(updateRunning);
+ const unread=items.filter(n=>!n.read).length;
+ const count=unread+Number(updateVisible&&!updateRunning);
+ const label=vr('notifications')+' · '+tr('En curso','In progress')+': '+active+' · '+tr('Sin leer','Unread')+': '+count;
+ return <button type="button" id="notification-trigger" className="notice-trigger activity-trigger" data-open={open||undefined}
+ aria-label={label} title={label} aria-pressed={open} aria-controls={open?'notification-workspace':undefined} disabled={disabled} onClick={onClick}>
+ {active>0?<Download size={17}/>:<Bell size={17}/>}
+ {active>0&&<span className="activity-count">{active}</span>}
+ {count>0&&<span className="notice-dot">{count>99?'99+':count}</span>}
+ </button>;
+}
+
+export function NotificationCenter({onClose}:{onClose:()=>void}) {
+ const {items,tasks,updateVisible,updateRunning,locale}=useStore(state,s=>s.value);
+ const servers=useStore(serverTasksStore,s=>s.items);
+ const activeServers=servers.filter(t=>runningServer(t.status));
+ const active=tasks.length+activeServers.length+Number(updateRunning);
+ const heading=useRef<HTMLHeadingElement>(null);
+ useEffect(()=>{heading.current?.focus();},[]);
+ useEffect(()=>{
+  for(const notice of notifications.items) if(!notice.read) notice.read=true;
+ },[items]);
+ return <section id="notification-workspace" className="activity-workspace" aria-labelledby="activity-heading">
+  <header className="activity-heading">
+   <button type="button" className="vr-control activity-back" onClick={onClose}><ArrowLeft size={17}/>{tr('Volver','Back')}</button>
+   <div><h1 ref={heading} tabIndex={-1} id="activity-heading">{vr('notifications')}</h1>
+    <p>{tr('Descargas, actualizaciones y avisos, en un solo lugar.','Downloads, updates and notifications in one place.')}</p></div>
+  </header>
+  <div className="activity-columns">
+   <section className="activity-section activity-live" aria-label={tr('En curso','In progress')}>
+    <header><div><Download size={18}/><h2>{tr('En curso','In progress')}</h2><span className="activity-number">{active}</span></div></header>
+    <div className="activity-live-list">
+     <DownloadProgressBar/>
+     {updateVisible&&updateRunning&&<UpdateBadge/>}
+     {activeServers.map(task=>{
+      const total=task.bytes_total??0, pct=total>0?Math.min(100,Math.max(0,Math.floor(task.bytes_current/total*100))):undefined;
+      return <article className="activity-server" key={task.id}>
+       <div className="activity-server-title"><ListTodo size={16}/><strong>{task.instance_name}</strong>{pct!==undefined&&<span>{pct}%</span>}</div>
+       <p>{task.server_type} · {task.mc_version} · {tr('Preparación de servidor','Server preparation')}</p>
+       <progress aria-label={task.instance_name} value={total>0?Math.min(task.bytes_current,total):undefined} max={total||1}/>
+       <button type="button" className="vr-control" onClick={()=>openModal('activities')}>{tr('Administrar tarea','Manage task')}</button>
+      </article>;
+     })}
+     {!active&&<div className="activity-empty"><CheckCircle2 size={24}/><strong>{tr('Todo al día','All caught up')}</strong><p>{tr('No hay descargas en ejecución.','No downloads in progress.')}</p></div>}
+    </div>
+   </section>
+   <section className="activity-section activity-history" aria-label={tr('Historial','History')}>
+    <header><div><Bell size={18}/><h2>{tr('Historial','History')}</h2><span className="activity-number">{items.length}</span></div>
+     {items.length>0&&<button className="vr-control activity-clear" type="button" onClick={()=>{notifications.items=[];}}><Trash2 size={14}/>{vr('clear')}</button>}</header>
+    <div className="activity-history-list">
+     {updateVisible&&!updateRunning&&<UpdateBadge/>}
+     {items.map(notice=><article key={notice.id} className="activity-notice" data-kind={notice.kind}>
+      <span className="activity-notice-icon">{notice.kind==='success'?<CheckCircle2 size={19}/>:notice.kind==='error'?<AlertCircle size={19}/>:<Info size={19}/>}</span>
+      <div><strong>{vr(notice.title)}</strong><p>{notice.title==='finished'?taskLabel(notice.message):notice.message}</p><time dateTime={new Date(notice.time).toISOString()}>{new Date(notice.time).toLocaleString(locale,{dateStyle:'short',timeStyle:'short'})}</time></div>
+     </article>)}
+     {!items.length&&!(updateVisible&&!updateRunning)&&<div className="activity-empty"><Bell size={24}/><strong>{vr('noNotifications')}</strong><p>{vr('noNotificationsHint')}</p></div>}
+    </div>
+    <footer>{vr('notificationsRetention')}</footer>
+   </section>
+  </div>
+ </section>;
 }

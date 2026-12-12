@@ -33,14 +33,11 @@
 .react-download-scope { display: contents; }
 
 .react-download-scope .progress-stack {
-	position: fixed;
-	right: 16px;
-	bottom: 16px;
+	position: static;
 	display: flex;
 	flex-direction: column;
 	gap: 8px;
-	z-index: 200;
-	width: 300px;
+	width: 100%;
 }
 
 .react-download-scope .progress-card {
@@ -125,11 +122,8 @@
 .react-update-scope { display: contents; }
 
 .react-update-scope .update-badge {
-	position: fixed;
-	left: 16px;
-	bottom: 16px;
-	z-index: 200;
-	max-width: min(420px, calc(100vw - 270px));
+	position: static;
+	max-width: 100%;
 	background: var(--bg-card);
 	border: 1px solid var(--accent);
 	border-radius: var(--border-radius);
@@ -294,143 +288,6 @@
 	}
 }
 
-.react-notice-scope { display: contents; }
-
-.react-notice-scope .notice-trigger {
-	position: relative;
-	display: grid;
-	place-items: center;
-	width: 40px;
-	height: 32px;
-	border: 0;
-	background: none;
-	color: var(--text-secondary);
-}
-.react-notice-scope .notice-dot {
-	position: absolute;
-	top: 0;
-	right: 0;
-	min-width: 14px;
-	height: 14px;
-	border-radius: 8px;
-	background: var(--accent);
-	color: var(--accent-text);
-	font-size: 9px;
-	display: grid;
-	place-items: center;
-}
-.react-notice-scope .notice-scrim {
-	position: fixed;
-	inset: 42px 0 0;
-	background: #0004;
-	z-index: var(--z-modal);
-	display: flex;
-	justify-content: flex-end;
-	align-items: flex-start;
-	padding: 16px;
-}
-.react-notice-scope .notice-center {
-	width: 410px;
-	max-width: calc(100vw - 32px);
-	max-height: calc(100vh - 80px);
-	overflow: auto;
-	border: 1px solid var(--border);
-	border-radius: var(--border-radius-lg);
-	background: var(--surface-elevated);
-	padding: 22px;
-}
-.react-notice-scope .notice-center header {
-	display: flex;
-	align-items: flex-start;
-	justify-content: space-between;
-	gap: 12px;
-	margin-bottom: 22px;
-}
-.react-notice-scope .notice-center h2 {
-	font-size: 1.3rem;
-	margin: 0 0 8px;
-}
-.react-notice-scope .notice-center p {
-	font-size: var(--text-small);
-	line-height: 1.5;
-	color: var(--text-secondary);
-}
-.react-notice-scope .notice-list article {
-	display: flex;
-	gap: 12px;
-	padding: 16px 0;
-	border-top: 1px solid var(--border);
-	color: var(--accent);
-}
-.react-notice-scope .notice-list article > div {
-	min-width: 0;
-	flex: 1;
-	color: var(--text-primary);
-}
-.react-notice-scope .notice-list p {
-	margin: 8px 0;
-	overflow-wrap: anywhere;
-}
-.react-notice-scope .notice-list small {
-	color: var(--text-muted);
-}
-.react-notice-scope .notice-empty {
-	padding: 28px 6px;
-	text-align: center;
-	color: var(--text-muted);
-}
-.react-notice-scope .notice-empty h3 {
-	color: var(--text-primary);
-	margin: 14px 0;
-}
-.react-notice-scope .notice-toasts {
-	position: fixed;
-	right: 20px;
-	top: 62px;
-	z-index: var(--z-toast);
-	display: flex;
-	flex-direction: column;
-	gap: 10px;
-	pointer-events: none;
-	width: min(380px, calc(100vw - 40px));
-}
-.react-notice-scope .notice-toast {
-	display: flex;
-	align-items: flex-start;
-	gap: 12px;
-	background: var(--surface-elevated);
-	border: 1px solid var(--border);
-	border-left: 3px solid var(--accent);
-	border-radius: var(--border-radius);
-	padding: 18px;
-	box-shadow: var(--shadow-md);
-	pointer-events: auto;
-	animation: vr-reveal var(--duration-panel) var(--easing-decelerate);
-}
-.react-notice-scope .notice-toast > span {
-	color: var(--accent);
-}
-.react-notice-scope .notice-toast > div {
-	flex: 1;
-	min-width: 0;
-}
-.react-notice-scope .notice-toast strong {
-	font-size: var(--text-small);
-}
-.react-notice-scope .notice-toast p {
-	font-size: var(--text-caption);
-	color: var(--text-secondary);
-	margin-top: 8px;
-	overflow-wrap: anywhere;
-}
-.react-notice-scope .notice-toast button {
-	background: none;
-	border: 0;
-	color: var(--text-muted);
-}
-.react-notice-scope .notice-toast.error {
-	border-left-color: var(--color-error);
-}
 
 .react-palette-scope { display: contents; }
 

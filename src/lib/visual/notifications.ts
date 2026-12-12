@@ -10,16 +10,15 @@ export interface Notice {
 	time: number;
 	read: boolean;
 }
-export const notifications = observable<{ items: Notice[]; toasts: Notice[] }>({
-	items: [],
-	toasts: []
+export const notifications = observable<{ items: Notice[] }>({
+	items: []
 });
 let sequence = 0;
 export function addNotice(notice: Omit<Notice, 'id' | 'time' | 'read'>) {
 	if (notice.kind === 'success' || notice.kind === 'error') react(notice.kind);
 	const item = { ...notice, id: ++sequence, time: Date.now(), read: false };
 	notifications.items = [item, ...notifications.items].slice(0, 50);
-	notifications.toasts = [item, ...notifications.toasts].slice(0, 3);
+	// Notifications remain in the center; never display floating toasts.
 }
 export function startNotifications() {
 	let disposed = false;

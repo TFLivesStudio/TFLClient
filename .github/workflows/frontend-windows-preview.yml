@@ -93,6 +93,7 @@ jobs:
             node tests/visual/native-motion.mjs
             if ($LASTEXITCODE -eq 77) {
               Write-Output '::warning::WebView2 CDP unavailable on runner; native animation verification inconclusive. Portable package is available for manual testing.'
+              $global:LASTEXITCODE = 0
             } elseif ($LASTEXITCODE -ne 0) { throw 'Native animation regression failed' }
           } finally {
             if (!$app.HasExited) { Stop-Process -Id $app.Id }

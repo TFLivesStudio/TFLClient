@@ -3,17 +3,16 @@ import { Download, RotateCw, AlertTriangle, X, Loader2 } from 'lucide-react';
 import { updateState, downloadUpdate, installDownloadedUpdate, retryUpdate, dismissUpdateBadge } from '$lib/state/updateState';
 import { isBadgeVisible, progressPercent } from '$lib/state/updateMachine';
 import { t, i18nState } from '$lib/i18n/index';
-import { isSidebarEffectiveCollapsed, SIDEBAR_COLLAPSED_WIDTH, SIDEBAR_EXPANDED_WIDTH } from '$lib/state/viewport';
 import { formatVersion } from '$lib/version';
 import { projectState } from '$lib/state/observable';
-const state = projectState(() => ({ update: { ...updateState }, collapsed: isSidebarEffectiveCollapsed(), locale: i18nState.locale }));
+const state = projectState(() => ({ update: { ...updateState }, locale: i18nState.locale }));
 export function UpdateBadge() {
-	const { update, collapsed } = useStore(state, (s) => s.value);
-	if (!isBadgeVisible(update, update.dismissed)) return null;
+	const { update } = useStore(state, (s) => s.value);
+	if (!isBadgeVisible(update, update.dismissed) && !['downloading','installing'].includes(update.phase)) return null;
 	const phase = update.phase, percent = progressPercent(update), version = formatVersion(update.version ?? '');
 	const Icon = phase === 'installing' ? Loader2 : phase === 'downloaded' ? RotateCw : phase === 'error' ? AlertTriangle : Download;
 	return <div className="react-update-scope"><div className={'update-badge' + (phase === 'error' ? ' is-error' : '')}
-		style={{ left: (collapsed ? SIDEBAR_COLLAPSED_WIDTH : SIDEBAR_EXPANDED_WIDTH) + 16 }} role="status" aria-live="polite">
+		role="status" aria-live="polite">
 		<span className="badge-icon"><Icon size={16} className={phase === 'installing' ? 'spin' : undefined} /></span>
 		<span className="badge-text">
 			{phase === 'available' ? <><span className="badge-title">{t('updateBadge.available')}</span><span className="badge-sub">{t('updateBadge.availableSub', { version })}</span></>
@@ -26,6 +25,6 @@ export function UpdateBadge() {
 		{phase === 'available' && <button type="button" className="badge-action" onClick={() => void downloadUpdate()}>{t('updateBadge.download')}</button>}
 		{phase === 'downloaded' && <button type="button" className="badge-action primary" data-pixel-control="primary" onClick={() => void installDownloadedUpdate()}>{t('updateBadge.restart')}</button>}
 		{phase === 'error' && <button type="button" className="badge-action" onClick={() => void retryUpdate()}>{t('updateBadge.retry')}</button>}
-		<button type="button" className="badge-close" disabled={phase === 'installing'} onClick={dismissUpdateBadge} aria-label={t('settings.close')}><X size={12} /></button>
+		<button type="button" className="badge-close" disabled={phase === 'installing'||phase === 'downloading'} onClick={dismissUpdateBadge} aria-label={t('settings.close')}><X size={12} /></button>
 	</div></div>;
 }
