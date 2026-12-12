@@ -7,11 +7,16 @@ function tick(now: number) {
 	for (const s of subscribers) {
 		const elapsed = now - s.last;
 		if (elapsed + 0.5 >= 1000 / s.fps) {
-			s.run(Math.min(elapsed / 1000, 0.1), now);
 			s.last = now;
+			try {
+				s.run(Math.min(elapsed / 1000, 0.1), now);
+			} catch (error) {
+				subscribers.delete(s);
+				console.error('[FrameClock] Subscriber failed; isolated from remaining scenes', error);
+			}
 		}
 	}
-	if (subscribers.size) frame = requestAnimationFrame(tick);
+	if (subscribers.size && !frame) frame = requestAnimationFrame(tick);
 }
 export function subscribeFrame(run: Subscriber['run'], fps = 24) {
 	const s = { run, fps: Math.max(1, Math.min(60, fps)), last: performance.now() };
