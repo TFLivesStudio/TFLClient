@@ -1,3 +1,4 @@
+import { PlayerPortrait } from './PlayerPortrait';
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
 import { ChevronDown, Shirt, UsersRound } from 'lucide-react';
 import { tr } from '$lib/i18n/experience';
@@ -9,7 +10,7 @@ export function AccountMenu({ account }: { account: MinecraftUser }) {
 	return (
 		<Menu>
 			<MenuButton className="deck-account">
-				<i aria-hidden="true" />
+				<PlayerPortrait account={account} />
 				<span>{account.username}</span>
 				<ChevronDown size={13} aria-hidden="true" />
 			</MenuButton>

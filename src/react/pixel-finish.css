@@ -1,0 +1,372 @@
+/* The account portrait uses a static atlas projection. Keep the entire head
+   above the top bevel while the button remains the single hit target. */
+.app-shell .titlebar .deck-account {
+	position: relative;
+	overflow: visible;
+	isolation: isolate;
+	padding-inline: 39px 9px;
+	gap: 7px;
+}
+.deck-account .player-portrait {
+	width: 27px;
+	height: 39px;
+	position: absolute;
+	bottom: 0;
+	left: 6px;
+	max-width: none;
+	pointer-events: none;
+	filter: drop-shadow(0 2px 1px #07112580);
+}
+.app-shell .titlebar .deck-account > span {
+	font-size: 13px;
+}
+.app-shell .titlebar .deck-account svg {
+	color: currentColor;
+	opacity: 0.8;
+}
+@media (max-height: 635px) {
+	.deck-account .player-portrait {
+		height: 35px;
+		width: 24px;
+		bottom: -1px;
+	}
+}
+.deck-stage .deck-avatar .character-figure {
+	translate: 0 min(13%, 77px);
+}
+.deck-stage .deck-avatar .skin-view canvas {
+	image-rendering: auto;
+}
+.deck-stage .deck-avatar:before {
+	display: none;
+}
+.deck-stage .deck-quick {
+	z-index: 3;
+}
+.deck-stage .deck-sky h1 {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	max-width: calc(100% - 32px);
+	font-size: clamp(25px, min(3.45vw, 6vh), 54px);
+}
+.deck-stage .deck-launch .deck-launch-copy strong {
+	font-size: clamp(19px, 1.85vw, 25px);
+}
+.deck-stage .deck-launch .deck-launch-copy span {
+	font-size: clamp(14px, 1.3vw, 18px);
+}
+.deck-stage .deck-launch .vr-control.primary {
+	justify-content: flex-start;
+	gap: clamp(14px, 2.1vw, 29px);
+	padding-inline: clamp(14px, 1.9vw, 26px);
+}
+.deck-stage .deck-launch .vr-control.primary > svg {
+	width: 27px;
+	height: 27px;
+}
+.deck-stage .deck-launch .deck-game-details {
+	font-size: 13px;
+	padding: 4px 10px;
+	gap: 5px;
+}
+.deck-stage .deck-launch .deck-game-details svg {
+	flex: none;
+}
+.deck-stage .deck-launch .deck-game-details span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* Shared ink, recessed wells and split bevels. The corner cuts are two 2px steps. */
+html[data-visual='pixel'] {
+	--key-top: #303747;
+	--key-bottom: #202534;
+	--key-ink: #060912;
+	--key-glint: #ffffff32;
+	--key-lip: #121521;
+	--key-focus: #ecf6ff;
+	--pixel-plate: linear-gradient(var(--key-top), var(--key-bottom));
+	--key-relief:
+		inset 0 2px var(--key-glint), inset 1px 0 var(--edge-light), inset -1px 0 var(--pixel-shade),
+		inset 0 -3px var(--key-lip);
+	--panel-relief:
+		inset 0 2px var(--edge-light), inset 2px 0 var(--edge-light), inset -2px 0 var(--pixel-shade),
+		inset 0 -2px var(--pixel-shade);
+}
+html[data-visual='pixel'][data-surface='oled']:not([data-theme='light']) {
+	--key-top: #1d2230;
+	--key-bottom: #10141c;
+	--key-ink: #363d50;
+	--key-lip: #06070c;
+	--rim: #272e3c;
+}
+html[data-visual='pixel'][data-theme='light'] {
+	--key-top: #fff;
+	--key-bottom: #e1e8f4;
+	--key-ink: #73859e;
+	--key-lip: #b5c4dc;
+	--key-glint: #fff;
+	--key-focus: #154888;
+	--rim: #9eafc6;
+	--edge-light: #ffffffde;
+	--pixel-shade: #bbcae380;
+	--pixel-highlight: #fff;
+	--pixel-button: #e4ebf8;
+	--pixel-button-hover: #d9e6f8;
+	--surface-canvas: #dfe7f3;
+	--surface-workspace: #f1f5fb;
+	--surface-card: #fff;
+	--surface-interactive: #dbe7f8;
+	--bg-input: #f7faff;
+	--border: #bccbe0;
+	--text-primary: #122139;
+	--text-secondary: #394f6e;
+	--text-muted: #51637c;
+	--text-accent: color-mix(in srgb, var(--accent) 60%, #0a2340);
+}
+html[data-visual='pixel'] .app-shell .titlebar {
+	gap: 8px;
+}
+html[data-visual='pixel'] .app-shell .titlebar .titlebar-controls {
+	gap: 5px;
+}
+html[data-visual='pixel']
+	.app-shell
+	.titlebar
+	:is(.titlebar-btn, .titlebar-search, .deck-account, .notice-trigger),
+html[data-visual='pixel']
+	.app-shell
+	:is(
+		.deck-config,
+		.vr-control:not(.primary):not([aria-pressed='true']),
+		.creation-options button,
+		.creation-symbol,
+		.mini-btn,
+		.deck-flyout .deck-option[data-focus],
+		.deck-rail button[aria-current='page']
+	) {
+	background: var(--pixel-plate);
+	color: var(--text-primary);
+	border: 2px solid var(--key-ink);
+	clip-path: var(--small-cut);
+	box-shadow: var(--key-relief);
+}
+html[data-visual='pixel'] .app-shell .titlebar .deck-account {
+	background: transparent;
+	border: 0;
+	box-shadow: none;
+	clip-path: none !important;
+	min-width: 126px;
+}
+html[data-visual='pixel'] .app-shell .titlebar .deck-account:before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	clip-path: var(--small-cut);
+	border: 2px solid var(--key-ink);
+	background: var(--pixel-plate);
+	box-shadow: var(--key-relief);
+}
+html[data-visual='pixel']
+	.app-shell
+	.titlebar
+	.deck-account:is(:hover, [data-open], :focus-visible):before,
+html[data-visual='pixel'] .app-shell .titlebar button:not(.deck-account):hover,
+html[data-visual='pixel']
+	.app-shell
+	:is(.deck-config, .vr-control:not(.primary), .creation-options button, .mini-btn):enabled:hover {
+	border-color: var(--key-focus);
+	background: var(--pixel-button-hover);
+}
+html[data-visual='pixel'] .app-shell .titlebar .titlebar-btn-close:hover {
+	background: #b82643;
+	color: white;
+}
+html[data-visual='pixel']
+	.app-shell
+	:is(
+		.deck-config,
+		.titlebar button:not(.deck-account),
+		.vr-control,
+		.deck-account
+	):enabled:active {
+	translate: 0 1px;
+}
+html[data-visual='pixel'] .app-shell .titlebar button svg {
+	stroke-width: 2;
+}
+html[data-visual='pixel'] .app-shell .deck-rail button[aria-current='page'] {
+	box-shadow:
+		var(--panel-relief),
+		inset 4px 0 var(--accent);
+}
+html[data-visual='pixel'] .app-shell .deck-rail button[aria-current='page'] svg {
+	color: var(--text-primary);
+}
+html[data-visual='pixel'] .app-shell .deck-rail button:hover {
+	color: var(--text-primary);
+	background-color: var(--surface-interactive);
+}
+html[data-visual='pixel'] .app-shell .deck-rail button span {
+	font-size: 11px;
+	line-height: 1.3;
+}
+html[data-visual='pixel'] .app-shell .deck-feed .deck-panel header {
+	color: color-mix(in srgb, var(--text-primary) 71%, var(--accent));
+	font-size: 12px;
+}
+html[data-visual='pixel'] .app-shell .deck-stage .deck-launch {
+	width: min(390px, 89%);
+	gap: 2px;
+	filter: drop-shadow(0 -2px #050810) drop-shadow(0 2px #050810) drop-shadow(2px 0 #050810)
+		drop-shadow(-2px 0 #050810) drop-shadow(0 3px #05081055);
+}
+html[data-visual='pixel'] .app-shell .deck-stage .deck-launch .vr-control.primary {
+	clip-path: polygon(
+		0 4px,
+		2px 4px,
+		2px 2px,
+		4px 2px,
+		4px 0,
+		100% 0,
+		100% 100%,
+		4px 100%,
+		4px calc(100% - 2px),
+		2px calc(100% - 2px),
+		2px calc(100% - 4px),
+		0 calc(100% - 4px)
+	);
+	background: linear-gradient(#f4f5f9, #e7eaf1);
+}
+html[data-visual='pixel'] .app-shell .deck-stage .deck-launch .deck-picker {
+	clip-path: polygon(
+		0 0,
+		calc(100% - 4px) 0,
+		calc(100% - 4px) 2px,
+		calc(100% - 2px) 2px,
+		calc(100% - 2px) 4px,
+		100% 4px,
+		100% calc(100% - 4px),
+		calc(100% - 2px) calc(100% - 4px),
+		calc(100% - 2px) calc(100% - 2px),
+		calc(100% - 4px) calc(100% - 2px),
+		calc(100% - 4px) 100%,
+		0 100%
+	);
+	background: linear-gradient(#e6e9f0, #d7dbe4);
+}
+html[data-visual='pixel'] .app-shell .deck-stage .deck-launch .deck-launch-copy > span {
+	font-size: clamp(14px, 1.28vw, 17px);
+	color: #273344;
+	margin: 0;
+}
+html[data-visual='pixel'] .app-shell .deck-stage .deck-game-details {
+	background: linear-gradient(#323e53, #20283a);
+	box-shadow: inset 0 2px #ffffff30;
+	clip-path: var(--small-cut);
+}
+html[data-visual='pixel'] .app-shell .deck-stage .deck-game-details:is(:hover, :focus-visible) {
+	outline: 2px solid white;
+	outline-offset: -2px;
+	background: #354b65;
+}
+html[data-visual='pixel']
+	.app-shell
+	.deck-stage
+	.deck-launch
+	:is(.deck-picker, .vr-control.primary):active {
+	translate: 0 2px;
+	box-shadow: inset 0 3px #b6c0cc;
+}
+html[data-visual='pixel'] .app-shell .deck-stage .deck-quick {
+	gap: 12px;
+}
+html[data-visual='pixel'] .app-shell .deck-quick button:hover {
+	color: white;
+	background: #273349;
+}
+html[data-visual='pixel']
+	.app-shell
+	:is(
+		.library-search,
+		.settings-search,
+		.creation-search,
+		.console .log,
+		.editor textarea,
+		.preference-value code
+	) {
+	background: var(--pixel-field);
+	box-shadow:
+		inset 0 2px var(--pixel-shade),
+		inset 0 -1px var(--edge-light);
+	border: 2px solid var(--rim);
+	clip-path: var(--small-cut);
+}
+html[data-visual='pixel']
+	.app-shell
+	:is(.library-search, .settings-search, .creation-search):focus-within {
+	border-color: var(--text-accent);
+}
+html[data-visual='pixel'] .app-shell .settings-refresh .panel-tabs .ptab.active,
+html[data-visual='pixel'] .app-shell .settings-refresh .panel-tabs .ptab:hover {
+	background: var(--surface-interactive);
+	box-shadow: inset 3px 0 var(--accent);
+	color: var(--text-primary);
+}
+html[data-visual='pixel'][data-theme='light']
+	.app-shell
+	:is(
+		.deck-panel,
+		.settings-refresh .preference-row,
+		.instance-detail .ram-section,
+		.directory-saved,
+		.instance-activity section,
+		.public-server-card
+	) {
+	background: var(--surface-card);
+	color: var(--text-primary);
+}
+html[data-visual='pixel'][data-theme='light']
+	.app-shell
+	:is(.settings-refresh .panel-tabs, .titlebar, .deck-rail) {
+	background: transparent;
+}
+html[data-visual='pixel'][data-theme='light']
+	.app-shell
+	:is(.settings-refresh .panel-body, .instance-detail, .tfl-workspace) {
+	background-color: var(--surface-workspace);
+}
+html[data-visual='pixel'][data-theme='light'] .app-shell .deck-feed .deck-panel header {
+	color: #225183;
+}
+html[data-visual='pixel'][data-theme='light'] .app-shell .deck-stage .deck-quick {
+	background: #f4f8ffef;
+	border-color: #73869f;
+	box-shadow:
+		inset 0 2px white,
+		inset 0 -3px #adc0d8;
+}
+html[data-visual='pixel'][data-theme='light']
+	.app-shell
+	.deck-stage
+	.deck-quick
+	:is(button, span, svg) {
+	color: #193451;
+}
+html[data-visual='pixel'][data-theme='light'] .app-shell .deck-stage .deck-quick button:hover {
+	background: #d4e4f9;
+}
+html[data-visual='pixel'] .app-shell :is(button, input, select):disabled {
+	cursor: not-allowed;
+}
+@media (max-width: 1100px) {
+	html[data-visual='pixel'] .app-shell .deck-stage .deck-quick {
+		gap: 4px;
+		padding-inline: 8px;
+	}
+	.app-shell .titlebar .deck-account > span {
+		max-width: 100px;
+	}
+}

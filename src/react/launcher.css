@@ -40,12 +40,6 @@ html .app-shell {
 	background: #a52540;
 	color: white;
 }
-.app-shell .titlebar .deck-account i {
-	width: 21px;
-	height: 21px;
-	background-size: 168px 168px;
-	background-position: -21px -21px;
-}
 .window-path {
 	display: flex;
 	align-items: center;

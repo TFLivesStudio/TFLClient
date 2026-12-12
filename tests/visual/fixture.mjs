@@ -332,6 +332,7 @@ function installFixture({
 			}
 			if (/^get_installed_(mods|shaders|resourcepacks|plugins)_info$/.test(cmd))
 				return [...installedContent.values()];
+			if (cmd === 'get_bundled_player_skin') return null;
 			if (cmd === 'get_skin_texture_url') return skin ? skinUrl : null;
 			if (cmd === 'get_settings') return settings;
 			if (cmd === 'patch_settings') {

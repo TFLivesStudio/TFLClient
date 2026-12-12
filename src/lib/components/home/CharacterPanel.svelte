@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { fallbackSkin } from '$lib/visual/offlineSkin';
 	import { downloadTasks } from '$lib/state/downloadState.svelte';
 	import { SkinViewer3D } from '$lib/components/ui';
 	import Tfl from '$lib/icons/Tfl.svelte';
@@ -10,6 +11,7 @@
 	let {
 		isPremium,
 		accountUuid,
+		username = '',
 		profile,
 		onOpenSkinManager,
 		launching = false,
@@ -17,6 +19,7 @@
 	}: {
 		isPremium: boolean;
 		accountUuid: string | null;
+		username?: string;
 		profile: MojangProfile | null;
 		onOpenSkinManager: () => void;
 		launching?: boolean;
@@ -34,7 +37,7 @@
 	});
 </script>
 
-<div class="character-figure" class:account-offline={!!accountUuid && !isPremium}>
+<div class="character-figure">
 	{#if accountUuid}
 		{#key accountUuid}
 			<SkinViewer3D
@@ -46,7 +49,7 @@
 				width={220}
 				height={320}
 				zoom={0.9}
-				skinUrl={skinError ? '/skins/steve.png' : (activeSkin?.url ?? '/skins/steve.png')}
+				skinUrl={skinError || !activeSkin?.url ? fallbackSkin(username).url : activeSkin.url}
 				model={!skinError && activeSkin?.variant === 'SLIM' ? 'slim' : 'default'}
 				capeUrl={activeCape?.url ?? null}
 				onSkinError={() => (skinError = true)}
@@ -64,10 +67,7 @@
 {/if}
 {#if skinError}
 	<p class="skin-error" role="status">
-		{tr(
-			'No se pudo cargar la skin. Se muestra Steve.',
-			'The skin could not be loaded. Showing Steve.'
-		)}
+		{tr('Se muestra la apariencia local.', 'Showing a local outfit.')}
 	</p>
 {/if}
 
@@ -105,10 +105,6 @@
 	.character-figure :global(canvas),
 	.character-figure :global(.pixel-person) {
 		filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.45));
-	}
-	.account-offline :global(canvas),
-	.account-offline :global(.pixel-person) {
-		filter: grayscale(1) drop-shadow(0 14px 28px rgba(0, 0, 0, 0.45));
 	}
 	.no-account-orb {
 		display: grid;

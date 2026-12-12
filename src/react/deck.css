@@ -70,12 +70,6 @@ html .app-shell {
 	padding: 4px 10px;
 	font-size: 12px;
 }
-.deck-account i {
-	width: 16px;
-	height: 16px;
-	background: url('/skins/steve.png') -16px -16px/128px 128px;
-	image-rendering: pixelated;
-}
 .app-shell .titlebar-btn,
 .app-shell .titlebar-search {
 	border-radius: 3px;

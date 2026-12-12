@@ -485,6 +485,128 @@ pub async fn get_character_profile(account_uuid: String) -> Result<MojangProfile
     }
 }
 
+// Índices compartidos con el selector de personajes. Ninguna ruta la aporta la UI.
+const PLAYER_TEXTURES: [&str; 8] = [
+    "slim/alex",
+    "slim/ari",
+    "wide/efe",
+    "wide/kai",
+    "slim/makena",
+    "wide/noor",
+    "slim/sunny",
+    "wide/zuri",
+];
+type PlayerTextures = [Option<String>; PLAYER_TEXTURES.len()];
+
+fn jar_texture<R: std::io::Read + std::io::Seek>(
+    archive: &mut zip::ZipArchive<R>,
+    path: &str,
+) -> Option<String> {
+    use std::io::Read;
+    const LIMIT: u64 = 64 * 1024;
+    let entry = archive.by_name(path).ok()?;
+    if !entry.is_file() || entry.size() > LIMIT || entry.compressed_size() > LIMIT {
+        return None;
+    }
+    let mut bytes = Vec::new();
+    entry.take(LIMIT + 1).read_to_end(&mut bytes).ok()?;
+    if bytes.len() > LIMIT as usize
+        || !valid_png(&bytes, false)
+        || bytes[20..24] != 64u32.to_be_bytes()
+        || !bytes.ends_with(b"\0\0\0\0IEND\xae\x42\x60\x82")
+    {
+        return None;
+    }
+    Some(format!(
+        "data:image/png;base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(bytes)
+    ))
+}
+
+// Los clientes Vanilla de todas las instancias viven en shared/versions/<id>/<id>.jar.
+// Preferir las versiones recientes y leer los ocho PNG en una sola apertura del JAR.
+fn installed_player_textures(versions: &std::path::Path) -> PlayerTextures {
+    let mut skins = PlayerTextures::default();
+    if !versions.symlink_metadata().is_ok_and(|m| m.is_dir()) {
+        return skins;
+    }
+    let Ok(entries) = std::fs::read_dir(versions) else {
+        return skins;
+    };
+    let mut jars = entries
+        .flatten()
+        .take(2048)
+        .filter_map(|entry| {
+            if !entry.file_type().ok()?.is_dir() {
+                return None;
+            }
+            let id = entry.file_name().into_string().ok()?;
+            let jar = entry.path().join(format!("{id}.jar"));
+            let meta = jar.symlink_metadata().ok()?;
+            if !meta.is_file() || meta.len() > 128 * 1024 * 1024 {
+                return None;
+            }
+            let version: Vec<u32> = id
+                .split('.')
+                .map_while(|part| part.parse().ok())
+                .take(3)
+                .collect();
+            Some((version, meta.modified().unwrap_or(UNIX_EPOCH), jar))
+        })
+        .collect::<Vec<_>>();
+    jars.sort_unstable();
+    for (_, _, jar) in jars.into_iter().rev().take(16) {
+        let Ok(file) = std::fs::File::open(jar) else {
+            continue;
+        };
+        let Ok(mut archive) = zip::ZipArchive::new(std::io::BufReader::new(file)) else {
+            continue;
+        };
+        for (slot, name) in skins.iter_mut().zip(PLAYER_TEXTURES) {
+            if slot.is_none() {
+                let path = format!("assets/minecraft/textures/entity/player/{name}.png");
+                *slot = jar_texture(&mut archive, &path);
+            }
+        }
+        if skins.iter().all(Option::is_some) {
+            break;
+        }
+        if skins[0].is_none() {
+            skins[0] = jar_texture(&mut archive, "assets/minecraft/textures/entity/alex.png");
+        }
+    }
+    skins
+}
+
+/// Solo lectura local. El caché en memoria también limita las búsquedas si aún no se instaló el juego.
+#[command]
+pub async fn get_bundled_player_skin(index: u8) -> Option<String> {
+    use std::time::Instant;
+    static CACHE: std::sync::Mutex<Option<(Instant, PlayerTextures)>> = std::sync::Mutex::new(None);
+    let slot = usize::from(index);
+    if slot >= PLAYER_TEXTURES.len() {
+        return None;
+    }
+    tokio::task::spawn_blocking(move || {
+        let mut cache = CACHE.lock().ok()?;
+        if let Some((checked, skins)) = &*cache {
+            if skins[slot].is_some() || checked.elapsed() < Duration::from_secs(30) {
+                return skins[slot].clone();
+            }
+        }
+        let versions = crate::core::PathManager::get()
+            .get_shared_dir()
+            .join("versions");
+        let skins = installed_player_textures(&versions);
+        let skin = skins[slot].clone();
+        *cache = Some((Instant::now(), skins));
+        skin
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
 /// Mojang devuelve las texturas como `http://textures.minecraft.net/...`. La
 /// CSP de producción solo permite imágenes por https, así que sin esto el
 /// visor 3D y las miniaturas de capas no cargan. El host sirve https igual.
@@ -498,6 +620,40 @@ fn https_url(url: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bundled_skins_only_load_the_expected_bounded_png_entries() {
+        use std::io::Write;
+        let versions = std::env::temp_dir().join(format!("tfl-skins-{}", uuid::Uuid::new_v4()));
+        assert!(
+            installed_player_textures(&versions)
+                .iter()
+                .all(Option::is_none)
+        );
+        let dir = versions.join("1.21.4");
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut jar = zip::ZipWriter::new(std::fs::File::create(dir.join("1.21.4.jar")).unwrap());
+        let png = include_bytes!("../../../static/skins/steve.png");
+        for (name, bytes) in [
+            ("slim/alex", png.as_slice()),
+            ("wide/kai", b"invalid PNG".as_slice()),
+            ("slim/sunny", &[0u8; 65537][..]),
+            ("wide/zuri", png.as_slice()),
+        ] {
+            jar.start_file(
+                format!("assets/minecraft/textures/entity/player/{name}.png"),
+                zip::write::SimpleFileOptions::default(),
+            )
+            .unwrap();
+            jar.write_all(bytes).unwrap();
+        }
+        drop(jar.finish().unwrap());
+        let skins = installed_player_textures(&versions);
+        std::fs::remove_dir_all(&versions).unwrap();
+        assert_eq!(skins.iter().flatten().count(), 2);
+        assert!(valid_data_png(skins[0].as_deref().unwrap(), false));
+        assert_eq!(skins[0], skins[7]);
+    }
 
     #[test]
     fn texturas_de_mojang_pasan_a_https() {

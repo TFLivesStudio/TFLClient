@@ -42,7 +42,7 @@ test('greeting blends poses, completes and hover acknowledgement has a long cool
 	for (let i = 0; i < 100; i++) c.step(1 / 24, true, false, false);
 	assert.equal(c.greeting, false);
 	assert.ok(
-		c.pose.rightArmX > -0.04 && c.pose.rightArmX < -0.01,
+		Math.abs(c.pose.rightArmX) < 0.15 && c.pose.chest > 0,
 		'returns to the relaxed breathing pose'
 	);
 	c.hover();
@@ -69,24 +69,36 @@ test('no equipped cape and reduced motion perform zero cape physics', () => {
 test('cape is an inertial damped spring, bounded under rapid drag and settles after release', () => {
 	for (const fps of [15, 24, 60]) {
 		const c = new CharacterController();
+		const resting = new CharacterController();
 		for (let i = 0; i < fps; i++) {
+			resting.step(1 / fps, true, true, true);
 			c.yaw += 0.1;
 			c.step(1 / fps, true, true, true);
 		}
 		assert.ok(c.cape.pitch.value > 0.19);
 		assert.ok(c.cape.roll.value < 0);
 		c.look(0, 0); // Explicit neutral tracking isolates spring settling from autonomous glances.
-		for (let i = 0; i < fps * 10; i++) c.step(1 / fps, true, true, true);
-		assert.ok(Math.abs(c.cape.roll.value) < 0.001);
+		resting.look(0, 0);
+		for (let i = 0; i < fps * 10; i++) {
+			c.step(1 / fps, true, true, true);
+			resting.step(1 / fps, true, true, true);
+		}
+		assert.ok(
+			Math.abs(c.cape.roll.value + c.pose.bodyY * 0.4) < 0.006,
+			'only the residual shoulder sway remains'
+		);
 		assert.ok(c.cape.pitch.value >= 0.13 && c.cape.pitch.value <= 0.65);
-		assert.ok(Math.abs(c.cape.pitch.velocity) < 0.01);
+		assert.ok(
+			Math.abs(c.cape.pitch.velocity - resting.cape.pitch.velocity) < 0.001,
+			'drag settles back into the breathing cycle'
+		);
 	}
 	const s = { value: 0.2, velocity: 100 };
 	stepSpring(s, 50, 100, 0.13, 0.65);
 	assert.ok(s.value >= 0.13 && s.value <= 0.65);
 });
 
-test('idle breath uses rigid torso and shoulders, with quiet alternating glances and no body bob', () => {
+test('idle breath moves torso and shoulders, with quiet alternating glances and no body bob', () => {
 	const c = new CharacterController();
 	let minHead = 0,
 		maxHead = 0,
@@ -101,13 +113,13 @@ test('idle breath uses rigid torso and shoulders, with quiet alternating glances
 		if (Math.abs(p.headY) > 0.05) moving++;
 		else still++;
 		assert.equal(p.lift, 0, 'idle never moves the whole body up/down');
-		assert.ok(Math.abs(p.headY) <= 0.27 && Math.abs(p.bodyY) <= 0.013);
+		assert.ok(Math.abs(p.headY) <= 0.3 && Math.abs(p.bodyY) <= 0.11);
 		assert.equal(p.leftLegX, 0);
 		assert.equal(p.rightLegX, 0);
 	}
 	assert.ok(minHead < -0.2 && maxHead > 0.2, 'looks to both sides');
 	assert.ok(still > moving * 2, 'natural pauses dominate movement');
-	assert.ok(torso > 0.005 && torso < 0.008, 'small orientation-only breath');
+	assert.ok(torso > 0.016 && torso < 0.02, 'gentle forward lean');
 	assert.deepEqual(idleGlance(0), { yaw: 0, anticipation: 0 });
 });
 
@@ -134,7 +146,7 @@ test('pointer tracking and launch gestures outrank autonomous idle and resume sm
 	assert.ok(Math.abs(c.pose.headY) < 0.27, 'resume is delta-bounded and blended');
 });
 
-test('classic/slim use the original six joints, rigid geometry and original skin layers', () => {
+test('classic/slim use the original six joints, grounded feet and original skin layers', () => {
 	for (const model of ['default', 'slim']) {
 		const playerObject = new PlayerObject();
 		playerObject.skin.modelType = model;
@@ -151,17 +163,39 @@ test('classic/slim use the original six joints, rigid geometry and original skin
 			})
 		);
 		const c = new CharacterController();
+		let maxRise = 0,
+			minRise = 1;
 		for (let i = 0; i < 1200; i++) {
 			c.step(1 / 60, true, true, true);
 			applyCharacterPose({ playerObject, playerWrapper }, c);
+			const { body, head, leftArm, rightArm } = playerObject.skin;
+			maxRise = Math.max(maxRise, head.position.y);
+			minRise = Math.min(minRise, head.position.y);
+			assert.ok(Math.abs(body.position.y - 6 * body.scale.y + 12) < 1e-6, 'hips stay anchored');
+			assert.ok(
+				Math.abs(head.position.y - body.position.y - 6 * body.scale.y) < 1e-6,
+				'neck follows chest'
+			);
+			assert.ok(
+				Math.abs((leftArm.position.y + rightArm.position.y) / 2 + 2 - head.position.y) < 1e-6
+			);
+			assert.ok(body.scale.y >= 1 && body.scale.y <= 1.045);
+			assert.equal(playerObject.skin.leftLeg.position.y, -12);
+			assert.equal(playerObject.skin.rightLeg.position.y, -12);
 		}
+		assert.ok(maxRise - minRise > 0.48, 'visible inhale and release');
+		c.step(0, false, false, false);
+		applyCharacterPose({ playerObject, playerWrapper }, c);
 		assert.deepEqual(
 			playerObject.skin.children.map((part) => part.name),
 			['head', 'body', 'rightArm', 'leftArm', 'rightLeg', 'leftLeg']
 		);
 		for (const { part, position, scale, geometry, children } of original) {
-			assert.deepEqual(part.position.toArray(), position, 'original joint pivot');
-			assert.deepEqual(part.scale.toArray(), scale, 'no chest or limb scaling');
+			assert.ok(
+				part.position.toArray().every((n, i) => n === position[i]),
+				'restores joint pivot at rest'
+			);
+			assert.deepEqual(part.scale.toArray(), scale, 'no lasting scaling');
 			assert.equal(part.geometry, geometry, 'mesh geometry is untouched');
 			assert.deepEqual(part.children, children, 'no replacement skeleton');
 		}

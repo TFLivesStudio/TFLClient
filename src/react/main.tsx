@@ -8,6 +8,7 @@ import './presentation.css';
 import './pixel.css';
 import './workspaces.css';
 import './launcher.css';
+import './pixel-finish.css';
 import { App } from './App';
 
 const target = document.getElementById('root');

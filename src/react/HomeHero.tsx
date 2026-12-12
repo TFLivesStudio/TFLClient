@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
-import { ArrowUpRight, Globe2, Zap, Plus } from 'lucide-react';
+import { useState } from 'react';
+import { Boxes, Globe2, Zap, Plus } from 'lucide-react';
 import { useStore } from 'zustand';
-import { getCharacterProfile } from '$lib/api';
+import { useCharacter } from './useCharacter';
 import CharacterPanel from '$lib/components/home/CharacterPanel.svelte';
 import { tr } from '$lib/i18n/experience';
 import { appState } from '$lib/state/state.svelte';
@@ -11,7 +11,7 @@ import { instanceDisplayName } from '$lib/selection-identity';
 import { selectInstance } from '$lib/state/instanceState.svelte';
 import { directory } from './serverDirectory';
 import { InstancePicker } from './InstancePicker';
-import type { FavoriteServer, MojangProfile } from '$lib/types/types';
+import type { FavoriteServer } from '$lib/types/types';
 import { LegacyView } from './LegacyView';
 import { projectLegacyState } from './legacy.svelte';
 import { LaunchControl } from './LaunchControl';
@@ -35,26 +35,13 @@ export function HomeHero({
 }) {
 	const { user, games } = useStore(lobby, (s) => s.value);
 	const [chosen, choose] = useState('');
-	const [profile, setProfile] = useState<MojangProfile | null>(null);
+	const profile = useCharacter(user);
 	const quick = servers.slice(0, 4).map(({ address, name }) => ({ address, name }));
 	for (const [name, address] of directory) {
 		if (quick.length >= 4) break;
 		if (!quick.some((s) => s.address === address)) quick.push({ name, address });
 	}
 	const game = games.find((i) => i.uuid === chosen) ?? games[0];
-	useEffect(() => {
-		let alive = true;
-		setProfile(null);
-		if (user && user.user_type !== 'Cracked')
-			void getCharacterProfile(user.uuid)
-				.then((p) => {
-					if (alive) setProfile(p);
-				})
-				.catch(() => {});
-		return () => {
-			alive = false;
-		};
-	}, [user?.uuid, user?.user_type]);
 	return (
 		<section className="deck-stage">
 			<div className="deck-sky">
@@ -65,6 +52,7 @@ export function HomeHero({
 						component={CharacterPanel}
 						props={{
 							accountUuid: user?.uuid ?? null,
+							username: user?.username,
 							showSkinShortcuts: false,
 							isPremium: user?.user_type !== 'Cracked' && !!user,
 							profile,
@@ -78,8 +66,8 @@ export function HomeHero({
 							<LaunchControl instance={game} featured />
 							<InstancePicker games={games} selected={game} onChange={choose} />
 							<button className="deck-game-details" onClick={() => selectInstance(game)}>
+								<Boxes size={15} aria-hidden="true" />
 								<span title={instanceDisplayName(game)}>{instanceDisplayName(game)}</span>
-								<ArrowUpRight size={12} aria-hidden="true" />
 							</button>
 						</>
 					) : (

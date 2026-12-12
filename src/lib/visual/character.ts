@@ -2,6 +2,9 @@
 import type { SkinViewer } from 'skinview3d';
 export type CharacterEvent = 'idle' | 'prepare' | 'launch' | 'success' | 'error';
 export interface CharacterPose {
+	chest: number;
+	shift: number;
+	headZ: number;
 	headX: number;
 	headY: number;
 	bodyX: number;
@@ -16,6 +19,9 @@ export interface CharacterPose {
 	lift: number;
 }
 const rest = (): CharacterPose => ({
+	chest: 0,
+	shift: 0,
+	headZ: 0,
 	headX: 0,
 	headY: 0,
 	bodyX: 0,
@@ -142,21 +148,29 @@ export class CharacterController {
 		Object.assign(p, rest());
 		p.headX = this.dragging ? 0 : this.headTargetX;
 		p.headY = this.dragging ? 0 : this.headTargetY;
-		// Lowest priority is a small rigid torso/shoulder breath, never whole-body
-		// bobbing or chest scaling. Interaction and launch poses own their joints.
-		const quiet = this.state === 'idle' && this.gesture <= 0 && !this.dragging;
-		if (quiet) {
-			const breath = Math.sin(t * 1.35 + Math.sin(t * 0.17) * 0.13);
-			p.bodyX = breath * 0.007;
-			p.leftArmX = -0.026 + breath * 0.007;
-			p.rightArmX = -0.026 + breath * 0.007;
-			p.leftArmZ += breath * 0.008;
-			p.rightArmZ -= breath * 0.008;
+		// A short inhale, longer release and a rest at the bottom. The shoulders
+		// follow the rib cage with a small delay, independent of the gaze.
+		if (this.state === 'idle' && this.gesture <= 0 && !this.dragging) {
+			const phase = (t * 0.234 + 0.035 * Math.sin(t * 0.64)) % 1;
+			const breath = phase < 0.39 ? smooth(phase / 0.39) : 1 - smooth((phase - 0.39) / 0.55);
+			const shoulders = 0.5 - 0.5 * Math.cos(phase * Math.PI * 2);
+			const settle = Math.sin(0.62 * t + 0.24 * Math.sin(0.94 * t));
+			const hands = Math.sin(t * 1.15 + 0.4);
+			p.chest = breath * (0.48 + 0.055 * Math.sin(t * 0.44));
+			p.shift = settle * 0.31;
+			p.bodyX = 0.006 - 0.024 * breath;
+			p.bodyZ = -0.018 * settle;
+			p.bodyY = 0.035 * Math.sin(0.62 * t - 0.6);
+			p.leftArmX = -0.048 + 0.053 * hands - 0.044 * shoulders;
+			p.rightArmX = -0.048 - 0.053 * hands - 0.044 * shoulders;
+			p.leftArmZ = 0.066 + 0.054 * shoulders + 0.016 * settle;
+			p.rightArmZ = -0.066 - 0.054 * shoulders + 0.016 * settle;
 			if (!this.tracking) {
 				const glance = idleGlance(t);
-				p.headY = glance.yaw;
-				p.headX = breath * 0.004 + glance.anticipation;
-				p.bodyY = glance.yaw * 0.045;
+				p.headY = glance.yaw + 0.028 * Math.sin(0.87 * t);
+				p.headX = 0.042 - 0.05 * breath + glance.anticipation + 0.016 * Math.sin(0.75 * t);
+				p.headZ = 0.027 * Math.sin(0.62 * t - 0.8) - 0.08 * glance.yaw;
+				p.bodyY += glance.yaw * 0.26;
 			}
 		}
 		if (this.state === 'prepare' || this.state === 'launch') {
@@ -189,7 +203,7 @@ export class CharacterController {
 		}
 		this.cape ??= { pitch: { value: 0.19, velocity: 0 }, roll: { value: 0, velocity: 0 } };
 		const yawSpeed = dt > 0 ? clamp((this.yaw - this.previousYaw) / dt, -12, 12) : 0;
-		const liftSpeed = dt > 0 ? (this.pose.lift - this.previousLift) / dt : 0;
+		const liftSpeed = dt > 0 ? (this.pose.lift + this.pose.chest - this.previousLift) / dt : 0;
 		const acceleration = dt > 0 ? clamp((liftSpeed - this.verticalSpeed) / dt, -8, 8) : 0;
 		const amplitude = full ? 1 : 0.45;
 		const strideForce = Math.abs(this.pose.leftLegX) * 0.28;
@@ -205,14 +219,14 @@ export class CharacterController {
 		stepSpring(this.cape.roll, roll, dt, -0.2, 0.2);
 		this.capeSteps++;
 		this.previousYaw = this.yaw;
-		this.previousLift = this.pose.lift;
+		this.previousLift = this.pose.lift + this.pose.chest;
 		this.verticalSpeed = liftSpeed;
 		return this.pose;
 	}
 }
 
-/** Apply only rotations at the library's original rigid joints. Body-part
- * positions, scales, geometry, outer layers and classic/slim pivots stay intact. */
+/** Anchor the lower edge of the tunic to the hips. Arms and head follow
+ * the rotated shoulder line. Legs and the mesh's inner/outer UVs stay fixed. */
 export function applyCharacterPose(
 	current: Pick<SkinViewer, 'playerObject' | 'playerWrapper'>,
 	controller: CharacterController
@@ -220,10 +234,21 @@ export function applyCharacterPose(
 	const p = controller.pose,
 		player = current.playerObject,
 		skin = player.skin;
-	skin.head.rotation.set(p.headX, p.headY, 0);
+	const topX = p.shift - 12 * p.bodyZ,
+		topZ = 12 * p.bodyX;
+	skin.body.scale.y = 1 + p.chest / 12;
+	skin.body.position.set(topX / 2, -6 + p.chest / 2, topZ / 2);
+	skin.head.position.set(topX, p.chest, topZ);
+	skin.head.rotation.set(p.headX, p.headY, p.headZ);
+	const dx = 5 * Math.cos(p.bodyY),
+		dz = 5 * Math.sin(p.bodyY);
+	skin.leftArm.position.set(topX + dx, -2 + p.chest + 5 * p.bodyZ, topZ - dz);
+	skin.rightArm.position.set(topX - dx, -2 + p.chest - 5 * p.bodyZ, topZ + dz);
+	player.cape.position.set(topX, 8 + p.chest, -2 + topZ);
+	player.cape.rotation.y = p.bodyY;
 	skin.body.rotation.set(p.bodyX, p.bodyY, p.bodyZ);
-	skin.leftArm.rotation.set(p.leftArmX, 0, p.leftArmZ);
-	skin.rightArm.rotation.set(p.rightArmX, 0, p.rightArmZ);
+	skin.leftArm.rotation.set(p.leftArmX, p.bodyY, p.leftArmZ);
+	skin.rightArm.rotation.set(p.rightArmX, p.bodyY, p.rightArmZ);
 	skin.leftLeg.rotation.x = p.leftLegX;
 	skin.rightLeg.rotation.x = p.rightLegX;
 	player.position.y = p.lift;

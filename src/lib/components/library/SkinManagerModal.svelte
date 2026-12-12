@@ -2,12 +2,16 @@
 	import StudioAccounts from '$lib/components/refresh/StudioAccounts.svelte';
 	import { vr } from '$lib/i18n/refresh';
 	import { tr } from '$lib/i18n/experience';
-
 	import { modalFocus } from '$lib/visual/modalFocus';
-	import { onMount } from 'svelte';
+	import {
+		fallbackSkin,
+		resolveOfflineSkin,
+		characterProfile,
+		type PlayerSkin
+	} from '$lib/visual/offlineSkin';
+	import { untrack } from 'svelte';
 	import {
 		getMojangProfile,
-		getCharacterProfile,
 		setSkinFromFile,
 		resetSkin,
 		setActiveCape,
@@ -18,300 +22,429 @@
 	import { t } from '$lib/i18n/index.svelte';
 	import { SkinViewer3D } from '$lib/components/ui';
 	import type { MojangProfile } from '$lib/types/types';
-	import { X, Upload, RotateCcw, Loader2, Ban } from 'lucide-svelte';
+	import { X, Upload, RotateCcw, Loader2, Ban, Plus, Check, UserRound } from 'lucide-svelte';
 
 	let { onClose, workspace = false }: { onClose: () => void; workspace?: boolean } = $props();
-
-	let loadedProfile = $state<{ uuid: string; profile: MojangProfile } | null>(null);
-	const profile = $derived(
-		loadedProfile?.uuid === appState.currentUser?.uuid ? (loadedProfile?.profile ?? null) : null
-	);
+	type Preview = PlayerSkin & { name: string };
+	const user = $derived(appState.currentUser);
+	const accountKey = $derived(user ? [user.uuid, user.username, user.user_type].join('|') : '');
+	const fallback = $derived(fallbackSkin(user?.username ?? ''));
+	let profile = $state.raw<MojangProfile | null>(null);
+	let offline = $state.raw<PlayerSkin | null>(null);
 	let editableUuid = $state<string | null>(null);
-	const canEdit = $derived(!!editableUuid && editableUuid === appState.currentUser?.uuid);
+	const canEdit = $derived(!!editableUuid && editableUuid === user?.uuid);
 	let requestSequence = 0;
 	let loading = $state(true);
-	let error = $state<string | null>(null);
-	let busy = $state<string | null>(null);
-	let tab = $state<'skin' | 'cape'>('skin');
-	let variant = $state<'classic' | 'slim'>('classic');
+	let error = $state('');
+	let busy = $state(false);
+	let tab = $state<'skin' | 'cape' | 'accounts'>('skin');
+	let selectedModel = $state<PlayerSkin['model'] | null>(null);
+	let selectedCape = $state<string | null | undefined>();
+	let brokenUrl = $state('');
+	let local = $state.raw<Preview | null>(null);
+	let showLocal = $state(false);
+	let dragging = $state(false);
+	let fileInput = $state<HTMLInputElement>();
 
-	// Visor 3D a cuerpo completo (pedido del cliente, "que se vea en 3D") —
-	// skinview3d es la misma librería que usan NameMC y similares: gratis,
-	// MIT, sin cuenta ni suscripción, corre entero en el cliente (three.js),
-	// no depende de ningún servicio externo más que la URL de la textura.
-	// El ciclo de vida del canvas/viewer (crear, cargar textura, dispose) ya
-	// no vive acá — está centralizado en `SkinViewer3D` (Entrega C, sección
-	// 1 del encargo), que WelcomeState.svelte también usa. Conserva el zoom
-	// del modal (0.85); la orientación sólo cambia por interacción explícita.
-	let skinLoadError = $state(false);
+	const activeSkin = $derived(profile?.skins.find((s) => s.state === 'ACTIVE'));
+	const activeCape = $derived(profile?.capes.find((c) => c.state === 'ACTIVE'));
+	const current = $derived<PlayerSkin>(
+		offline ??
+			(activeSkin
+				? { url: activeSkin.url, model: activeSkin.variant === 'SLIM' ? 'slim' : 'default' }
+				: fallback)
+	);
+	const preview = $derived(showLocal && local ? local : current);
+	const texture = $derived(brokenUrl === preview.url ? fallback : preview);
+	const model = $derived(selectedModel ?? texture.model);
+	const cape = $derived(
+		selectedCape === undefined ? activeCape : profile?.capes.find((c) => c.id === selectedCape)
+	);
+	const capeChanged = $derived(cape?.id !== activeCape?.id);
 
-	// Subir skin usa el diálogo nativo de archivos, mismo riesgo conocido que
-	// ícono/wallpaper propio (ver InstanceIconPicker.svelte) — mismo gate.
-	const activeSkin = $derived(profile?.skins.find((s) => s.state === 'ACTIVE') ?? null);
-	const activeCape = $derived(profile?.capes.find((c) => c.state === 'ACTIVE') ?? null);
-
-	// Reintentar con otra textura (subir/restaurar/cambiar de cuenta) no debe
-	// quedar pegado en un error de carga previo.
-	$effect(() => {
-		void activeSkin?.url;
-		skinLoadError = false;
-	});
-
+	// A cosmetic lookup never renews a session. Official controls require an explicit request.
 	async function load(authorize = false) {
-		const account = appState.currentUser;
+		const account = user;
 		const sequence = ++requestSequence;
-		loadedProfile = null;
-		editableUuid = null;
-		if (!account) {
-			loading = false;
-			error = null;
-			return;
-		}
-		loading = true;
-		error = null;
+		error = '';
+		loading = !!account;
+		if (!account) return;
 		try {
-			const cosmetic = await getCharacterProfile(account.uuid);
-			if (sequence !== requestSequence || account.uuid !== appState.currentUser?.uuid) return;
-			loadedProfile = { uuid: account.uuid, profile: cosmetic };
-			// Merely viewing a cached character must never renew authentication.
-			// Access to owned skins/capes is requested explicitly by the user.
-			if (authorize && account.user_type === 'Microsoft') {
-				const owned = await getMojangProfile();
-				if (sequence !== requestSequence || account.uuid !== appState.currentUser?.uuid) return;
-				loadedProfile = { uuid: account.uuid, profile: owned };
-				editableUuid = account.uuid;
+			if (account.user_type === 'Cracked') {
+				const result = await resolveOfflineSkin(account.username, account.uuid);
+				if (sequence !== requestSequence) return;
+				offline = result;
+				profile = { skins: [], capes: result.capes ?? [] };
+			} else {
+				const owned = authorize && account.user_type === 'Microsoft';
+				const result = owned
+					? await getMojangProfile()
+					: await characterProfile(account.username, account.uuid);
+				if (sequence !== requestSequence || account.uuid !== user?.uuid) return;
+				profile = result;
+				if (owned) editableUuid = account.uuid;
 			}
-			const current = loadedProfile.profile.skins.find((s) => s.state === 'ACTIVE');
-			if (current) variant = current.variant.toLowerCase() as 'classic' | 'slim';
+			selectedCape = undefined;
+			brokenUrl = '';
 		} catch (e) {
 			if (sequence === requestSequence) error = String(e);
 		} finally {
 			if (sequence === requestSequence) loading = false;
 		}
 	}
-	onMount(() => {
-		void load();
+
+	$effect(() => {
+		void accountKey;
+		untrack(() => {
+			editableUuid = null;
+			profile = null;
+			offline = null;
+			local = null;
+			busy = false;
+			restorePreview();
+			brokenUrl = '';
+			if (!user) tab = 'accounts';
+			void load();
+		});
 		return () => {
 			requestSequence++;
 		};
 	});
 
-	async function uploadSkin() {
-		if (!canEdit) return;
-		const accountUuid = appState.currentUser?.uuid;
-		const path = await pickImageFile();
-		if (!path || accountUuid !== appState.currentUser?.uuid) return;
-		busy = 'upload';
-		error = null;
+	function restorePreview() {
+		selectedModel = null;
+		selectedCape = undefined;
+		showLocal = false;
+		error = '';
+	}
+
+	// Keep preview data in memory only. A preview can never be uploaded implicitly.
+	async function previewPng(file?: File) {
+		if (!file || busy || loading) return;
+		const sequence = requestSequence;
+		busy = true;
+		error = '';
 		try {
-			await setSkinFromFile(path, variant);
-			await load(true);
-		} catch (e) {
-			error = String(e);
+			if (file.size > 1024 * 1024 || !/\.png$/i.test(file.name)) throw new Error();
+			const header = new DataView(await file.slice(0, 24).arrayBuffer());
+			if (
+				header.getUint32(0) !== 0x89504e47 ||
+				header.getUint32(4) !== 0x0d0a1a0a ||
+				header.getUint32(12) !== 0x49484452 ||
+				header.getUint32(16) !== 64 ||
+				![32, 64].includes(header.getUint32(20))
+			)
+				throw new Error();
+			const reader = new FileReader();
+			const url = await new Promise<string>((resolve, reject) => {
+				reader.onload = () => resolve(String(reader.result));
+				reader.onerror = reject;
+				reader.readAsDataURL(file.slice(0, file.size, 'image/png'));
+			});
+			const image = new Image();
+			image.src = url;
+			await image.decode();
+			if (sequence !== requestSequence) return;
+			local = { url, name: file.name, model: image.naturalHeight === 32 ? 'default' : model };
+			selectedModel = null;
+			showLocal = true;
+			brokenUrl = '';
+		} catch {
+			if (sequence === requestSequence)
+				error = tr(
+					'Elige una skin PNG de 64 × 64 o 64 × 32, de hasta 1 MB.',
+					'Choose a 64 × 64 or 64 × 32 PNG skin, up to 1 MB.'
+				);
 		} finally {
-			busy = null;
+			if (sequence === requestSequence) busy = false;
 		}
 	}
 
-	async function doResetSkin() {
-		if (!canEdit) return;
-		busy = 'reset';
-		error = null;
+	async function apply(kind: 'upload' | 'reset' | 'cape') {
+		if (!canEdit || busy || loading) return;
+		const uuid = editableUuid;
+		const sequence = requestSequence;
+		const valid = () => user?.uuid === uuid && editableUuid === uuid;
+		busy = true;
+		error = '';
 		try {
-			await resetSkin();
+			if (kind === 'upload') {
+				const path = await pickImageFile();
+				if (!path || !valid() || sequence !== requestSequence) return;
+				await setSkinFromFile(path, model === 'slim' ? 'slim' : 'classic');
+			} else if (kind === 'reset') {
+				await resetSkin();
+			} else if (cape) {
+				await setActiveCape(cape.id);
+			} else {
+				await hideCape();
+			}
+			if (!valid() || sequence !== requestSequence) {
+				window.dispatchEvent(new Event('tfl:skin-changed'));
+				return;
+			}
+			if (kind !== 'cape') restorePreview();
 			await load(true);
+			window.dispatchEvent(new Event('tfl:skin-changed'));
 		} catch (e) {
-			error = String(e);
+			if (valid()) error = String(e);
 		} finally {
-			busy = null;
-		}
-	}
-
-	async function chooseCape(capeId: string) {
-		if (!canEdit) return;
-		busy = capeId;
-		error = null;
-		try {
-			await setActiveCape(capeId);
-			await load(true);
-		} catch (e) {
-			error = String(e);
-		} finally {
-			busy = null;
-		}
-	}
-
-	async function removeCape() {
-		if (!canEdit) return;
-		busy = 'none';
-		error = null;
-		try {
-			await hideCape();
-			await load(true);
-		} catch (e) {
-			error = String(e);
-		} finally {
-			busy = null;
+			if (valid()) busy = false;
 		}
 	}
 </script>
 
-<svelte:window onkeydown={(e) => !workspace && e.key === 'Escape' && onClose()} />
+{#snippet figure(skin: PlayerSkin, back = false, capeUrl = '')}
+	<!-- Small inventory cards use the texture atlas directly, keeping a single WebGL viewer. -->
+	<span
+		class="miniature"
+		class:back
+		class:slim={skin.model === 'slim'}
+		style:--atlas={`url("${skin.url}")`}
+		aria-hidden="true"
+	>
+		<i class="head"></i><i class="body"></i><i class="arm left"></i><i class="arm right"></i><i
+			class="leg left"
+		></i><i class="leg right"></i>
+		{#if capeUrl}<i class="cape" style:background-image={`url("${capeUrl}")`}></i>{/if}
+	</span>
+{/snippet}
 
 {#snippet content()}
-	<div class="panel-header">
-		<h2>{vr('studio')}</h2>
-		{#if !workspace}<button
+	<div class="studio-head">
+		<div class="switcher" role="group" aria-label={vr('studio')}>
+			<button
 				type="button"
-				class="close-btn"
-				onclick={onClose}
-				aria-label={t('settings.close')}
+				aria-pressed={tab === 'skin'}
+				disabled={busy || !user}
+				onclick={() => (tab = 'skin')}>Skins</button
 			>
-				<X size={16} />
-			</button>{/if}
-	</div>
-
-	<div class="studio-layout">
-		<div class="viewer-row">
-			<div
-				class="viewer-wrap"
-				class:account-offline={appState.currentUser?.user_type === 'Cracked'}
+			<button
+				type="button"
+				aria-pressed={tab === 'cape'}
+				disabled={busy || !user}
+				onclick={() => (tab = 'cape')}>{tr('Capas', 'Capes')}</button
 			>
-				{#if appState.currentUser}
-					{#key appState.currentUser.uuid}
-						<SkinViewer3D
-							showControls={false}
-							width={280}
-							height={360}
-							zoom={0.85}
-							skinUrl={skinLoadError ? '/skins/steve.png' : (activeSkin?.url ?? '/skins/steve.png')}
-							model={!skinLoadError && activeSkin?.variant === 'SLIM' ? 'slim' : 'default'}
-							capeUrl={activeCape?.url ?? null}
-							onSkinError={() => (skinLoadError = true)}
-						/>
-					{/key}
-				{/if}
-				{#if loading}
-					<div class="viewer-loading"><Loader2 size={20} class="spin" /></div>
-				{/if}
-			</div>
-			{#if skinLoadError}
-				<p class="hint viewer-hint error">{t('skinManager.skinLoadError')}</p>
+			<button
+				type="button"
+				aria-pressed={tab === 'accounts'}
+				disabled={busy}
+				onclick={() => (tab = 'accounts')}
+				><UserRound size={14} />{tr('Cuentas', 'Accounts')}</button
+			>
+		</div>
+		<div class="studio-heading">
+			<h2>
+				{tab === 'skin'
+					? tr('Mis skins', 'My skins')
+					: tab === 'cape'
+						? tr('Mis capas', 'My capes')
+						: vr('account')}
+			</h2>
+			{#if !workspace}
+				<button class="tool" type="button" onclick={onClose} aria-label={t('settings.close')}
+					><X size={16} /></button
+				>
 			{/if}
 		</div>
+	</div>
 
-		<div class="studio-controls">
-			<h3 class="studio-title">{tr('Skins y capas', 'Skins & capes')}</h3>
-			<StudioAccounts onChange={() => load()} />
-			{#if error}<p class="error" role="alert">{error}</p>{/if}
-			{#if !canEdit}
-				{#if appState.currentUser?.user_type === 'Microsoft'}<button
-						type="button"
-						class="action-btn"
-						disabled={loading}
-						onclick={() => load(true)}
-						>{tr('Administrar skin y capa oficiales', 'Manage official skin and cape')}</button
-					>{/if}
-			{:else}
-				<div class="tabs">
-					<button
-						type="button"
-						class="tab-btn"
-						class:active={tab === 'skin'}
-						onclick={() => (tab = 'skin')}
-					>
-						{t('skinManager.tabSkin')}
-					</button>
-					<button
-						type="button"
-						class="tab-btn"
-						class:active={tab === 'cape'}
-						onclick={() => (tab = 'cape')}
-					>
-						{t('skinManager.tabCape')}
-					</button>
-				</div>
-
-				{#if !loading}
-					{#if tab === 'skin'}
-						<div class="skin-controls">
-							<div class="variant-tabs">
-								<button
-									data-pixel-control
-									type="button"
-									class="variant-btn"
-									class:active={variant === 'classic'}
-									onclick={() => (variant = 'classic')}
-								>
-									{t('skinManager.variantClassic')}
-								</button>
-								<button
-									data-pixel-control
-									type="button"
-									class="variant-btn"
-									class:active={variant === 'slim'}
-									onclick={() => (variant = 'slim')}
-								>
-									{t('skinManager.variantSlim')}
-								</button>
-							</div>
-							<button
-								data-pixel-control="primary"
-								type="button"
-								class="action-btn primary"
-								disabled={busy === 'upload'}
-								onclick={uploadSkin}
-							>
-								{#if busy === 'upload'}<Loader2 size={14} class="spin" />{:else}<Upload
-										size={14}
-									/>{/if}
-								{t('skinManager.uploadSkin')}
-							</button>
-							<button
-								data-pixel-control
-								type="button"
-								class="action-btn"
-								disabled={busy === 'reset'}
-								onclick={doResetSkin}
-							>
-								{#if busy === 'reset'}<Loader2 size={14} class="spin" />{:else}<RotateCcw
-										size={14}
-									/>{/if}
-								{t('skinManager.resetSkin')}
-							</button>
-						</div>
-					{:else if profile && profile.capes.length === 0}
-						<p class="hint">{t('skinManager.noCapes')}</p>
-					{:else if profile}
-						<div class="cape-grid">
-							<button
-								type="button"
-								class="cape-swatch none"
-								class:active={!activeCape}
-								disabled={busy === 'none'}
-								onclick={removeCape}
-							>
-								{#if busy === 'none'}<Loader2 size={16} class="spin" />{:else}<Ban size={20} />{/if}
-								<span>{t('skinManager.noCape')}</span>
-							</button>
-							{#each profile.capes as cape (cape.id)}
-								<button
-									type="button"
-									class="cape-swatch"
-									class:active={cape.state === 'ACTIVE'}
-									disabled={busy === cape.id}
-									onclick={() => chooseCape(cape.id)}
-								>
-									{#if busy === cape.id}
-										<Loader2 size={16} class="spin" />
-									{:else}
-										<img src={cape.url} alt={cape.alias ?? ''} />
-									{/if}
-									<span>{cape.alias ?? '—'}</span>
-								</button>
-							{/each}
-						</div>
+	<div class="studio-body">
+		<div class="look">
+			<div class="stage">
+				<h3>
+					{showLocal ? tr('Vista previa', 'Preview') : tr('Mi apariencia', 'My current look')}
+				</h3>
+				{#if user}
+					{#key user.uuid}
+						<SkinViewer3D
+							showControls={false}
+							width={260}
+							height={258}
+							zoom={0.87}
+							skinUrl={texture.url}
+							{model}
+							capeUrl={cape?.url ?? null}
+							backView={tab === 'cape'}
+							onSkinError={() => (brokenUrl = preview.url)}
+						/>
+					{/key}
+				{:else}<UserRound size={64} strokeWidth={1} />{/if}
+				{#if loading || busy}<div class="loading"><Loader2 size={22} class="spin" /></div>{/if}
+			</div>
+			<div class="look-actions">
+				{#if tab === 'skin' && user}
+					<div class="switcher model" role="group" aria-label={tr('Modelo', 'Model')}>
+						<button
+							type="button"
+							title={t('skinManager.variantSlim')}
+							aria-pressed={model === 'slim'}
+							disabled={busy || loading}
+							onclick={() => (selectedModel = 'slim')}>Slim</button
+						>
+						<button
+							type="button"
+							title={t('skinManager.variantClassic')}
+							aria-pressed={model === 'default'}
+							disabled={busy || loading}
+							onclick={() => (selectedModel = 'default')}>{tr('Ancho', 'Wide')}</button
+						>
+					</div>
+				{/if}
+				{#if brokenUrl === preview.url}<p class="error">{t('skinManager.skinLoadError')}</p>{/if}
+				{#if showLocal && tab === 'skin'}
+					<p>
+						{tr(
+							'Vista previa local. La imagen se descarta al salir del estudio.',
+							'Local preview. The image is discarded when you leave the studio.'
+						)}
+					</p>
+				{/if}
+				{#if error}<p class="error" role="alert">{error}</p>{/if}
+				<div class="look-footer">
+					{#if tab !== 'accounts' && user?.user_type === 'Microsoft' && !canEdit}
+						<button
+							class="tool primary"
+							type="button"
+							disabled={busy || loading}
+							onclick={() => load(true)}
+							>{tr('Administrar skin y capa oficiales', 'Manage official skin and cape')}</button
+						>
+					{:else if tab === 'skin' && canEdit}
+						<button
+							class="tool"
+							type="button"
+							disabled={busy || loading}
+							onclick={() => apply('reset')}
+							><RotateCcw size={14} />{t('skinManager.resetSkin')}</button
+						>
+						<button
+							class="tool primary"
+							type="button"
+							disabled={busy || loading}
+							onclick={() => apply('upload')}
+							><Upload size={14} />{tr(
+								'Elegir archivo y subir skin',
+								'Choose file and upload skin'
+							)}</button
+						>
+					{:else if tab === 'cape' && canEdit}
+						<button
+							class="tool primary"
+							type="button"
+							disabled={busy || loading || !capeChanged}
+							onclick={() => apply('cape')}
+							><Check size={15} />{tr('Aplicar cambios', 'Apply changes')}</button
+						>
+					{:else if tab !== 'accounts' && user}
+						<button
+							class="tool"
+							type="button"
+							disabled={busy || loading || (!showLocal && model === current.model && !capeChanged)}
+							onclick={restorePreview}
+							><RotateCcw size={14} />{tr('Restaurar vista', 'Reset preview')}</button
+						>
 					{/if}
+				</div>
+			</div>
+		</div>
+
+		<div class="wardrobe">
+			{#if tab === 'accounts' || !user}
+				<StudioAccounts
+					onChange={async () => {
+						tab = 'skin';
+					}}
+				/>
+			{:else if tab === 'skin'}
+				<input
+					type="file"
+					accept="image/png,.png"
+					hidden
+					bind:this={fileInput}
+					onchange={(e) => {
+						void previewPng(e.currentTarget.files?.[0]);
+						e.currentTarget.value = '';
+					}}
+				/>
+				<div class="inventory">
+					<button
+						type="button"
+						class="item add"
+						class:dragging
+						disabled={busy || loading}
+						onclick={() => fileInput?.click()}
+						ondragover={(e) => {
+							e.preventDefault();
+							dragging = true;
+						}}
+						ondragleave={() => (dragging = false)}
+						ondrop={(e) => {
+							e.preventDefault();
+							dragging = false;
+							void previewPng(e.dataTransfer?.files[0]);
+						}}
+					>
+						<span class="plus"><Plus size={22} /></span>
+						<span>{tr('Probar un PNG', 'Preview a PNG')}</span>
+					</button>
+					<button
+						type="button"
+						class="item"
+						aria-pressed={!showLocal}
+						disabled={busy || loading}
+						onclick={() => {
+							showLocal = false;
+							selectedModel = null;
+						}}
+					>
+						{@render figure(brokenUrl === current.url ? fallback : current)}
+						<span>{user.username}</span>
+					</button>
+					{#if local}
+						<button
+							type="button"
+							class="item"
+							aria-pressed={showLocal}
+							title={local.name}
+							disabled={busy || loading}
+							onclick={() => {
+								showLocal = true;
+								selectedModel = null;
+							}}
+						>
+							{@render figure(local)}
+							<span>{local.name}</span>
+						</button>
+					{/if}
+				</div>
+			{:else}
+				<div class="inventory">
+					<button
+						type="button"
+						class="item"
+						aria-pressed={!cape}
+						disabled={busy || loading}
+						onclick={() => (selectedCape = null)}
+					>
+						<span>{t('skinManager.noCape')}</span>
+						<div class="empty-cape"><Ban size={36} /></div>
+					</button>
+					{#each profile?.capes ?? [] as option (option.id)}
+						<button
+							type="button"
+							class="item"
+							aria-pressed={cape?.id === option.id}
+							disabled={busy || loading}
+							onclick={() => (selectedCape = option.id)}
+						>
+							<span>{option.alias ?? t('skinManager.tabCape')}</span>
+							{@render figure(texture, true, option.url)}
+						</button>
+					{/each}
+				</div>
+				{#if !loading && !profile?.capes.length && (canEdit || user.user_type !== 'Microsoft')}
+					<p>{t('skinManager.noCapes')}</p>
 				{/if}
 			{/if}
 		</div>
@@ -319,24 +452,23 @@
 {/snippet}
 
 {#if workspace}
-	<section class="panel studio-refresh workspace-panel" aria-label={vr('studio')}>
+	<section class="studio-refresh workspace-panel character-studio" aria-label={vr('studio')}>
 		{@render content()}
 	</section>
 {:else}
 	<div
-		class="overlay"
-		onclick={onClose}
-		onkeydown={(e) => e.key === 'Escape' && onClose()}
-		role="button"
-		tabindex="-1"
+		class="studio-overlay"
+		role="presentation"
+		onclick={(e) => {
+			if (e.target === e.currentTarget) onClose();
+		}}
 	>
 		<div
-			class="panel studio-refresh"
-			onclick={(e) => e.stopPropagation()}
-			onkeydown={(e) => e.stopPropagation()}
+			class="character-studio"
 			role="dialog"
 			use:modalFocus={onClose}
 			aria-modal="true"
+			aria-label={vr('studio')}
 			tabindex="-1"
 		>
 			{@render content()}
@@ -345,346 +477,425 @@
 {/if}
 
 <style>
-	.account-offline :global(canvas),
-	.account-offline :global(.pixel-person) {
-		filter: grayscale(1);
-	}
-	.overlay {
+	.studio-overlay {
 		position: fixed;
 		inset: 0;
-		background: var(--bg-overlay);
-		display: flex;
-		align-items: center;
-		justify-content: center;
+		display: grid;
+		place-items: center;
 		z-index: 100;
+		background: var(--bg-overlay);
 	}
-
-	.panel {
-		width: min(480px, calc(100vw - 32px));
-		max-height: 78vh;
-		background: var(--bg-card);
+	.studio-overlay .character-studio {
+		width: min(1100px, calc(100vw - 36px));
+		height: min(680px, calc(100vh - 36px));
 		border: 1px solid var(--border);
 		border-radius: var(--border-radius-lg);
-		padding: 20px;
 		box-shadow: var(--shadow-lg);
-		display: flex;
-		flex-direction: column;
-		gap: 14px;
+	}
+	.character-studio,
+	.character-studio.studio-refresh.workspace-panel {
+		display: grid;
+		grid-template-rows: auto minmax(0, 1fr);
+		gap: 12px;
+		min-width: 0;
+		min-height: 0;
+		padding: clamp(12px, 1.6vw, 20px);
+		background: var(--surface-workspace);
+		color: var(--text-primary);
 		overflow: hidden;
 	}
-
-	.panel-header {
+	.studio-head,
+	.studio-body {
+		display: grid;
+		grid-template-columns: clamp(255px, 34vw, 420px) minmax(0, 1fr);
+		gap: clamp(12px, 1.8vw, 24px);
+		min-height: 0;
+	}
+	.studio-head {
+		align-items: center;
+	}
+	.studio-heading {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
 	}
-
-	.panel-header h2 {
-		font-size: var(--text-lg);
+	h2 {
+		font-size: 14px;
+		font-weight: 650;
+		margin: 0;
 	}
-
-	.close-btn {
+	.switcher,
+	.tool,
+	.switcher button,
+	.item {
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		width: 26px;
-		height: 26px;
+		gap: 6px;
 		border-radius: var(--border-radius-sm);
+		font-size: 12px;
+		color: var(--text-primary);
+		font-weight: 550;
+	}
+	.switcher {
+		width: fit-content;
+		padding: 4px;
+		gap: 3px;
+		border: 1px solid var(--border);
+		background: var(--bg-input);
+	}
+	.switcher button {
+		color: var(--text-secondary);
+		padding: 0 clamp(8px, 1vw, 15px);
+		height: 30px;
 		border: none;
 		background: transparent;
-		color: var(--text-muted);
-		cursor: pointer;
 	}
-
-	.tabs {
-		display: flex;
-		gap: 6px;
+	.switcher.model button {
+		padding: 0 10px;
+		height: 24px;
 	}
-
-	.tab-btn {
-		flex: 1;
-		padding: 8px;
-		border-radius: var(--border-radius-sm);
-		border: 1px solid var(--border);
-		background: var(--bg-input);
-		color: var(--text-secondary);
-		font-size: 0.8rem;
-		font-weight: 700;
-		cursor: pointer;
-	}
-
-	.tab-btn.active {
-		background: color-mix(in srgb, var(--accent) 14%, var(--bg-input));
-		border-color: var(--accent);
+	.switcher button:hover:not(:disabled),
+	.tool:hover:not(:disabled) {
+		background: var(--surface-interactive);
 		color: var(--text-primary);
 	}
-
-	.error {
-		color: var(--color-error);
-		font-size: 0.78rem;
+	.tool {
+		background: var(--surface-card);
+		padding: 7px 11px;
+		min-height: 34px;
+		border: 1px solid var(--border);
 	}
-
-	.hint {
-		font-size: 0.72rem;
-		color: var(--text-muted);
+	.tool.primary,
+	.switcher button[aria-pressed='true'],
+	.switcher button[aria-pressed='true']:hover:not(:disabled),
+	.tool.primary:hover:not(:disabled) {
+		background: var(--accent);
+		color: var(--accent-text, #fff);
 	}
-
-	.viewer-row {
+	button:hover:not(:disabled) {
+		cursor: pointer;
+		filter: brightness(1.1);
+	}
+	button:focus-visible {
+		outline: 2px solid var(--text-accent);
+		outline-offset: -3px;
+	}
+	button:disabled {
+		opacity: 0.54;
+		cursor: default;
+	}
+	.look,
+	.wardrobe {
+		min-width: 0;
+		min-height: 0;
+		overflow: auto;
+		scrollbar-width: thin;
+	}
+	.look,
+	.item {
+		border: 1px solid var(--border);
+		border-radius: var(--border-radius);
+		background: var(--surface-workspace);
+	}
+	.look {
 		display: flex;
 		flex-direction: column;
-		align-items: center;
-		gap: 4px;
 	}
-
-	.viewer-wrap {
+	.stage {
+		display: grid;
+		place-items: center;
 		position: relative;
-		width: 200px;
-		height: 280px;
-		border-radius: var(--border-radius-sm);
-		border: 1px solid var(--border);
-		background: var(--bg-input);
-		overflow: hidden;
+		min-height: 235px;
+		flex: 0 1 clamp(245px, 39vh, 310px);
+		background: linear-gradient(to bottom, var(--bg-input), transparent 26%);
+		border-bottom: 1px solid var(--border);
 	}
-
-	.viewer-loading {
+	h3 {
+		position: absolute;
+		top: 11px;
+		left: 13px;
+		margin: 0;
+		font-size: 12px;
+		letter-spacing: 1px;
+		text-transform: uppercase;
+		font-weight: 550;
+		pointer-events: none;
+	}
+	.stage :global(.skin-view) {
+		margin-top: 16px;
+	}
+	.stage :global(canvas) {
+		max-height: clamp(210px, 35vh, 276px);
+		object-fit: contain;
+	}
+	.loading {
 		position: absolute;
 		inset: 0;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		color: var(--text-muted);
-		background: color-mix(in srgb, var(--bg-input) 70%, transparent);
-	}
-
-	.viewer-hint {
-		text-align: center;
-	}
-
-	.viewer-hint.error {
-		color: var(--color-error);
-	}
-
-	.skin-controls {
-		flex: 1;
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
-	}
-
-	.variant-tabs {
-		display: flex;
-		gap: 6px;
-	}
-
-	.variant-btn {
-		flex: 1;
-		padding: 6px;
-		border-radius: var(--border-radius-sm);
-		border: 1px solid var(--border);
-		background: var(--bg-input);
-		color: var(--text-secondary);
-		font-size: 0.74rem;
-		font-weight: 600;
-		cursor: pointer;
-	}
-
-	.variant-btn.active {
-		background: color-mix(in srgb, var(--accent) 14%, var(--bg-input));
-		border-color: var(--accent);
-		color: var(--text-primary);
-	}
-
-	.action-btn {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		gap: 6px;
-		padding: 8px;
-		border-radius: var(--border-radius-sm);
-		border: 1px solid var(--border);
-		background: var(--bg-input);
-		color: var(--text-primary);
-		font-size: 0.78rem;
-		font-weight: 600;
-		cursor: pointer;
-	}
-
-	.action-btn.primary {
-		border-color: var(--accent);
-		background: color-mix(in srgb, var(--accent) 14%, var(--bg-input));
-		color: var(--accent);
-	}
-
-	.action-btn:disabled {
-		opacity: 0.6;
-		cursor: not-allowed;
-	}
-
-	.cape-grid {
 		display: grid;
-		grid-template-columns: repeat(3, 1fr);
-		gap: 8px;
-		overflow-y: auto;
+		place-items: center;
+		background: color-mix(in srgb, var(--surface-workspace) 45%, transparent);
 	}
-
-	.cape-swatch {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: 6px;
-		padding: 10px 6px;
-		border-radius: var(--border-radius-sm);
-		border: 1px solid var(--border);
-		background: var(--bg-input);
-		color: var(--text-secondary);
-		cursor: pointer;
+	.loading :global(.spin) {
+		animation: turn 1s linear infinite;
 	}
-
-	.cape-swatch.active {
-		border-color: var(--accent);
-		background: color-mix(in srgb, var(--accent) 14%, var(--bg-input));
-		color: var(--text-primary);
-	}
-
-	.cape-swatch img {
-		width: 100%;
-		height: 44px;
-		object-fit: contain;
-		image-rendering: pixelated;
-	}
-
-	.cape-swatch.none {
-		justify-content: center;
-		min-height: 66px;
-	}
-
-	.cape-swatch span {
-		font-size: 0.68rem;
-		text-align: center;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-		max-width: 100%;
-	}
-
-	:global(.spin) {
-		animation: tfl-spin 0.8s linear infinite;
-	}
-
-	@keyframes tfl-spin {
-		from {
-			transform: rotate(0deg);
-		}
+	@keyframes turn {
 		to {
 			transform: rotate(360deg);
 		}
 	}
-
-	.studio-refresh {
-		width: min(1060px, calc(100vw - 40px));
-		max-height: calc(100vh - 70px);
-		padding: 26px;
-		overflow: auto;
+	.look-actions {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		padding: 12px;
 	}
-	.studio-layout {
+	.look-footer {
 		display: grid;
-		grid-template-columns: minmax(230px, 0.85fr) minmax(0, 1fr);
-		gap: 30px;
+		gap: 6px;
+		margin-top: auto;
 	}
-	.studio-controls {
-		display: flex;
-		flex-direction: column;
-		gap: 22px;
-		padding: 10px 0;
-	}
-	.studio-title {
-		font-size: 2rem;
-		letter-spacing: -0.04em;
-		line-height: 1.15;
+	p {
+		font-size: 12px;
+		line-height: 1.45;
+		color: var(--text-secondary);
+		overflow-wrap: anywhere;
 		margin: 0;
 	}
-	.studio-refresh .viewer-row {
+	p.error {
+		color: var(--color-error);
+	}
+	.wardrobe {
 		display: flex;
 		flex-direction: column;
-		align-items: center;
-		justify-content: center;
-		gap: 18px;
-		min-height: 400px;
-		border: 1px solid var(--border);
-		border-radius: var(--border-radius-lg);
-		background:
-			radial-gradient(
-				ellipse at 50% 60%,
-				color-mix(in srgb, var(--accent) 14%, transparent),
-				transparent 70%
-			),
-			var(--surface-canvas);
+		gap: 12px;
 	}
-	.studio-refresh .viewer-wrap {
-		width: 100%;
-		height: auto;
-		min-height: 320px;
-		display: flex;
-		align-items: center;
-		justify-content: center;
+	.wardrobe :global(.studio-accounts) {
+		max-width: 450px;
 	}
-	.studio-refresh .panel-header {
-		padding-bottom: 20px;
-		margin-bottom: 20px;
+	.inventory {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(130px, 140px));
+		align-content: start;
+		gap: 10px;
 	}
-	.studio-refresh .tabs {
-		margin: 0;
-	}
-	.studio-refresh .skin-controls {
-		padding: 0;
-	}
-	.studio-refresh .viewer-hint {
-		padding: 0 18px;
-		text-align: center;
-	}
-	@media (max-width: 850px) {
-		.studio-layout {
-			grid-template-columns: 220px minmax(0, 1fr);
-			gap: 20px;
-		}
-		.studio-refresh {
-			padding: 20px;
-		}
-		.studio-title {
-			font-size: 1.5rem;
-		}
-		.studio-refresh .viewer-row {
-			min-height: 330px;
-		}
-		.studio-refresh .viewer-wrap :global(canvas) {
-			max-width: 200px;
-			height: 280px !important;
-		}
-	}
-
-	.panel.workspace-panel {
-		width: auto;
-		max-width: none;
+	.item {
+		height: 180px;
 		min-width: 0;
-		box-shadow: none;
-		background: var(--surface-elevated);
-		border-color: var(--border);
+		padding: 10px;
+		flex-direction: column;
+		gap: 9px;
+		position: relative;
 	}
-
-	.studio-refresh.workspace-panel {
-		margin: 16px;
-		padding: clamp(14px, 2vw, 24px);
-		max-height: none;
+	.item:hover:not(:disabled),
+	.item.dragging {
+		background-color: var(--surface-card);
+		border-color: var(--text-accent);
 	}
-	.workspace-panel .studio-layout {
-		grid-template-columns: minmax(210px, 0.9fr) minmax(0, 1.2fr);
-		align-items: start;
-		gap: clamp(14px, 2vw, 24px);
+	.item[aria-pressed='true'] {
+		border-color: var(--accent);
+		background: color-mix(in srgb, var(--surface-workspace) 94%, var(--accent));
 	}
-	.workspace-panel .viewer-row {
-		background: color-mix(in srgb, var(--accent) 8%, var(--surface-canvas));
+	.item > span:not(.miniature, .plus) {
+		display: block;
+		max-width: 100%;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+		overflow: hidden;
 	}
-	.workspace-panel .studio-controls {
-		gap: 14px;
+	.item.add {
+		border: 2px dashed color-mix(in srgb, var(--text-secondary) 40%, transparent);
+		color: var(--text-secondary);
+		font-size: 11px;
+	}
+	.add .plus {
+		display: grid;
+		place-items: center;
+		width: 50px;
+		height: 50px;
+		border-radius: 50%;
+		border: 2px dashed color-mix(in srgb, var(--text-secondary) 40%, transparent);
+		pointer-events: none;
+	}
+	.item.add span {
+		pointer-events: none;
+	}
+	.empty-cape {
+		display: grid;
+		place-items: center;
+		height: 128px;
+		color: var(--text-muted);
+	}
+	.miniature {
+		position: relative;
+		width: 64px;
+		height: 128px;
+		image-rendering: pixelated;
+		filter: drop-shadow(0 7px 4px #0003);
+		pointer-events: none;
+	}
+	.miniature i {
+		position: absolute;
+		background-image: var(--atlas);
+		background-size: 256px auto;
+		background-repeat: no-repeat;
+	}
+	.head {
+		width: 32px;
+		height: 32px;
+		left: 16px;
+		top: 0;
+	}
+	.miniature i:not(.cape) {
+		background-image: var(--atlas), var(--atlas);
+	}
+	.miniature .head {
+		background-position:
+			-160px -32px,
+			-32px -32px;
+	}
+	.miniature .body {
+		width: 32px;
+		height: 48px;
+		left: 16px;
+		top: 32px;
+		background-position:
+			-80px -144px,
+			-80px -80px;
+	}
+	.arm,
+	.leg {
+		width: 16px;
+		height: 48px;
+	}
+	.arm {
+		top: 32px;
+		background-position:
+			-176px -144px,
+			-176px -80px;
+	}
+	.slim .arm {
+		width: 12px;
+	}
+	.arm.left {
+		right: 48px;
+	}
+	.arm.right {
+		left: 48px;
+	}
+	.leg {
+		top: 80px;
+		background-position:
+			-16px -144px,
+			-16px -80px;
+	}
+	.leg.left {
+		left: 16px;
+	}
+	.leg.right {
+		right: 16px;
+	}
+	.back .head {
+		background-position:
+			-224px -32px,
+			-96px -32px;
+	}
+	.back .body {
+		background-position:
+			-128px -144px,
+			-128px -80px;
+	}
+	.back .arm {
+		background-position:
+			-208px -144px,
+			-208px -80px;
+	}
+	.back .leg {
+		background-position:
+			-48px -144px,
+			-48px -80px;
+	}
+	/* The third layer is visible on old 64×32 skins, which lack left limb textures. */
+	.miniature:not(.back) i.right,
+	.miniature.back i.left {
+		background-image: var(--atlas), var(--atlas), var(--atlas);
+	}
+	.miniature:not(.back) .arm.right {
+		background-position:
+			-208px -208px,
+			-144px -208px,
+			-176px -80px;
+	}
+	.miniature:not(.back) .leg.right {
+		background-position:
+			-16px -208px,
+			-80px -208px,
+			-16px -80px;
+	}
+	.back .arm.left {
+		background-position:
+			-240px -208px,
+			-176px -208px,
+			-208px -80px;
+	}
+	.back .leg.left {
+		background-position:
+			-48px -208px,
+			-112px -208px,
+			-48px -80px;
+	}
+	.miniature .cape {
+		width: 40px;
+		height: 64px;
+		left: 12px;
+		top: 32px;
+		background-position: -4px -4px;
+	}
+	:global(html[data-visual='pixel'])
+		.character-studio
+		:is(.look, .switcher, .tool, .item:not(.add)) {
+		border: 2px solid var(--rim);
+		box-shadow: var(--panel-relief);
+		border-radius: 0;
+		clip-path: var(--small-cut);
+	}
+	:global(html[data-visual='pixel']) .character-studio .item[aria-pressed='true'] {
+		border-color: var(--accent);
+	}
+	:global(html[data-visual='pixel']) .character-studio .item:hover:not(:disabled) {
+		border-color: var(--text-accent);
+	}
+	:global(html[data-visual='pixel']) .character-studio .switcher button[aria-pressed='true'] {
+		box-shadow:
+			inset 0 1px var(--pixel-highlight),
+			inset 0 -2px var(--pixel-shade);
+	}
+	:global(html[data-visual='pixel']) h3 {
+		font:
+			400 12px/1.25 DeckPixel,
+			monospace;
+	}
+	@media (max-height: 650px) {
+		.look-actions {
+			gap: 7px;
+			padding: 9px;
+		}
+		.stage {
+			min-height: 205px;
+		}
+		.stage :global(.static-view) {
+			max-height: 186px;
+		}
+		.stage :global(.pixel-person) {
+			transform: scale(0.68);
+			transform-origin: center top;
+		}
+		.stage :global(canvas) {
+			max-height: 186px;
+		}
+		.stage :global(.skin-view) {
+			margin-top: 21px;
+		}
 	}
 </style>

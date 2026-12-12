@@ -22,6 +22,7 @@
 		interactive = true,
 		showControls = true,
 		launching = false,
+		backView = false,
 		working = false
 	}: {
 		skinUrl?: string | null;
@@ -36,6 +37,7 @@
 		interactive?: boolean;
 		showControls?: boolean;
 		launching?: boolean;
+		backView?: boolean;
 		working?: boolean;
 	} = $props();
 	let canvas = $state<HTMLCanvasElement>(),
@@ -47,6 +49,14 @@
 		skinMissing = $state(false),
 		legacySkin = $state(false);
 	const character = new CharacterController();
+	function pixelRatio() {
+		const scale =
+			priority === 'hero'
+				? Math.max(1, (container?.getBoundingClientRect().height ?? height) / height)
+				: 1;
+		const cap = effects.current.cinematic ? 2.5 : effects.current.viewer ? 2 : 1;
+		return Math.min(cap, Math.max(1.5, window.devicePixelRatio || 1) * scale);
+	}
 	let dragPointer: number | null = null,
 		dragX = 0,
 		dragStartX = 0,
@@ -101,7 +111,7 @@
 		return () => observer.disconnect();
 	});
 	$effect(() => {
-		if (!canvas || !enabled || !visible) return;
+		if (!canvas || !enabled) return;
 		void skinUrl;
 		const node = canvas,
 			w = width,
@@ -120,10 +130,12 @@
 						canvas: node,
 						width: w,
 						height: h,
-						pixelRatio: Math.min(window.devicePixelRatio || 1, effects.current.dpr),
+						pixelRatio: pixelRatio(),
 						renderPaused: true
 					});
 					created.zoom = zoom;
+					created.fxaaPass.enabled = true;
+					created.renderer.domElement.style.imageRendering = 'auto';
 					created.controls.enableZoom = false;
 					created.controls.enablePan = false;
 					created.controls.enabled = false;
@@ -183,25 +195,38 @@
 		const current = viewer;
 		if (!current) return;
 		const animate = visible && effects.current.animateViewer;
+		void backView;
 		current.renderPaused = true;
 		current.autoRotate = false;
-		current.pixelRatio = Math.min(window.devicePixelRatio || 1, effects.current.dpr);
+		current.pixelRatio = pixelRatio();
 		current.zoom = zoom;
 		const full = effects.current.cinematic,
-			fps = Math.min(scenes.global.fps, full ? 60 : 24);
+			fps = full ? 60 : 30;
 		current.animation = null;
 		untrack(() => {
 			character.step(0, false, false, false);
 			applyPose(current);
 			current.render();
 		});
-		return animate
+		const resize = () => {
+			const ratio = pixelRatio();
+			if (current.pixelRatio !== ratio) {
+				current.pixelRatio = ratio;
+				current.render();
+			}
+		};
+		window.addEventListener('resize', resize);
+		const stop = animate
 			? subscribeFrame((delta) => {
 					character.step(delta, true, current.playerObject.cape.visible, full);
 					applyPose(current);
 					current.render();
 				}, fps)
 			: undefined;
+		return () => {
+			stop?.();
+			window.removeEventListener('resize', resize);
+		};
 	});
 	$effect(() => {
 		const kind = priority !== 'hero' || scenes.global.reactive ? reaction.kind : 'idle';
@@ -210,6 +235,11 @@
 	});
 	function applyPose(current: SkinViewer) {
 		applyCharacterPose(current, character);
+		current.playerWrapper.rotation.y += backView
+			? Math.PI + 0.19
+			: priority === 'hero'
+				? -0.14
+				: -0.22;
 	}
 	function look(e: PointerEvent) {
 		if (!interactive) return;
@@ -300,6 +330,7 @@
 		></canvas>
 	{:else}<div
 			class="static-view"
+			class:breathing={visible && effects.current.animateViewer}
 			style:height={`${height}px`}
 			role="img"
 			aria-label={skinUrl ? vr('skinStatic') : vr('noSkin')}
@@ -450,6 +481,12 @@
 	.arm.right.outer {
 		background-position: -416px -416px;
 	}
+	.pixel-person.slim .arm.left {
+		left: 8px;
+	}
+	.pixel-person.slim .arm.right {
+		right: 8px;
+	}
 	.pixel-person.slim .arm {
 		width: 24px;
 	}
@@ -484,5 +521,36 @@
 	.legacy .leg.right {
 		background-position: -32px -160px;
 		transform: scaleX(-1);
+	}
+	.breathing .body {
+		transform-origin: bottom;
+		animation: ribcage 4.3s ease-in-out infinite;
+	}
+	.breathing .head {
+		animation: inhale 4.3s ease-in-out infinite;
+	}
+	.breathing .arm {
+		transform-origin: top;
+		animation: inhale 4.3s 0.17s ease-in-out infinite;
+	}
+	@keyframes ribcage {
+		0%,
+		94%,
+		100% {
+			transform: scaleY(1);
+		}
+		39% {
+			transform: scaleY(1.04);
+		}
+	}
+	@keyframes inhale {
+		0%,
+		94%,
+		100% {
+			translate: 0 0;
+		}
+		39% {
+			translate: 0 -4px;
+		}
 	}
 </style>
