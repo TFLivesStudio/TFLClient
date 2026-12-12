@@ -10,7 +10,7 @@ export const runtime = $state({
 });
 export const effects = {
 	get current() {
-		return resolveCapabilities({
+		const capabilities = resolveCapabilities({
 			quality: appearance.quality,
 			reducedMotion: appearance.reduceMotion,
 			systemReducedMotion: runtime.systemReducedMotion,
@@ -18,6 +18,11 @@ export const effects = {
 			noInfiniteFx: appearance.noInfiniteFx,
 			active: runtime.visible && runtime.focused && !gameSession.running.length
 		});
+		return {
+			...capabilities,
+			viewer: true,
+			animateViewer: runtime.visible && !appearance.reduceMotion && !runtime.systemReducedMotion
+		};
 	}
 };
 export function startVisualRuntime() {
@@ -29,7 +34,7 @@ export function startVisualRuntime() {
 		document.documentElement.toggleAttribute('data-system-reduce-motion', media.matches);
 		document.documentElement.toggleAttribute(
 			'data-visual-paused',
-			!runtime.visible || !runtime.focused
+			!runtime.visible
 		);
 	};
 	sync();
