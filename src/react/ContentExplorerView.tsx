@@ -157,7 +157,7 @@ export default function ContentExplorerView({instance,kind,onClose}:Props){
  {controller?<ExplorerPane key={activeKind} instance={instance} kind={activeKind} explorer={controller}/>:<p role="status">{available.length?<Loader2 size={16} className="spin"/>:t('contentManager.noResults')}</p>}
  </div></div></div>;
 }
-function ExplorerPane({instance,kind,explorer}:{instance:InstanceData;kind:ContentExplorerKind;explorer:ContentExplorer}){
+export function ExplorerPane({instance,kind,explorer,onInstalled}:{instance:InstanceData;kind:ContentExplorerKind;explorer:ContentExplorer;onInstalled?:()=>Promise<void>}){
  const s=useStore(explorer.store);
  const {items:favorites}=useStore(favoritesState,x=>x.value);
  const [installed,setInstalled]=useState<Set<string>>(new Set()),[categoriesOpen,setCategoriesOpen]=useState(false),[collapsed,setCollapsed]=useState(()=>viewport.width<SIDEBAR_FORCE_COMPACT_WIDTH);
@@ -165,7 +165,7 @@ function ExplorerPane({instance,kind,explorer}:{instance:InstanceData;kind:Conte
  async function refresh(){const id=++generation.current;try{const ids=await installedIds(instance,kind);if(id===generation.current)setInstalled(ids);}catch{if(id===generation.current)setInstalled(new Set());}}
  useEffect(()=>{void refresh();return()=>{generation.current++;};},[instance.name,kind]);
  useEffect(()=>{if(!categoriesOpen)return;const click=(e:MouseEvent)=>{if(!dropdown.current?.contains(e.target as Node))setCategoriesOpen(false);};window.addEventListener('click',click);return()=>window.removeEventListener('click',click);},[categoriesOpen]);
- async function install(id:string,version?:string){if(!version&&installed.has(id))return;await explorer.install(id,version,refresh);}
+ async function install(id:string,version?:string){if(!version&&installed.has(id))return;if(kind==='modpack'&&installed.size>0&&!window.confirm(t('modpacksPanel.overwriteWarningMessage')))return;await explorer.install(id,version,async()=>{await refresh();await onInstalled?.();});}
  const hasQuery=!!s.query.trim();
  if(s.detailProjectId)return <ProjectDetailView kind={kind} projectId={s.detailProjectId} hit={s.detailHit} detail={s.detail} loading={s.detailLoading} error={s.detailError} installed={installed.has(s.detailProjectId)} installing={s.pendingIds.includes(s.detailProjectId)} onBack={()=>explorer.closeDetail()} onInstall={v=>void install(s.detailProjectId!,v)} loadVersions={id=>explorer.getVersionsFor(id)}/>;
  return <><div className="toolbar"><div className="search-row" data-search-control>{s.loading?<Loader2 size={14} className="spin search-icon"/>:<Search size={14} className="search-icon"/>}<input value={s.query} onChange={e=>explorer.setQuery(e.currentTarget.value)} aria-label={t('contentManager.searchPlaceholder',{noun:KIND_NOUN[kind]})} placeholder={t('contentManager.searchPlaceholder',{noun:KIND_NOUN[kind]})}/></div><button data-pixel-control type="button" className={'filters-toggle'+(!collapsed?' active':'')} aria-expanded={!collapsed} onClick={()=>setCollapsed(v=>!v)}><Filter size={13}/>{t('contentExplorer.filters')}</button></div>
