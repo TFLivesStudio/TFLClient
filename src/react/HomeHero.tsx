@@ -2,17 +2,16 @@ import { useState } from 'react';
 import { Boxes, Globe2, Zap, Plus } from 'lucide-react';
 import { useStore } from 'zustand';
 import { useCharacter } from './useCharacter';
-import CharacterPanel from '$lib/components/home/CharacterPanel.svelte';
+import { CharacterPanel } from './CharacterPanel';
 import { tr } from '$lib/i18n/experience';
 import { appState } from '$lib/state/state.svelte';
 import { navigate } from '$lib/visual/navigation.svelte';
-import { openModal, openSavedServer } from '$lib/state/uiState.svelte';
+import { openSavedServer } from '$lib/state/uiState.svelte';
 import { instanceDisplayName } from '$lib/selection-identity';
 import { selectInstance } from '$lib/state/instanceState.svelte';
 import { directory } from './serverDirectory';
 import { InstancePicker } from './InstancePicker';
 import type { FavoriteServer } from '$lib/types/types';
-import { LegacyView } from './LegacyView';
 import { projectLegacyState } from './legacy.svelte';
 import { LaunchControl } from './LaunchControl';
 import { BackgroundLayer } from './backgrounds/BackgroundLayer';
@@ -48,16 +47,12 @@ export function HomeHero({
 				<BackgroundLayer preview={preview} />
 				<h1>{user?.username ?? 'TFL Client'}</h1>
 				<div className="deck-avatar">
-					<LegacyView
-						component={CharacterPanel}
-						props={{
-							accountUuid: user?.uuid ?? null,
-							username: user?.username,
-							showSkinShortcuts: false,
-							isPremium: user?.user_type !== 'Cracked' && !!user,
-							profile,
-							onOpenSkinManager: () => openModal('skinManager')
-						}}
+					<CharacterPanel
+						key={user?.uuid ?? 'no-account'}
+						accountUuid={user?.uuid ?? null}
+						username={user?.username}
+						isPremium={user?.user_type !== 'Cracked' && !!user}
+						profile={profile}
 					/>
 				</div>
 				<div className="deck-launch">
