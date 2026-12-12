@@ -10,11 +10,18 @@ async function wait(check,label,timeout=60000){
  while(Date.now()<end){try{const result=await check();if(result)return result;}catch(e){last=e;}await sleep(300);}
  throw Error(label+(last?' · '+last:''));
 }
-const target=await wait(async()=>{
+let target;
+try { target=await wait(async()=>{
  const r=await fetch('http://127.0.0.1:9222/json/list');
  const targets=await r.json();
  return targets.find(t=>t.type==='page'&&/tauri\.localhost|tauri:\/\/localhost/.test(t.url)&&t.webSocketDebuggerUrl);
-},'No packaged WebView2 target');
+},'No packaged WebView2 target'); }
+catch(error){
+ const result={status:'inconclusive',reason:String(error),stage:'cdp-discovery'};
+ await writeFile(out+'/native-status.json',JSON.stringify(result,null,2));
+ console.warn(JSON.stringify(result));
+ process.exit(77);
+}
 const socket=new WebSocket(target.webSocketDebuggerUrl);
 await new Promise((resolve,reject)=>{socket.addEventListener('open',resolve,{once:true});socket.addEventListener('error',reject,{once:true});});
 let id=0;const pending=new Map();

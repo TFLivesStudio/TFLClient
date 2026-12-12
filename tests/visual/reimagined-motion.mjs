@@ -43,6 +43,7 @@ try {
   const name=quality+(fallback?'-software':'-3d');
   const page=await browser.newPage({viewport:{width:1100,height:700},reducedMotion:'reduce'});
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
+  page.on('console',msg=>{if(msg.type()==='error'&&/Shader Error|VALIDATE_STATUS|shader compilation/i.test(msg.text()))errors.push(msg.text());});
   await page.addInitScript(withFixture({quality,premium:false,skin:true,username:'Dream'},({fallback,starved})=>{
    localStorage.setItem('tfl-background-v1','animated:eldervale');
    if(fallback){
@@ -66,6 +67,10 @@ try {
    return fallback?d?.characterState==='fallback'&&Number(d.characterFallbackFrame)>2:d?.characterState==='ready'&&Number(d.characterFrame)>2;
   },{selector:avatarSelector,fallback},{timeout:25000,polling:100});
   assert.equal(await page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches),true);
+  if(!fallback){
+   assert.equal(await page.locator(avatarSelector).getAttribute('data-character-contact'),'12');
+   assert.equal(await page.locator(avatarSelector).getAttribute('data-character-fxaa'),'70-percent-interior');
+  }
   await page.evaluate(()=>{
    const r=document.documentElement;
    for(const name of ['data-reduce-motion','data-no-infinite-fx','data-visual-paused','data-system-reduce-motion'])r.setAttribute(name,'');

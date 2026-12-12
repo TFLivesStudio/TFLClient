@@ -167,3 +167,8 @@
 }
 
 .react-skin-view .animated-fallback > svg { transform: translateX(var(--pose-shift, 0px)) translateY(var(--pose-head-y, 0px)); }
+
+/* Match the 3D contact cues in software mode without modifying the atlas. */
+.react-skin-view .animated-fallback .body:not(.outer) { box-shadow: inset 0 9px 9px -5px rgb(0 0 0 / 32%), inset 5px 0 7px -5px rgb(0 0 0 / 26%), inset -5px 0 7px -5px rgb(0 0 0 / 26%); }
+.react-skin-view .animated-fallback .head:not(.outer) { box-shadow: inset 0 -5px 6px -3px rgb(0 0 0 / 24%); }
+.react-skin-view .animated-fallback .arm:not(.outer), .react-skin-view .animated-fallback .leg:not(.outer) { box-shadow: inset 0 7px 8px -5px rgb(0 0 0 / 22%); }

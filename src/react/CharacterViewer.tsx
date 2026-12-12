@@ -5,6 +5,7 @@ import { subscribeFrame } from '$lib/scenes/frameClock';
 import { CharacterController, applyCharacterPose, type CharacterEvent } from '$lib/visual/character';
 import { tr } from '$lib/i18n/experience';
 import './character-view.css';
+import { configureCharacterLighting, configureCharacterFxaa } from '$lib/visual/characterLighting';
 
 type Props = {
 	skinUrl: string | null;
@@ -155,7 +156,7 @@ export function CharacterViewer({
 				current.zoom = options.current.zoom;
 				current.controls.enabled = false;
 				current.autoRotate = false;
-				current.fxaaPass.enabled = true;
+				element.dataset.characterFxaa = configureCharacterFxaa(current) ? '70-percent-interior' : 'standard';
 				current.animation = null;
 				try {
 					await current.loadSkin(skinUrl, { model });
@@ -172,6 +173,7 @@ export function CharacterViewer({
 					catch (error) { if (!disposed) options.current.onCapeError?.(error); }
 				}
 				if (disposed || lastError) return;
+				element.dataset.characterContact = String(configureCharacterLighting(current));
 				clearTimeout(loadTimer);
 				retryCount.current = 0;
 				paint();
