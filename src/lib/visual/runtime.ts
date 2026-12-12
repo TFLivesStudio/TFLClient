@@ -22,7 +22,7 @@ export const effects = {
 		return {
 			...capabilities,
 			viewer: true,
-			animateViewer: runtime.visible && !appearance.reduceMotion && !runtime.systemReducedMotion
+			animateViewer: true
 		};
 	}
 };

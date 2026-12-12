@@ -19,7 +19,8 @@ export default function EldervaleBackground() {
 				height: '100%',
 				display: 'block',
 				pointerEvents: 'none',
-				imageRendering: 'pixelated'
+				imageRendering: 'pixelated',
+				objectFit: 'cover'
 			}}
 		/>
 	);

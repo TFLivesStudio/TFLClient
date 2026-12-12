@@ -35,7 +35,8 @@ export function CharacterViewer({
 	const options = useRef({ event, backView, zoom, onSkinError, onCapeError });
 	const [status, setStatus] = useState<'loading' | 'ready' | 'fallback'>('loading');
 	const [legacy, setLegacy] = useState(false);
-	const [reduced, setReduced] = useState(false);
+	const fallback = useRef<HTMLDivElement>(null);
+	const retryCount = useRef(0);
 	const [attempt, retry] = useState(0);
 	const drag = useRef<{ pointer: number; x: number; start: number } | null>(null);
 	const dragged = useRef(false);
@@ -60,13 +61,6 @@ export function CharacterViewer({
 		controller.setEvent(event);
 	}, [controller, event]);
 	useEffect(() => {
-		const media = window.matchMedia('(prefers-reduced-motion: reduce)');
-		const sync = () => setReduced(media.matches);
-		sync();
-		media.addEventListener('change', sync);
-		return () => media.removeEventListener('change', sync);
-	}, []);
-	useEffect(() => {
 		setLegacy(false);
 		if (!skinUrl) return;
 		const image = new Image();
@@ -84,13 +78,12 @@ export function CharacterViewer({
 		let disposed = false;
 		let current: SkinViewer | null = null;
 		let stop: (() => void) | undefined;
-		let intersecting = true;
 		let frames = 0;
 		let sampleStarted = performance.now();
 		let sampleFrames = 0;
 		let lastError = false;
-		let observer: IntersectionObserver | undefined;
-		const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+		let retryTimer: ReturnType<typeof setTimeout> | undefined;
+		let loadTimer: ReturnType<typeof setTimeout> | undefined;
 		controller.resetView();
 		setStatus('loading');
 		element.dataset.characterReason = '';
@@ -103,6 +96,11 @@ export function CharacterViewer({
 			element.dataset.characterReason = reason;
 			console.error('[CharacterViewer]', reason, error);
 			setStatus('fallback');
+			clearTimeout(loadTimer);
+			if (reason !== 'skin-load-error' && retryCount.current < 2) {
+				const attempt = ++retryCount.current;
+				retryTimer = setTimeout(() => { if (!disposed) retry(n => n + 1); }, 4000 * attempt);
+			}
 		};
 		const paint = () => {
 			if (!current || lastError) return;
@@ -122,18 +120,9 @@ export function CharacterViewer({
 			stop?.();
 			stop = undefined;
 			if (!current || disposed || lastError) return;
-			const reason = document.hidden ? 'document-hidden' : !intersecting ? 'offscreen' : media.matches ? 'reduced-motion' : '';
-			element.dataset.characterReason = reason;
+			element.dataset.characterReason = '';
 			sampleStarted = performance.now();
 			sampleFrames = 0;
-			if (reason) {
-				element.dataset.characterFps = '0';
-				if (reason === 'reduced-motion') {
-					controller.step(0, false, false, false);
-					try { paint(); } catch (error) { fail('render-error', error); }
-				}
-				return;
-			}
 			stop = subscribeFrame((delta) => {
 				try {
 					if (!current) return;
@@ -150,20 +139,11 @@ export function CharacterViewer({
 		const restored = () => { if (!disposed) retry((n) => n + 1); };
 		node.addEventListener('webglcontextlost', lost);
 		node.addEventListener('webglcontextrestored', restored);
-		document.addEventListener('visibilitychange', sync);
-		media.addEventListener('change', sync);
-		if (typeof IntersectionObserver === 'function') {
-			observer = new IntersectionObserver(([entry]) => {
-				if (!entry) return;
-				intersecting = entry.isIntersecting;
-				sync();
-			});
-			observer.observe(element);
-		}
+		loadTimer = setTimeout(() => fail('viewer-load-timeout'), 15000);
 		void (async () => {
 			try {
 				const { SkinViewer } = await import('skinview3d');
-				if (disposed) return;
+				if (disposed || lastError) return;
 				current = new SkinViewer({
 					canvas: node, width, height,
 					pixelRatio: Math.min(2, Math.max(1, window.devicePixelRatio || 1)),
@@ -190,6 +170,8 @@ export function CharacterViewer({
 					catch (error) { if (!disposed) options.current.onCapeError?.(error); }
 				}
 				if (disposed || lastError) return;
+				clearTimeout(loadTimer);
+				retryCount.current = 0;
 				paint();
 				setStatus('ready');
 				sync();
@@ -200,15 +182,36 @@ export function CharacterViewer({
 		return () => {
 			disposed = true;
 			stop?.();
-			observer?.disconnect();
+			clearTimeout(retryTimer);
+			clearTimeout(loadTimer);
 			node.removeEventListener('webglcontextlost', lost);
 			node.removeEventListener('webglcontextrestored', restored);
-			document.removeEventListener('visibilitychange', sync);
-			media.removeEventListener('change', sync);
 			if (viewer.current === current) viewer.current = null;
 			current?.dispose();
 		};
 	}, [skinUrl, capeUrl, model, width, height, attempt, controller]);
+
+	// The software fallback uses the same pose controller, not CSS keyframes.
+	// Global CSS accessibility/quality rules cannot stop these transforms.
+	useEffect(() => {
+		if (status === 'ready' || !fallback.current || !root.current) return;
+		const el = fallback.current, host = root.current;
+		let frames = 0;
+		return subscribeFrame((delta) => {
+			controller.setEvent(options.current.event);
+			const p = controller.step(delta, true, false, true);
+			el.style.setProperty('--pose-chest', String(1 + p.chest / 12));
+			el.style.setProperty('--pose-head-y', (-p.chest * 8).toFixed(2) + 'px');
+			el.style.setProperty('--pose-head-r', p.headZ.toFixed(4) + 'rad');
+			el.style.setProperty('--pose-shift', (p.shift * 8).toFixed(2) + 'px');
+			el.style.setProperty('--pose-left', (p.leftArmZ + p.leftArmX * 0.65).toFixed(4) + 'rad');
+			el.style.setProperty('--pose-right', (p.rightArmZ - p.rightArmX * 0.65).toFixed(4) + 'rad');
+			el.style.setProperty('--pose-left-leg', p.leftLegX.toFixed(4) + 'rad');
+			el.style.setProperty('--pose-right-leg', p.rightLegX.toFixed(4) + 'rad');
+			host.dataset.characterFallbackFrame = String(++frames);
+			host.dataset.characterFallbackPose = [p.chest, p.headY, p.rightArmX].map(x => x.toFixed(5)).join(',');
+		}, 30);
+	}, [status, controller, skinUrl]);
 
 	function move(e: PointerEvent<HTMLCanvasElement>) {
 		if (!interactive) return;
@@ -217,7 +220,7 @@ export function CharacterViewer({
 			drag.current.x = e.clientX;
 			dragged.current ||= Math.abs(e.clientX - drag.current.start) > 4;
 			draw();
-		} else if (!reduced) {
+		} else {
 			const r = e.currentTarget.getBoundingClientRect();
 			controller.look((e.clientX - r.left) / r.width - 0.5, (e.clientY - r.top) / r.height - 0.5);
 		}
@@ -226,7 +229,7 @@ export function CharacterViewer({
 		drag.current = null;
 		controller.dragging = false;
 	}
-	function greet() { if (!reduced) controller.greet(); }
+	function greet() { controller.greet(); }
 	function reset() { controller.resetView(); draw(); }
 	function key(e: KeyboardEvent<HTMLCanvasElement>) {
 		if (!interactive) return;
@@ -237,7 +240,7 @@ export function CharacterViewer({
 	}
 	return (
 		<div ref={root} className="skin-view react-skin-view" style={{ width }} data-character-state={status}>
-			<canvas ref={canvas} role={interactive ? 'button' : 'img'}
+			<canvas key={attempt} ref={canvas} role={interactive ? 'button' : 'img'}
 				tabIndex={interactive && status === 'ready' ? 0 : -1}
 				aria-label={tr('Personaje 3D', '3D character')}
 				aria-hidden={status !== 'ready'}
@@ -251,11 +254,11 @@ export function CharacterViewer({
 					e.currentTarget.setPointerCapture(e.pointerId);
 				}}
 				onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}
-				onPointerEnter={() => { if (interactive && !reduced) controller.hover(); }}
+				onPointerEnter={() => { if (interactive) controller.hover(); }}
 				onPointerLeave={() => controller.releaseLook()}
 				onClick={(e) => { if (interactive && (e.detail === 0 || !dragged.current)) greet(); }}
 				onKeyDown={key} />
-			{status !== 'ready' && <div className={'static-view' + (!reduced ? ' breathing' : '')} style={{ height }}
+			{status !== 'ready' && <div ref={fallback} className="static-view animated-fallback" style={{ height }}
 				role="img" aria-label={tr('Vista alternativa del personaje', 'Alternative character view')}>
 				{skinUrl ? <div className={'pixel-person' + (model === 'slim' ? ' slim' : '') + (legacy ? ' legacy' : '')}
 					style={{ '--skin': 'url(' + JSON.stringify(skinUrl) + ')' } as CSSProperties}>
@@ -263,7 +266,7 @@ export function CharacterViewer({
 				</div> : <UserRound size={64} strokeWidth={1} />}
 			</div>}
 			{showControls && status === 'ready' && <div className="character-actions">
-				<button type="button" className="vr-control" onClick={greet} disabled={reduced} aria-label={tr('Saludar', 'Wave')}><Hand size={14} /></button>
+				<button type="button" className="vr-control" onClick={greet} aria-label={tr('Saludar', 'Wave')}><Hand size={14} /></button>
 				<button type="button" className="vr-control" onClick={reset} aria-label={tr('Vista frontal', 'Front view')}><RotateCcw size={14} /></button>
 			</div>}
 		</div>

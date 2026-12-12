@@ -1,12 +1,7 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { useEffect } from 'react';
+import EldervaleBackground from './EldervaleBackground';
 import { eldervale, loadBackgrounds, staticUrl, useBackground } from './model';
 
-const EldervaleBackground = lazy(() =>
-	import('./EldervaleBackground').catch((error) => {
-		console.error('[Eldervale] Scene module failed to load', error);
-		return { default: () => <></> };
-	})
-);
 
 export function BackgroundLayer(_props: { preview?: boolean }) {
 	const { selection, uploads } = useBackground();
@@ -33,9 +28,5 @@ export function BackgroundLayer(_props: { preview?: boolean }) {
 }
 
 export function AnimatedBackground({ active = true }: { active?: boolean }) {
-	return active ? (
-		<Suspense fallback={null}>
-			<EldervaleBackground />
-		</Suspense>
-	) : null;
+	return active ? <EldervaleBackground /> : null;
 }

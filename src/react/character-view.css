@@ -113,36 +113,27 @@
 }.react-skin-view .legacy .leg.right {
 	background-position: -32px -160px;
 	transform: scaleX(-1);
-}.react-skin-view .breathing .body {
-	transform-origin: bottom;
-	animation: tflReactRibcage 4.3s ease-in-out infinite;
-}.react-skin-view .breathing .head {
-	animation: tflReactInhale 4.3s ease-in-out infinite;
-}.react-skin-view .breathing .arm {
-	transform-origin: top;
-	animation: tflReactInhale 4.3s 0.17s ease-in-out infinite;
+}.react-skin-view .animated-fallback .pixel-person {
+ transform: translateX(var(--pose-shift, 0px));
 }
-
-@keyframes tflReactRibcage {
-	0%,
-	94%,
-	100% {
-		transform: scaleY(1);
-	}
-	39% {
-		transform: scaleY(1.04);
-	}
+.react-skin-view .animated-fallback .body {
+ transform-origin: bottom;
+ transform: scaleY(var(--pose-chest, 1));
 }
-@keyframes tflReactInhale {
-	0%,
-	94%,
-	100% {
-		translate: 0 0;
-	}
-	39% {
-		translate: 0 -4px;
-	}
+.react-skin-view .animated-fallback .head {
+ transform-origin: bottom center;
+ transform: translateY(var(--pose-head-y, 0px)) rotate(var(--pose-head-r, 0rad));
 }
+.react-skin-view .animated-fallback .arm {
+ transform-origin: top center;
+}
+.react-skin-view .animated-fallback .arm.left { transform: translateY(var(--pose-head-y, 0px)) rotate(var(--pose-left, 0rad)); }
+.react-skin-view .animated-fallback .arm.right { transform: translateY(var(--pose-head-y, 0px)) rotate(var(--pose-right, 0rad)); }
+.react-skin-view .animated-fallback .leg { transform-origin: top center; }
+.react-skin-view .animated-fallback .leg.left { transform: rotate(var(--pose-left-leg, 0rad)); }
+.react-skin-view .animated-fallback .leg.right { transform: rotate(var(--pose-right-leg, 0rad)); }
+.react-skin-view .animated-fallback .legacy .arm.right { transform: translateY(var(--pose-head-y, 0px)) rotate(var(--pose-right, 0rad)) scaleX(-1); }
+.react-skin-view .animated-fallback .legacy .leg.right { transform: rotate(var(--pose-right-leg, 0rad)) scaleX(-1); }
 
 .character-figure {
 	display: flex;

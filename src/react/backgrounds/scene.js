@@ -1,3 +1,4 @@
+import { subscribeFrame } from '$lib/scenes/frameClock';
 /* Eldervale 4.1 — continuous atmosphere, pixel-grid wind and coherent reflections. */
 const W = 480,
 	H = 270,
@@ -2564,151 +2565,76 @@ function render(world, t) {
 	g.drawImage(world.details.c, 0, 0);
 	return world.frame.c;
 }
-// Fixed 80-second cycle. Keep the procedural world independent of React.
+// Fixed 80-second cycle; real-time, even when the compositor throttles RAF.
 export function mountEldervale(canvasElement) {
-	const status = (state, reason = '') => {
-		canvasElement.dataset.sceneState = state;
-		canvasElement.dataset.sceneReason = reason;
-	};
-	status('loading');
-	let g;
-	try {
-		g = canvasElement.getContext('2d', { alpha: false });
-	} catch (error) {
-		status('fallback', 'canvas-context-error');
-		console.error('[Eldervale] Canvas initialization failed', error);
-		return () => {};
-	}
-	if (!g) {
-		status('fallback', 'canvas-unavailable');
-		console.error('[Eldervale] Canvas 2D unavailable');
-		return () => {};
-	}
-	let world = null,
-		elapsed = 0,
-		raf = 0,
-		prev = null,
-		last = -Infinity,
-		visible = true,
-		active = true,
-		drawable = false,
-		failed = false,
-		frames = 0,
-		fps = 30,
-		cost = 0;
-	const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-	function draw() {
-		if (!visible || document.hidden || !active || !drawable || failed) return false;
-		const started = performance.now();
-		try {
-			if (!world) world = build();
-			const c = render(world, elapsed);
-			g.imageSmoothingEnabled = false;
-			const s = Math.max(canvasElement.width / W, canvasElement.height / H),
-				w = Math.round(W * s),
-				h = Math.round(H * s);
-			g.drawImage(
-				c,
-				Math.round((canvasElement.width - w) / 2),
-				Math.round((canvasElement.height - h) / 2),
-				w,
-				h
-			);
-			canvasElement.dataset.sceneFrame = String(++frames);
-			canvasElement.dataset.sceneTime = elapsed.toFixed(3);
-			cost = cost * 0.9 + (performance.now() - started) * 0.1;
-			// Change cadence, never replace the scene due to slow hardware.
-			if (frames % 30 === 0) {
-				fps = cost > 28 ? 24 : cost > 12 ? 30 : 60;
-				canvasElement.dataset.sceneTargetFps = String(fps);
-			}
-			return true;
-		} catch (error) {
-			failed = true;
-			status('fallback', 'render-error');
-			console.error('[Eldervale] Rendering failed', error);
-			return false;
-		}
-	}
-	function resize() {
-		const b = canvasElement.getBoundingClientRect();
-		drawable = b.width > 0 && b.height > 0;
-		if (drawable) {
-			const d = Math.min(window.devicePixelRatio || 1, 2),
-				w = Math.max(1, Math.round(b.width * d)),
-				h = Math.max(1, Math.round(b.height * d));
-			if (canvasElement.width !== w || canvasElement.height !== h) {
-				canvasElement.width = w;
-				canvasElement.height = h;
-				draw();
-			}
-		}
-		sync();
-	}
-	function pauseReason() {
-		if (!active) return 'unmounted';
-		if (document.hidden) return 'document-hidden';
-		if (!visible) return 'offscreen';
-		if (!drawable) return 'zero-size';
-		if (reduced.matches) return 'reduced-motion';
-		return '';
-	}
-	function tick(now) {
-		raf = 0;
-		if (failed || pauseReason()) {
-			sync();
-			return;
-		}
-		if (prev !== null) elapsed += Math.min(now - prev, 100) / 1000;
-		prev = now;
-		if (now - last >= 1000 / fps - 1.5) {
-			if (!draw()) return;
-			last = now;
-		}
-		if (!failed) raf = requestAnimationFrame(tick);
-	}
-	function sync() {
-		if (failed || !active) return;
-		const reason = pauseReason();
-		if (reason) {
-			if (raf) cancelAnimationFrame(raf);
-			raf = 0;
-			prev = null;
-			if (reason === 'reduced-motion' && !frames) draw();
-			if (!failed) status('paused', reason);
-		} else if (!raf) {
-			prev = null;
-			last = -Infinity;
-			if (draw()) {
-				status('running');
-				raf = requestAnimationFrame(tick);
-			}
-		}
-	}
-	// Start from actual dimensions; observer delivery is asynchronous in WebView2.
-	const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(resize) : null;
-	ro?.observe(canvasElement);
-	const io =
-		typeof IntersectionObserver === 'function'
-			? new IntersectionObserver(([entry]) => {
-					if (!entry) return;
-					visible = entry.isIntersecting;
-					resize();
-				})
-			: null;
-	io?.observe(canvasElement);
-	window.addEventListener('resize', resize);
-	document.addEventListener('visibilitychange', resize);
-	reduced.addEventListener('change', sync);
-	resize();
-	return () => {
-		active = false;
-		cancelAnimationFrame(raf);
-		ro?.disconnect();
-		io?.disconnect();
-		window.removeEventListener('resize', resize);
-		document.removeEventListener('visibilitychange', resize);
-		reduced.removeEventListener('change', sync);
-		world = null;
-	};
+ const status = (state, reason = '') => {
+  canvasElement.dataset.sceneState = state;
+  canvasElement.dataset.sceneReason = reason;
+ };
+ let active = true, world = null, g = null, frames = 0, cost = 0;
+ let nextRetry = 0, failures = 0, nextDraw = 0, lost = false;
+ const start = performance.now();
+ canvasElement.width = W;
+ canvasElement.height = H;
+ status('loading');
+ function paint(_delta, now) {
+  if (!active || lost || now < nextRetry || now < nextDraw) return;
+  const began = performance.now();
+  try {
+   // Draw at the original logical pixel grid, not the monitor's DPR.
+   // CSS scales the completed frame; this also works on software Canvas2D.
+   g ??= canvasElement.getContext('2d', { alpha: false, willReadFrequently: true });
+   if (!g) throw new Error('Canvas 2D unavailable');
+   world ??= build();
+   const elapsed = (now - start) / 1000;
+   const rendered = render(world, elapsed);
+   g.imageSmoothingEnabled = false;
+   g.drawImage(rendered, 0, 0);
+   canvasElement.dataset.sceneFrame = String(++frames);
+   canvasElement.dataset.sceneTime = elapsed.toFixed(3);
+   status('running');
+   failures = 0;
+   nextRetry = 0;
+   cost = cost * 0.9 + (performance.now() - began) * 0.1;
+   const fps = cost > 36 ? 20 : cost > 20 ? 24 : cost > 10 ? 30 : 60;
+   canvasElement.dataset.sceneTargetFps = String(fps);
+   nextDraw = now + 1000 / fps - 2;
+  } catch (error) {
+   failures++;
+   status('recovering', 'render-error');
+   canvasElement.dataset.sceneError = String(error);
+   // Rebuild CPU resources after a transient failure instead of freezing forever.
+   world = null;
+   g = null;
+   nextRetry = now + Math.min(2000, 200 * 2 ** Math.min(failures, 4));
+   if (failures === 1) console.error('[Eldervale] Recovering renderer', error);
+  }
+ }
+ const onLost = (event) => {
+  event.preventDefault();
+  lost = true;
+  status('recovering', 'context-lost');
+ };
+ const onRestored = () => {
+  lost = false;
+  g = null;
+  world = null;
+  nextRetry = 0;
+  nextDraw = 0;
+  paint(0, performance.now());
+ };
+ canvasElement.addEventListener('contextlost', onLost);
+ canvasElement.addEventListener('contextrestored', onRestored);
+ // Never depend on focus, IntersectionObserver, document.hidden or reduced motion.
+ // A mounted animated scene advances; switching to a static background unmounts it.
+ paint(0, start);
+ const stop = subscribeFrame(paint, 60);
+ return () => {
+  active = false;
+  stop();
+  canvasElement.removeEventListener('contextlost', onLost);
+  canvasElement.removeEventListener('contextrestored', onRestored);
+  world = null;
+  g = null;
+ };
 }
