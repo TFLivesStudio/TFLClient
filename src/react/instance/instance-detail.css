@@ -680,3 +680,5 @@
 
 }
 .react-instance-scope .tab-content>.react-instance-panel,.react-instance-scope .tab-content>.overview-columns{margin-bottom:12px}.react-instance-scope .instance-settings-body>*{margin-bottom:12px}
+.react-instance-scope .tab-content:has(>.react-server-console) { overflow:hidden;display:flex;flex-direction:column;padding-bottom:0;scrollbar-gutter:auto; }
+.react-instance-scope .tab-content>.react-server-console { flex:1;min-height:0; }

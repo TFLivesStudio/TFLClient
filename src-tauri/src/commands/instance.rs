@@ -144,10 +144,23 @@ fn open_log_window(app: &AppHandle, instance_name: &str) -> Result<(), String> {
     let instance_json = serde_json::to_string(instance_name).map_err(|e| e.to_string())?;
     let init_script = format!("window.__TFL_LOG_INSTANCE__ = {instance_json};");
 
+    // Size the console in logical pixels on the monitor containing the launcher.
+    // Leave room for native decorations and the taskbar.
+    let monitor = app.get_webview_window("main")
+        .and_then(|window| window.current_monitor().ok().flatten());
+    let (width, height) = monitor.map(|monitor| {
+        let scale = monitor.scale_factor().max(1.0);
+        let sw = f64::from(monitor.size().width) / scale;
+        let sh = f64::from(monitor.size().height) / scale;
+        let height = (sh * 0.88).min(sh - 48.0).max(480.0);
+        let width = (sw * 0.50).max(height * 0.68).max(620.0).min(sw - 24.0);
+        (width, height)
+    }).unwrap_or((820.0, 800.0));
     WebviewWindowBuilder::new(app, &label, WebviewUrl::App("index.html".into()))
-        .title(format!("Log — {instance_name}"))
-        .inner_size(760.0, 480.0)
-        .min_inner_size(480.0, 320.0)
+        .title(format!("Console — {instance_name}"))
+        .inner_size(width, height)
+        .min_inner_size(600.0_f64.min(width), 540.0_f64.min(height))
+        .center()
         .decorations(true)
         .initialization_script(&init_script)
         .build()

@@ -701,3 +701,54 @@
 
 .react-log-block.wrap .line { white-space:pre-wrap;min-width:0;overflow-wrap:anywhere; }
 .react-console-layout.side .charts-slot { width:36%; }
+
+/* Live telemetry reflows in the space available; only the log has a scrollbar. */
+.react-console-view > .react-console-layout { container:console-layout / size;gap:6px; }
+.react-console-view > .react-console-layout.has-charts:not(.side) .charts-slot { flex:0 0 auto;max-height:none;overflow:visible; }
+.react-console-view > .react-console-layout .log-slot { min-height:92px; }
+.react-console-view > .react-console-layout .react-process-charts { min-width:0;container:console-charts / inline-size; }
+.react-console-view > .react-console-layout .react-metrics { max-height:none;overflow:visible;gap:6px;padding:6px 8px;grid-template-columns:repeat(var(--chart-columns),minmax(0,1fr)); }
+.react-console-view > .react-console-layout .react-metrics:not(.advanced) { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.react-console-view > .react-console-layout .chart-card { min-height:0;padding:8px 9px 4px;overflow:visible; }
+.react-console-view > .react-console-layout .react-metrics header { min-height:23px;padding:0;border:0;gap:4px; }
+.react-console-view > .react-console-layout .metric-label { font-size:12px;gap:5px;line-height:1.2;overflow-wrap:anywhere; }
+.react-console-view > .react-console-layout .metric-icon { width:22px;height:22px;flex-shrink:0; }
+.react-console-view > .react-console-layout .metric-ring,.react-console-view > .react-console-layout .gauge .metric-ring { width:26px;height:26px; }
+.react-console-view > .react-console-layout .metric-value { font-size:clamp(16px,3cqw,23px);margin-top:3px; }
+.react-console-view > .react-console-layout :is(.metric-denominator,.metric-scope,.directions) { font-size:11px;line-height:1.25;margin-top:2px; }
+.react-console-view > .react-console-layout .plot { min-height:26px;height:clamp(30px,5cqh,54px);margin:auto 0 0;padding-top:5px; }
+.react-console-view > .react-console-layout .react-metrics footer { padding:3px 0;gap:3px; }
+.react-console-view > .react-console-layout .moves button { padding:1px;border:0;background:transparent; }
+.react-console-view > .react-console-layout .react-log-block { overflow:auto;scrollbar-gutter:stable; }
+.react-console-view > .react-console-layout.side .charts-slot { width:48%;max-width:none;overflow:visible;max-height:none; }
+.react-console-view > .react-console-layout.side .charts-slot .process-charts { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.react-console-view .metric-detail-dialog { width:min(440px,90vw);max-height:80vh;padding:18px;border:1px solid var(--border);border-radius:var(--border-radius-lg);background:var(--surface-elevated);color:var(--text-primary);margin:auto; }
+.react-console-view .metric-detail-dialog::backdrop { background:#0008; }
+.react-console-view .metric-detail-dialog header { display:flex;align-items:center;justify-content:space-between;padding:0 0 12px;border:0; }
+.react-console-view .metric-detail-dialog p { margin:8px 0;font-size:13px;overflow-wrap:anywhere; }
+@container console-layout (max-height:800px) {
+ .react-console-view > .react-console-layout:not(.side) .react-metrics { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@container console-layout (max-height:600px) {
+ .react-console-view > .react-console-layout .chart-card { padding:5px 6px 2px; }
+ .react-console-view > .react-console-layout .metric-value { margin-top:1px;font-size:17px; }
+ .react-console-view > .react-console-layout :is(.metric-denominator,.metric-scope,.directions) { font-size:10px; }
+ .react-console-view > .react-console-layout .plot { height:22px;min-height:22px;padding-top:3px; }
+ .react-console-view > .react-console-layout .metric-ring { width:22px;height:22px; }
+ .react-console-view > .react-console-layout .react-metrics footer { padding:1px 0; }
+}
+@container console-layout (max-height:420px) and (min-width:730px) {
+ .react-console-view > .react-console-layout.has-charts:not(.side) { flex-direction:row; }
+ .react-console-view > .react-console-layout.has-charts:not(.side) .charts-slot { width:54%;order:0; }
+ .react-console-view > .react-console-layout.has-charts:not(.side) .react-metrics { grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px; }
+ .react-console-view > .react-console-layout .metric-label { font-size:11px; }
+ .react-console-view > .react-console-layout .plot { height:18px;min-height:18px; }
+}
+@container console-layout (max-width:640px) and (min-height:700px) {
+ .react-console-view > .react-console-layout:not(.side) .react-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:640px), (max-height:580px) {
+ .react-console-view > .react-console-layout.side { flex-direction:column; }
+ .react-console-view > .react-console-layout.side .charts-slot { width:100%; }
+ .react-console-view > .react-console-layout.side .charts-slot .process-charts { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
