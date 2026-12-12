@@ -32,7 +32,8 @@
 	}
 }
 .deck-stage .deck-avatar .character-figure {
-	translate: 0 min(13%, 77px);
+	/* Responsive camera fills its own grid row; avoid translating into the launch controls. */
+	translate: none;
 }
 .deck-stage .deck-avatar .skin-view canvas {
 	image-rendering: auto;
@@ -370,3 +371,5 @@ html[data-visual='pixel'] .app-shell :is(button, input, select):disabled {
 		max-width: 100px;
 	}
 }
+
+.deck-account .player-portrait { image-rendering:auto; }

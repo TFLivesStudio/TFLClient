@@ -6,6 +6,7 @@ on:
       - src/**
       - tests/visual/reimagined-motion.mjs
       - tests/visual/reimagined-layout.mjs
+      - tests/unit/international-layout.test.mjs
       - tests/visual/native-motion.mjs
       - tests/visual/fixture.mjs
       - static/**
@@ -125,6 +126,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run check
       - run: bun run build
+      - run: node --test tests/unit/international-layout.test.mjs
       - name: Install isolated Chromium tools
         shell: bash
         run: |

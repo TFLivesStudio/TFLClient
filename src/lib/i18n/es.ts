@@ -32,8 +32,8 @@ export const es = {
 		tagline: 'Inicia sesión para empezar a jugar',
 		microsoftTitle: 'Cuenta Microsoft',
 		microsoftSub: 'Acceso completo, multijugador incluido',
-		offlineTitle: 'Cuenta offline',
-		offlineSub: 'Cuenta offline',
+		offlineTitle: 'Cuenta sin conexión',
+		offlineSub: 'Cuenta sin conexión',
 		usernameLabel: 'Nombre de usuario',
 		offlineHint: 'El acceso depende de la autenticación del servidor.',
 		fetchingCode: 'Obteniendo código...',
@@ -44,7 +44,7 @@ export const es = {
 	},
 	settings: {
 		language: 'Idioma',
-		title: 'Ajustes',
+		title: 'Configuración',
 		close: 'Cerrar',
 		tabs: {
 			appearance: 'Estilo',
@@ -64,7 +64,7 @@ export const es = {
 			label: 'Perfil de calidad',
 			reduceMotion: {
 				label: 'Reducir animaciones',
-				hint: 'Override independiente del perfil de calidad: apaga animaciones/transiciones decorativas sin tener que bajar a Lite. Elegir Lite lo activa igual que siempre; esto te deja pedirlo a mano en Balanced o Experience.',
+				hint: 'Desactiva las animaciones y transiciones decorativas sin cambiar el perfil de calidad. El perfil Lite activa esta opción automáticamente.',
 				on: 'Reducir animaciones: Activado',
 				off: 'Reducir animaciones: Desactivado'
 			}
@@ -222,7 +222,7 @@ export const es = {
 		},
 		java: {
 			label: 'Runtimes de Java',
-			hint: 'Se instalan solos la primera vez que una instancia los necesita — no hace falta instalar Java a mano.',
+			hint: 'Java se instala automáticamente cuando una instancia lo requiere por primera vez.',
 			major: 'Java {{major}}',
 			installed: 'Instalado',
 			notInstalled: 'No instalado'
@@ -236,8 +236,8 @@ export const es = {
 		noInstancesYet: 'Todavía no creaste ninguna instancia',
 		createFirst: 'Crear la primera',
 		noResultsFor: 'Sin resultados para "{{query}}"',
-		offlineAccountType: 'Cuenta offline',
-		openSettings: 'Ajustes',
+		offlineAccountType: 'Cuenta sin conexión',
+		openSettings: 'Configuración',
 		logout: 'Cerrar sesión',
 		joinServer: 'Unirse a servidor',
 		contextOpen: 'Abrir',
@@ -262,7 +262,7 @@ export const es = {
 		quickHint:
 			'Crea (o reusa) una instancia Vanilla con esa versión y te conecta directo, sin pasar por el menú de Multijugador.',
 		quickPlayUnsupported:
-			'Esta versión es anterior a 1.20.2 y no soporta conexión directa — el juego va a abrir normal, conectate a mano desde el menú de Multijugador.',
+			'Esta versión es anterior a 1.20.2 y no admite la conexión directa. Inicia el juego y conéctate desde el menú Multijugador.',
 		crackedBlocked: 'Selecciona una cuenta para intentar conectarte al servidor.',
 		join: 'Unirse',
 		joining: 'Conectando…'
@@ -284,7 +284,7 @@ export const es = {
 		loadingVersions: 'Cargando versiones…',
 		loaderLabel: 'Loader',
 		loaderHint:
-			'La versión del loader (Fabric/Forge/NeoForge/Quilt) se resuelve sola — la más reciente/recomendada para esta versión de Minecraft.',
+			'Se selecciona automáticamente una versión compatible y recomendada del cargador (Fabric, Forge, NeoForge o Quilt).',
 		experimentalToggle:
 			'Mostrar versiones experimentales (snapshots, pre-releases, release candidates)',
 		create: 'Crear'
@@ -293,7 +293,7 @@ export const es = {
 		title: 'Nuevo servidor',
 		serverTypeLabel: 'Tipo de servidor',
 		vanillaDesc: 'El servidor oficial de Mojang, sin plugins.',
-		paperDesc: 'El más usado — rápido y con soporte de plugins.',
+		paperDesc: 'Servidor optimizado con compatibilidad con plugins.',
 		purpurDesc: 'Basado en Paper, con más opciones de personalización.',
 		versionLabel: 'Versión de Minecraft',
 		noVersionsForType: 'No hay versiones disponibles para este tipo de servidor todavía.',
@@ -303,7 +303,7 @@ export const es = {
 	},
 	worldBackups: {
 		title: 'Copias de seguridad de mundos',
-		hint: 'Se guardan solas antes de actualizar mods. Puedes crear una a mano cuando quieras y restaurarla si algo sale mal (se guardan las últimas 10).',
+		hint: 'Las copias de seguridad se crean automáticamente antes de actualizar los mods. Puedes crear y restaurar copias manualmente. Se conservan las 10 más recientes.',
 		create: 'Crear copia ahora',
 		created: 'Copia creada.',
 		noWorlds: 'Esta instancia todavía no tiene mundos para respaldar.',
@@ -313,13 +313,13 @@ export const es = {
 		restored: 'Mundos restaurados. Antes se guardó una copia del estado anterior.',
 		restoreTitle: '¿Restaurar esta copia?',
 		restoreMessage:
-			'Los mundos actuales se van a reemplazar por los de la copia del {{date}}. Antes se guarda una copia de cómo están ahora, por si te arrepentís.'
+			'Los mundos actuales se reemplazarán con los de la copia del {{date}}. Se creará una copia de seguridad del estado actual antes de restaurar.'
 	},
 	importInstance: {
 		title: 'Importar instancia',
 		subtitle: 'Encontramos estas instancias en otros launchers instalados en tu equipo.',
 		searching: 'Buscando instancias…',
-		none: 'No encontramos instancias de Prism, MultiMC, PolyMC, CurseForge ni la app de Modrinth en las carpetas habituales.',
+		none: 'No se encontraron instancias de Prism, MultiMC, PolyMC, CurseForge ni Modrinth en las ubicaciones habituales.',
 		unknownVersion: 'versión desconocida',
 		modCount: '{{count}} mods',
 		nameLabel: 'Nombre en TFL Client',
@@ -352,7 +352,7 @@ export const es = {
 		duplicateOne: 'Hay un mod',
 		duplicateMany: 'Hay {{count}} mods',
 		duplicateWarning:
-			'instalado dos veces (versiones distintas del mismo mod a la vez) — puede causar crashes. Revisa: {{list}}',
+			'instalado dos veces (versiones distintas del mismo mod a la vez) — puede causar cierres inesperados. Revisa: {{list}}',
 		updateAll: 'Actualizar todos',
 		notInstalledYet: 'Todavía no instalaste ningún {{kind}} aquí.',
 		noneMatchCategories: 'Ningún {{kind}} instalado coincide con esas categorías.',
@@ -398,7 +398,7 @@ export const es = {
 		delete: 'Eliminar',
 		deleteTitle: 'Eliminar instancia',
 		deleteMessage:
-			'"{{name}}" y todos sus archivos (mundos, mods, configs) se van a borrar. No se puede deshacer.',
+			'"{{name}}" y todos sus archivos (mundos, mods, configs) se eliminarán. Esta acción es irreversible.',
 		exported: 'Exportado: {{path}}',
 		integrityOk: 'Todo en orden — no falta ningún archivo instalado.',
 		integrityMissing: 'Faltan {{count}} archivo{{plural}} que un modpack instaló: {{list}}',
@@ -411,9 +411,9 @@ export const es = {
 		otherInstanceRunning: 'También corriendo ahora: {{names}}',
 		multiInstanceTitle: 'Ya hay otra instancia corriendo',
 		multiInstanceSameAccount:
-			'Es la misma cuenta que estás por usar aquí — el multijugador puede fallar (no puedes estar en dos lados con el mismo jugador) y suma carga de CPU/RAM. ¿Igual quieres abrir esta también?',
+			'Esta cuenta ya está en uso. Ejecutar dos instancias con la misma cuenta puede impedir la conexión multijugador y aumentar el consumo de CPU y RAM. ¿Deseas continuar?',
 		multiInstanceDifferentAccount:
-			'Es otra cuenta, así que no hay problema de "mismo jugador" — pero dos instancias a la vez pesan más en CPU/RAM y solo se puede jugar una por vez con una persona. ¿Igual quieres abrir esta también?',
+			'Ejecutar dos instancias con cuentas diferentes aumenta el consumo de CPU y RAM. ¿Deseas continuar?',
 		multiInstanceProceed: 'Abrir igual',
 		multiInstanceDontAskAgain: 'No volver a preguntarme (editable en Ajustes)',
 		modsNotSupportedVanilla: 'No soportado en Vanilla',
@@ -446,12 +446,12 @@ export const es = {
 	instanceLogWindow: {
 		suspectsTitle: 'Posibles mods culpables',
 		suspectsHint:
-			'Según el reporte del cierre. Desactivarlos no los borra — se pueden volver a activar desde Mods.',
+			'Según el informe del cierre. Desactivarlos no los borra — se pueden volver a activar desde Mods.',
 		disableMod: 'Desactivar',
 		suspectDisabled: 'Desactivado',
 		rollbackHint: 'Si el juego empezó a fallar justo después de actualizar los mods:',
 		rollbackMods: 'Volver a las versiones anteriores',
-		rolledBackDone: 'Listo: los mods volvieron a la versión que tenían antes de actualizar.',
+		rolledBackDone: 'Se restauraron las versiones anteriores de los mods.',
 		stopFailed: 'No se pudo detener: {{error}}',
 		running: 'Corriendo…',
 		exited: 'Proceso finalizado{{codeSuffix}}',
@@ -467,9 +467,9 @@ export const es = {
 		errors: {
 			outOfMemory: 'Se quedó sin memoria RAM asignada — prueba subir la RAM máxima en Ajustes.',
 			unsupportedJavaVersion:
-				'Esta versión de Minecraft necesita una versión de Java más nueva que la instalada.',
+				'Esta versión de Minecraft necesita una versión de Java más reciente que la instalada.',
 			insufficientSystemRam:
-				'Le pediste más RAM de la que tiene disponible tu compu — reduce el máximo en Ajustes.',
+				'La memoria RAM solicitada supera la memoria disponible. Reduce el límite en Configuración.',
 			jniError: 'Conflicto entre mods, o una versión de Java incompatible con esta instancia.',
 			mixinConflict: 'Un mod (mixin) chocó con otro — prueba sacar el último mod que instalaste.',
 			missingDependency:
@@ -477,11 +477,11 @@ export const es = {
 			duplicateMod:
 				'Tienes el mismo mod instalado dos veces — revisa la lista de mods de la instancia.',
 			nativeCrash:
-				'La JVM crasheó de forma nativa (no es un error de un mod puntual) — puede ser drivers de video desactualizados, o falta de RAM real de la compu. Java dejó un hs_err_pid*.log con el detalle en la carpeta de la instancia.'
+				'La JVM presentó un error nativo. Puede deberse a controladores gráficos desactualizados o a memoria RAM insuficiente. Consulta el archivo hs_err_pid*.log en la carpeta de la instancia.'
 		},
-		crashSummary: 'La JVM crasheó de forma nativa — resumen del reporte:\n{{summary}}',
+		crashSummary: 'La JVM presentó un error nativo. Resumen del informe:\n{{summary}}',
 		exitOom:
-			'El sistema operativo cortó el juego por falta de memoria RAM (no solo la asignada al juego — memoria real de la compu). Cierra otros programas o reduce la memoria máxima en Ajustes.',
+			'El sistema operativo detuvo el juego por memoria RAM insuficiente. Cierra otras aplicaciones o reduce el límite de memoria en Configuración.',
 		exitNullCode:
 			'El juego se cerró de golpe sin avisar — normalmente es el sistema operativo cortando el proceso por falta de RAM. Prueba subir la memoria máxima en Ajustes.',
 		exitOtherCode:
@@ -512,7 +512,7 @@ export const es = {
 	modpacksPanel: {
 		vanillaNotSupported:
 			'Vanilla no soporta modpacks — elige Fabric, Forge, NeoForge o Quilt al crear la instancia.',
-		hint: 'Instalar un modpack agrega sus mods y configuración a esta instancia — no reemplaza lo que ya tenías. Quitarlo borra exactamente lo que trajo, nada más.',
+		hint: 'La instalación de un modpack incorpora sus mods y archivos de configuración. Al desinstalarlo, solo se eliminan los archivos que incorporó.',
 		installedCount: 'Instalados ({{count}})',
 		update: 'Actualizar',
 		overwriteWarningTitle: 'Ya hay un modpack instalado',
@@ -703,7 +703,7 @@ export const es = {
 		connectionPublicReady:
 			'Esta dirección ya sirve para cualquiera, esté donde esté — TFL Client abrió el puerto solo en tu router.',
 		connectionPublicManual:
-			'Esta dirección sirve para cualquiera, pero tu router no dejó abrirla sola: hay que abrir (port forward) el puerto {{port}} a mano — busca "port forwarding" + el modelo de tu router.',
+			'Para permitir conexiones externas, configura manualmente la redirección del puerto {{port}} en el enrutador.',
 		connectionLanFallback:
 			'Si están en la misma red Wi-Fi, también pueden usar {{address}} directamente.',
 		connectionUnavailable:
@@ -711,7 +711,7 @@ export const es = {
 		connectionTunnelReady:
 			'Esta dirección ya sirve para cualquiera, esté donde esté — no depende de tu router.',
 		playitPitch:
-			'¿Se sigue complicando la conexión? Vinculá una cuenta gratis de playit.gg (un click, sin tarjeta) y la dirección va a andar siempre, sin depender del router.',
+			'Si no puedes establecer la conexión, vincula una cuenta gratuita de playit.gg para obtener una dirección de conexión sin configurar el enrutador.',
 		playitLinkButton: 'Vincular playit.gg',
 		playitLinking: 'Esperando confirmación en el navegador…'
 	},
@@ -733,10 +733,10 @@ export const es = {
 		lead: 'Cuando inicies el servidor, TFL Client intenta que la dirección funcione sola. Esto es lo que puede pasar:',
 		upnpTitle: 'Lo normal: automático',
 		upnpSub:
-			'Si tu router soporta UPnP (la mayoría), TFL Client abre el puerto solo — copiás la dirección y listo, no hay que hacer nada más.',
+			'Si el enrutador admite UPnP, TFL Client configura el puerto automáticamente. Copia la dirección de conexión.',
 		playitTitle: 'Si tu router no coopera: playit.gg',
 		playitSub:
-			'Aparece un botón para vincular una cuenta gratis de playit.gg — un solo click, una sola vez, nunca más hace falta repetirlo.',
+			'Selecciona el botón para vincular una cuenta gratuita de playit.gg. Solo se requiere una vinculación.',
 		gotIt: 'Entendido'
 	}
 };

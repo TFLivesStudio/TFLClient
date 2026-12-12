@@ -37,7 +37,7 @@ const words = {
 	],
 	charts: ['Gráficas históricas', 'History charts'],
 	chartHint: [
-		'Muestras reales cada segundo mientras el proceso está activo y la consola visible. Sin datos se muestra un hueco. El historial se conserva al detenerse, durante esta sesión de consola.',
+		'Muestras reales cada dos segundos mientras el proceso está activo y la consola es visible. Los intervalos sin datos quedan vacíos. El historial se conserva durante esta sesión.',
 		'Real samples every second while the process is running and the console is visible. Missing data leaves a gap. History remains after stopping, during this console session.'
 	],
 	cpu: ['CPU', 'CPU'],

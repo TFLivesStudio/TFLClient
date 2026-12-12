@@ -9,6 +9,11 @@ function paint(canvas: HTMLCanvasElement, image: HTMLImageElement, slim: boolean
 	if (!ctx) return;
 	ctx.clearRect(0, 0, canvas.width, canvas.height);
 	ctx.imageSmoothingEnabled = false;
+	// The full body spans ~20 × 36 model units. Fit it without cropping feet,
+	// then downsample the dense raster at display size.
+	const density=Math.min(canvas.width/21,canvas.height/37);
+	const originX=(canvas.width-21*density)/2+0.5*density;
+	const originY=(canvas.height-37*density)/2+1*density;
 	const scale = image.naturalWidth / 64;
 	const legacy = image.naturalWidth === image.naturalHeight * 2;
 	function box(
@@ -35,7 +40,7 @@ function paint(canvas: HTMLCanvasElement, image: HTMLImageElement, slim: boolean
 			ty: number,
 			shade: number
 		) {
-			ctx!.setTransform(a * 6, b * 6, c * 6, e * 6, tx * 6, ty * 6);
+			ctx!.setTransform(a*density,b*density,c*density,e*density,originX+tx*density,originY+ty*density);
 			const patch = (ox: number, oy: number) =>
 				ctx!.drawImage(
 					image,
@@ -90,6 +95,6 @@ export function PlayerPortrait({ account }: { account: MinecraftUser }) {
 		};
 	}, [account.username, skin?.url, skin?.variant]);
 	return (
-		<canvas className="player-portrait" ref={ref} width={120} height={174} aria-hidden="true" />
+		<canvas className="player-portrait" ref={ref} width={240} height={348} aria-hidden="true" />
 	);
 }
