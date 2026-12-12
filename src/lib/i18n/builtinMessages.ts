@@ -1,11 +1,13 @@
 import { validLanguageMessage, type LanguageMessage } from './language.ts';
 import { coreRows } from './translations/core.ts';
 import { detailRows } from './translations/details.ts';
+import { workflowRows } from './translations/workflows.ts';
 export const translatedLocales=['pt-BR','de-DE','ru-RU','hi-IN','ja-JP','fr-FR','tr-TR','ko-KR'] as const;
 const translations=new Map<string,readonly string[]>();
-for(const line of (coreRows+'\n'+detailRows).split('\n')){
+for(const line of (coreRows+'\n'+detailRows+'\n'+workflowRows).split('\n')){
  if(!line.trim())continue;
- const [source,...values]=line.split('|');
+ const [encoded,...values]=line.split('|');
+ const source=encoded.replaceAll('↵','\n');
  if(values.length!==translatedLocales.length||values.some(v=>!validLanguageMessage(v,source)))throw new Error('Invalid built-in translation: '+source);
  if(translations.has(source))throw new Error('Duplicate built-in translation: '+source);
  translations.set(source,values);
