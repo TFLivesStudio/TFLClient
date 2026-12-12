@@ -105,9 +105,7 @@ function DeferredSettings() {
 }
 const TflSelection = lazy(() => import('./TflSelection'));
 const ModrinthModpacksModal = lazy(() => import('./ModrinthModpacks'));
-const ContentExplorerView = lazyView(
-	() => import('$lib/components/library/ContentExplorerView.svelte')
-);
+const ContentExplorerView = lazy(() => import('./ContentExplorerView'));
 
 const modalState = projectLegacyState(() => ({
 	open: { ...modals },
