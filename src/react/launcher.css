@@ -411,24 +411,6 @@ html .app-shell {
 	padding: 7px;
 	user-select: text;
 }
-.settings-refresh .preference-row .language-options {
-	display: flex;
-	gap: 6px;
-	flex-wrap: wrap;
-	justify-content: flex-end;
-}
-.settings-refresh .preference-row .language-option {
-	min-height: 36px;
-	padding: 6px 10px;
-	width: auto;
-	font-size: 12px;
-}
-.settings-refresh .preference-row .language-option small {
-	display: none;
-}
-.settings-refresh .preference-row .language-hint {
-	display: none;
-}
 .app-shell .settings-refresh :is(.appearance-settings, .launch-settings) {
 	gap: 12px;
 }
@@ -449,8 +431,7 @@ html .app-shell {
 		gap: 7px;
 		padding: 10px;
 	}
-	.preference-row .preference-value,
-	.preference-row .language-picker {
+	.preference-row .preference-value {
 		grid-column: 2/-1;
 		justify-self: start;
 	}

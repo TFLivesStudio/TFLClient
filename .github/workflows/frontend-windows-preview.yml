@@ -6,6 +6,9 @@ on:
       - src/**
       - tests/visual/reimagined-motion.mjs
       - tests/visual/reimagined-layout.mjs
+      - tests/visual/reimagined-languages.mjs
+      - tests/unit/builtin-languages.test.mjs
+      - tests/unit/languages.test.mjs
       - tests/unit/international-layout.test.mjs
       - tests/visual/native-motion.mjs
       - tests/visual/fixture.mjs

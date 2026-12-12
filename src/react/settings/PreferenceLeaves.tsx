@@ -1,10 +1,11 @@
 import {useState,useEffect,useRef} from 'react';
 import {useStore} from 'zustand';
-import {Check,Pipette,Globe2,RotateCcw,Monitor,Moon,Sun} from 'lucide-react';
+import {Listbox,ListboxButton,ListboxOptions,ListboxOption} from '@headlessui/react';
+import {Check,Pipette,Globe2,RotateCcw,Monitor,Moon,Sun,ChevronDown,Loader2} from 'lucide-react';
 import {projectState} from '$lib/state/observable';
 import {tr} from '$lib/i18n/experience';
 import {vr} from '$lib/i18n/refresh';
-import {i18nState,languageOptions,languageState,setLocale,translateMessage} from '$lib/i18n/index';
+import {i18nState,languageOptions,languageState,setLocale} from '$lib/i18n/index';
 import {visual,setVisual,preferenceStatus} from '$lib/visual/preferences';
 import {addonState,addonThemes,selectAddonTheme} from '$lib/addons/state';
 import {accentText} from '$lib/visual/policy';
@@ -18,9 +19,24 @@ import './preferences-leaves.css';
 const localeStore=projectState(()=>({locale:i18nState.locale,options:languageOptions(),saving:languageState.saving,error:languageState.error,retry:languageState.retryLocale}));
 const appearanceStore=projectState(()=>({style:visual.style,pixelType:visual.pixelType,customAccent:visual.customAccent,theme:appState.settings?.theme,addonTheme:addonState.theme,themes:addonThemes(),addonError:addonState.error,saveError:preferenceStatus.error}));
 const modeStore=projectState(()=>experience.mode);
-export function LanguagePicker(){
+export function LanguagePicker() {
  const s=useStore(localeStore,x=>x.value);
- return <div className="language-picker"><div className="language-options" role="group" aria-label={tr('Idioma de la aplicación','Application language')}>{s.options.map(option=><button key={option.locale} type="button" className={'language-option'+(s.locale===option.locale?' chosen':'')} aria-pressed={s.locale===option.locale} disabled={s.saving} onClick={()=>void setLocale(option.locale)}>{option.flag?<img src={option.flag} alt="" width={28} height={19}/>:<Globe2 size={22} aria-hidden="true"/>}<span><strong lang={option.locale}>{option.name}</strong>{option.packageId&&<small>{tr('Complemento','Extension')}</small>}</span></button>)}</div><p className="language-hint">{translateMessage('language.available',s.options.length===1?'{{count}} idioma disponible':'{{count}} idiomas disponibles','{{count}} languages available',{count:s.options.length})}</p><p className="language-hint">{tr('Instala y activa un paquete de idioma en Addons para añadir otra lengua. Las claves que falten usan su idioma de respaldo.','Install and enable a language package in Addons to add a language. Missing keys use its fallback language.')}</p>{!['en-US','es-419'].includes(s.locale)&&<p className="language-hint">{tr('Los textos que aún no tienen traducción se muestran en inglés.','Text that is not yet translated is displayed in English.')}</p>}{s.saving&&<p role="status">{tr('Guardando idioma…','Saving language…')}</p>}{s.error&&<div className="language-error" role="alert"><p>{s.error}</p>{s.retry&&<button type="button" onClick={()=>void setLocale(s.retry!)}><RotateCcw size={14}/>{tr('Reintentar','Retry')}</button>}</div>}</div>
+ const selected=s.options.find(option=>option.locale===s.locale);
+ const label=tr('Idioma del launcher','Launcher language');
+ return <div className="language-picker">
+  <Listbox value={s.locale} onChange={(locale:string)=>{if(locale!==s.locale)void setLocale(locale)}} disabled={s.saving}>
+   <ListboxButton className="language-select-trigger" aria-label={label} aria-busy={s.saving}>
+    {({open})=><><span className="language-select-value">{selected?.flag?<img src={selected.flag} alt="" width={24} height={18}/>:<Globe2 size={18} aria-hidden="true"/>}<strong lang={selected?.locale} dir={selected?.direction}>{selected?.name??s.locale}</strong></span>{s.saving?<Loader2 size={16} className="language-select-spinner" aria-hidden="true"/>:<ChevronDown size={16} className={open?'language-chevron open':'language-chevron'} aria-hidden="true"/>}</>}
+   </ListboxButton>
+   <ListboxOptions anchor={{to:'bottom end',gap:6,padding:12}} portal modal={false} className="language-select-menu" aria-label={label}>
+    {s.options.map(option=><ListboxOption key={option.locale} value={option.locale} className="language-option">
+     {({selected:checked})=><>{option.flag?<img src={option.flag} alt="" width={24} height={18}/>:<Globe2 size={18} aria-hidden="true"/>}<span className="language-option-name"><strong lang={option.locale} dir={option.direction}>{option.name}</strong>{option.packageId&&<small>{tr('Complemento','Extension')}</small>}</span>{checked&&<Check size={16} className="language-option-check" aria-hidden="true"/>}</>}
+    </ListboxOption>)}
+   </ListboxOptions>
+  </Listbox>
+  {s.saving&&<span className="language-sr-only" role="status">{tr('Guardando idioma…','Saving language…')}</span>}
+  {s.error&&<div className="language-error" role="alert"><p>{s.error}</p>{s.retry&&<button type="button" onClick={()=>void setLocale(s.retry!)}><RotateCcw size={14}/>{tr('Reintentar','Retry')}</button>}</div>}
+ </div>
 }
 const colors = [
 		['TFL Blue', '#3b82f6'],

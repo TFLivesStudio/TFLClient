@@ -8,5 +8,5 @@ html:is(:lang(hi), :lang(ja), :lang(ko), :lang(ru)) :is(button, input, select, t
   font-family: var(--script-font) !important;
   letter-spacing: normal;
 }
-.language-option strong:is(:lang(hi), :lang(ja), :lang(ko), :lang(ru)) { font-family: var(--script-font) !important; letter-spacing: normal; }
+:is(.language-option,.language-select-trigger) strong:is(:lang(hi), :lang(ja), :lang(ko), :lang(ru)) { font-family: var(--script-font) !important; letter-spacing: normal; }
 .language-option strong { line-height: 1.5; }
