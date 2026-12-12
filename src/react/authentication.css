@@ -310,7 +310,7 @@
 		animation: tfl-spin 0.8s linear infinite;
 	}
 
-.react-onboarding @keyframes tfl-spin {
+@keyframes tfl-spin {
 		from {
 			transform: rotate(0deg);
 		}
@@ -358,7 +358,7 @@
 	.react-onboarding .brand-mark {
 		border-radius: var(--border-radius);
 	}
-.react-onboarding @media (max-height: 650px) {
+@media (max-height: 650px) {
 		.react-onboarding .onboarding-card {
 			padding: 26px;
 		}

@@ -54,7 +54,7 @@
 		font-size: 0.72rem;
 	}
 
-.react-context-menu @keyframes tfl-menu-in {
+@keyframes tfl-menu-in {
 		from {
 			opacity: 0;
 			transform: scale(0.96) translateY(-2px);
@@ -65,7 +65,7 @@
 		}
 	}
 
-.react-context-menu @keyframes tfl-menu-out {
+@keyframes tfl-menu-out {
 		from {
 			opacity: 1;
 			transform: scale(1) translateY(0);
@@ -254,7 +254,7 @@
 		animation: tfl-skeleton-shimmer 1.6s ease-in-out infinite;
 	}
 
-.react-system-status @keyframes tfl-skeleton-shimmer {
+@keyframes tfl-skeleton-shimmer {
 		0% {
 			background-position: 200% 0;
 		}
