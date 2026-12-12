@@ -1,5 +1,5 @@
 import { observable } from '$lib/state/observable';
-import { react, stopReactions } from '$lib/scenes/reactions.svelte';
+import { react, stopReactions } from '$lib/scenes/reactions';
 import { authText } from '$lib/i18n/auth';
 import { listen } from '@tauri-apps/api/event';
 export interface Notice {

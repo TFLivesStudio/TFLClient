@@ -1,5 +1,5 @@
 import { startPreferenceAuthority } from '$lib/integrations/preferences';
-import { restoreVisualPreferences } from '$lib/visual/preferences.svelte';
+import { restoreVisualPreferences } from '$lib/visual/preferences';
 import { listen } from '@tauri-apps/api/event';
 import { exposePerfReport, perfMarkUsable, perfMeasure } from '$lib/perf';
 import { getCurrentUser, getSettings } from '$lib/api';
@@ -7,16 +7,16 @@ import {
 	applyQualityVisuals,
 	observeAppearance,
 	restoreAppearance
-} from '$lib/state/appearanceState.svelte';
-import { initDownloadListener } from '$lib/state/downloadState.svelte';
+} from '$lib/state/appearanceState';
+import { initDownloadListener } from '$lib/state/downloadState';
 import { initDragDropListener } from '$lib/state/dragDrop';
-import { initGameSessionListener } from '$lib/state/gameSession.svelte';
-import { refreshAfterInstanceStopped, refreshInstances } from '$lib/state/instanceState.svelte';
-import { initNetworkListener } from '$lib/state/network.svelte';
-import { initServerSessionListener } from '$lib/state/serverSessions.svelte';
-import { appState } from '$lib/state/state.svelte';
-import { ui } from '$lib/state/uiState.svelte';
-import { checkAndDownloadUpdate } from '$lib/state/updateState.svelte';
+import { initGameSessionListener } from '$lib/state/gameSession';
+import { refreshAfterInstanceStopped, refreshInstances } from '$lib/state/instanceState';
+import { initNetworkListener } from '$lib/state/network';
+import { initServerSessionListener } from '$lib/state/serverSessions';
+import { appState } from '$lib/state/state';
+import { ui } from '$lib/state/uiState';
+import { checkAndDownloadUpdate } from '$lib/state/updateState';
 
 // Esta misma index.html también se usa para la ventana emergente del log
 // en vivo — Tauri la abre con un initialization_script que setea esta

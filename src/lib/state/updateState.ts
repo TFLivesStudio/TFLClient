@@ -2,7 +2,7 @@ import { observable } from '$lib/state/observable';
 import { listen } from '@tauri-apps/api/event';
 import { relaunch } from '@tauri-apps/plugin-process';
 import { updateCheck, updateDownload, updateInstall } from '$lib/api';
-import { appState } from '$lib/state/state.svelte';
+import { appState } from '$lib/state/state';
 import type { UpdateInfo } from '$lib/types/types';
 import {
 	INITIAL_UPDATE_SNAPSHOT,

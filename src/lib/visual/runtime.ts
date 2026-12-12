@@ -1,6 +1,6 @@
 import { observable } from '$lib/state/observable';
-import { gameSession } from '$lib/state/gameSession.svelte';
-import { appearance } from '$lib/state/appearanceState.svelte';
+import { gameSession } from '$lib/state/gameSession';
+import { appearance } from '$lib/state/appearanceState';
 import { resolveCapabilities } from './policy';
 export const runtime = observable({
 	visible: true,

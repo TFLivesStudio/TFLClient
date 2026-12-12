@@ -1,6 +1,6 @@
 import { observable } from '$lib/state/observable';
-import { navigation } from '$lib/visual/navigation.svelte';
-import { appState } from '$lib/state/state.svelte';
+import { navigation } from '$lib/visual/navigation';
+import { appState } from '$lib/state/state';
 import type { InstanceData } from '$lib/types/types';
 
 // Estado de UI global del shell de la app: flags de arranque/onboarding,

@@ -1,5 +1,5 @@
 import { observable } from '$lib/state/observable';
-import { appState } from './state.svelte';
+import { appState } from './state';
 
 /**
  * Ancho reactivo de la ventana — Entrega B (Shell responsive). No existía

@@ -1,9 +1,9 @@
 // Ajustes, RAM recomendada y fondo personalizado
 import { invoke } from './invoke';
 import type { Settings, QualityProfile, RecommendedRam } from '$lib/types/types';
-import { appState } from '$lib/state/state.svelte';
-import { settingsSaveStatus } from '$lib/state/settingsSave.svelte';
-export { settingsSaveStatus } from '$lib/state/settingsSave.svelte';
+import { appState } from '$lib/state/state';
+import { settingsSaveStatus } from '$lib/state/settingsSave';
+export { settingsSaveStatus } from '$lib/state/settingsSave';
 
 let persisted: Settings | null = null;
 let queue: Promise<unknown> = Promise.resolve();

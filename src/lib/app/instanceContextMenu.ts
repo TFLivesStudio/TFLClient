@@ -1,8 +1,8 @@
 import { Blocks, FileOutput, FolderOpen, Play, Rocket } from 'lucide-react';
 import { createInstanceShortcut, exportInstanceAsMrpack, openInstanceFolder } from '$lib/api';
 import type { ContextMenuItem } from '../../react/ContextMenu';
-import { t } from '$lib/i18n/index.svelte';
-import { openInstanceTab } from '$lib/state/instanceState.svelte';
+import { t } from '$lib/i18n/index';
+import { openInstanceTab } from '$lib/state/instanceState';
 import type { InstanceData } from '$lib/types/types';
 import { isSelectionInstance } from '$lib/selection-identity';
 
