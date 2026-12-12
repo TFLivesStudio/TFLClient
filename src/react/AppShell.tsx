@@ -11,14 +11,13 @@ import { startVisualRuntime, effects, runtime } from '$lib/visual/runtime.svelte
 import { TitleBar } from './TitleBar';
 import { Rail } from './Rail';
 import { Onboarding } from './Onboarding';
-import InstanceDetail from '$lib/components/library/InstanceDetail.svelte';
+import { InstanceDetail } from './instance/InstanceDetail';
 import { HomeView } from './HomeView';
 import { TflLogo } from './TflLogo';
 import { appState } from '$lib/state/state.svelte';
 import { initViewportListener } from '$lib/state/viewport.svelte';
 import { handleOnboardingDone } from '$lib/state/accountState.svelte';
 import { handleInstanceChanged, instanceNav } from '$lib/state/instanceState.svelte';
-import { LegacyView } from './LegacyView';
 import { projectLegacyState } from './legacy.svelte';
 import { LibraryView } from './LibraryView';
 import { ServersWorkspace } from './ServersWorkspace';
@@ -84,15 +83,7 @@ export function AppShell() {
 					/>
 					<main className="main-content" ref={main}>
 						{state.selected ? (
-							<LegacyView
-								key={`${state.selected.uuid}-${state.navNonce}`}
-								component={InstanceDetail}
-								props={{
-									instance: state.selected,
-									initialTab: state.initialTab,
-									onChanged: handleInstanceChanged
-								}}
-							/>
+							<InstanceDetail key={`${state.selected.uuid}-${state.navNonce}`} instance={state.selected} initialTab={state.initialTab} onChanged={handleInstanceChanged}/>
 						) : state.section === 'library' ? (
 							<LibraryView />
 						) : state.section === 'servers' ? (
