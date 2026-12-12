@@ -4,7 +4,7 @@ import { eldervale, loadBackgrounds, staticUrl, useBackground } from './model';
 const EldervaleBackground = lazy(() =>
 	import('./EldervaleBackground').catch((error) => {
 		console.error('[Eldervale] Scene module failed to load', error);
-		return { default: () => null };
+		return { default: () => <></> };
 	})
 );
 
