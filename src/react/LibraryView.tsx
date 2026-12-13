@@ -3,7 +3,6 @@ import { ChevronRight, Download, Folder, Globe, Plus, Search, ArrowDownWideNarro
 import { useStore } from 'zustand';
 import { instanceEdition, instanceDisplayName } from '$lib/selection-identity';
 import { appState } from '$lib/state/state';
-import { experience, setExperienceMode, experienceStatus } from '$lib/state/experience';
 import { orderByActivity } from '$lib/state/instanceOrder';
 import { tr } from '$lib/i18n/experience';
 import { selectInstance } from '$lib/state/instanceState';
@@ -28,13 +27,12 @@ const library = projectState(() => ({
   instance, running: isRunning(instance), meta: { ...instanceVisual(instance.uuid) },
   name: instanceDisplayName(instance), edition: instanceEdition(instance), version: instance.mc_version
  })),
- advanced: experience.mode === 'advanced', groups: visual.groups.slice(), locale: i18nState.locale,
- savingMode: experienceStatus.saving, modeError: experienceStatus.error
+ groups: visual.groups.slice(), locale: i18nState.locale
 }));
 type Sort = 'recent' | 'oldest' | 'name' | 'name-desc';
 type Menu = { x: number; y: number; items: ContextMenuItem[] };
 export function LibraryView({ serversOnly = false }: { serversOnly?: boolean }) {
- const { rows, advanced, groups, locale, savingMode, modeError } = useStore(library, s => s.value);
+ const { rows, groups, locale } = useStore(library, s => s.value);
  const [query,setQuery] = useState('');
  const [sort,setSort] = useState<Sort>('recent');
  const [filter,setFilter] = useState('all');
@@ -42,8 +40,9 @@ export function LibraryView({ serversOnly = false }: { serversOnly?: boolean }) 
  const [creating,setCreating] = useState(false);
  const [groupTarget,setGroupTarget] = useState<string | null>(null);
  const [menu,setMenu] = useState<Menu | null>(null);
+ const [launchError,setLaunchError] = useState('');
  const candidates = rows.filter(({instance}) => Boolean(instance.server_type) === serversOnly);
- const selection = advanced && (!filter.startsWith('group:') || groups.includes(filter.slice(6))) ? filter : 'all';
+ const selection = (!filter.startsWith('group:') || groups.includes(filter.slice(6))) ? filter : 'all';
  const term = query.trim().toLocaleLowerCase(locale);
  const results = candidates.filter(({name,edition,version,meta}) =>
   (name+' '+version+' '+edition).toLocaleLowerCase(locale).includes(term) &&
@@ -71,10 +70,6 @@ export function LibraryView({ serversOnly = false }: { serversOnly?: boolean }) 
    ]);
   }}>
   <div className="library-toolbar" role="toolbar" aria-label={vr('library')}>
-   <div className="library-mode" role="group" aria-label={tr('Modo de experiencia','Experience mode')}>
-    <button type="button" disabled={savingMode} aria-pressed={!advanced} onClick={()=>void setExperienceMode('simple')}>{tr('Fácil','Easy')}</button>
-    <button type="button" disabled={savingMode} aria-pressed={advanced} onClick={()=>void setExperienceMode('advanced')}>{tr('Experto','Expert')}</button>
-   </div>
    <label className="library-search" data-search-control><Search size={16} aria-hidden="true"/><input type="search" aria-label={vr('search')} placeholder={serversOnly?tr('Buscar servidores…','Search servers…'):tr('Buscar instancias…','Search instances…')} value={query} onChange={e=>setQuery(e.target.value)}/></label>
    <label className="library-sort"><ArrowDownWideNarrow size={15} aria-hidden="true"/><select aria-label={tr('Ordenar instancias','Sort instances')} value={sort} onChange={e=>setSort(e.target.value as Sort)}>
     <option value="recent">{tr('Última partida (descendente)','Last Played (descending)')}</option>
@@ -85,8 +80,8 @@ export function LibraryView({ serversOnly = false }: { serversOnly?: boolean }) 
    <button type="button" className="vr-control library-import" onClick={()=>openModal(serversOnly?'joinServer':'importInstance')}>{serversOnly?<Globe size={15}/>:<Download size={15}/>} {serversOnly?tr('Conectarse','Join server'):tr('Importar','Import')}</button>
    <button type="button" className="vr-control primary library-create" onClick={create}><Plus size={16}/>{serversOnly?tr('Crear servidor','Create server'):tr('Crear instancia','Create Instance')}</button>
   </div>
-  {modeError&&<p role="alert" className="library-message">{modeError}</p>}
-  {advanced&&(groups.length>0||candidates.some(r=>r.meta.favorite))&&<nav className="library-groups" aria-label={vr('groups')}>
+  {launchError&&<div className="library-message" role="alert"><span>{launchError}</span><button type="button" onClick={()=>setLaunchError('')}>{tr('Cerrar','Dismiss')}</button></div>}
+  {(groups.length>0||candidates.some(r=>r.meta.favorite))&&<nav className="library-groups" aria-label={vr('groups')}>
    <button type="button" aria-pressed={selection==='all'} onClick={()=>setFilter('all')}>{vr('all')}</button>
    <button type="button" aria-pressed={selection==='favorites'} onClick={()=>setFilter('favorites')}><Pin size={13}/>{vr('favorites')}</button>
    {groups.map(group=><button key={group} type="button" aria-pressed={selection==='group:'+group} onClick={()=>setFilter('group:'+group)}
@@ -101,18 +96,18 @@ export function LibraryView({ serversOnly = false }: { serversOnly?: boolean }) 
   <div className="library-scroll">
    <div className="library-items compact-items">
     {results.map(({instance,running,meta,name,edition,version})=><article key={instance.uuid} className={'vr-library-row'+(running?' running':'')} data-preparing={!!instance.preparation||undefined}
-     draggable={advanced} onDragStart={e=>{e.dataTransfer.setData('application/x-tfl-instance',instance.uuid);e.dataTransfer.effectAllowed='move';}}
+     draggable onDragStart={e=>{e.dataTransfer.setData('application/x-tfl-instance',instance.uuid);e.dataTransfer.effectAllowed='move';}}
      onContextMenu={e=>{e.preventDefault();e.stopPropagation();rowMenu(instance,e.clientX,e.clientY,e.currentTarget);}}
      onKeyDown={e=>{if(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10')){e.preventDefault();const r=e.currentTarget.getBoundingClientRect();rowMenu(instance,r.left+12,r.bottom,e.currentTarget);}}}>
       <button type="button" className="instance-open" aria-keyshortcuts="Shift+F10" onClick={()=>selectInstance(instance)}>
-       <InstanceMark instance={instance}/><span className="instance-copy"><strong title={name}>{name}{meta.favorite&&<Pin size={12} className="instance-pin" aria-label={tr('Fijada','Pinned')}/>}</strong><span>{version} - {edition}{running?' · '+vr('running'):instance.preparation?' · '+tr('Preparando','Preparing'):''}</span></span>
+       <InstanceMark instance={instance}/><span className="instance-copy"><strong title={name}>{name}{meta.favorite&&<Pin size={12} className="instance-pin" aria-label={tr('Fijada','Pinned')}/>}</strong><span>{version} - {edition.charAt(0).toUpperCase()+edition.slice(1)}{running?' · '+vr('running'):instance.preparation?' · '+tr('Preparando','Preparing'):''}</span></span>
       </button>
-      <div className="row-actions">{instance.server_type?<button type="button" className="vr-control" aria-label={vr('open')+' '+name} onClick={()=>selectInstance(instance)}><ChevronRight size={18}/></button>:<LaunchControl instance={instance} compact/>}</div>
+      <div className="row-actions">{instance.server_type?<button type="button" className="vr-control" aria-label={vr('open')+' '+name} onClick={()=>selectInstance(instance)}><ChevronRight size={18}/></button>:<LaunchControl instance={instance} compact onError={setLaunchError}/>}</div>
     </article>)}
    </div>
    {!results.length&&<div className="library-empty"><Folder size={32}/><h2>{candidates.length?tr('No hay coincidencias','No matching instances'):serversOnly?tr('No hay servidores','No servers'):vr('empty')}</h2><button className="vr-control" onClick={()=>candidates.length?(setQuery(''),setFilter('all')):create()}>{candidates.length?tr('Restablecer filtros','Reset filters'):tr('Crear instancia','Create instance')}</button></div>}
   </div>
-  <footer className="library-hint">{advanced?tr('Haz clic derecho en la lista para crear una instancia o grupo. Puedes arrastrar instancias a un grupo.','Right-click anywhere in the list to create a new instance or group. You can drag instances onto a group to move them in.'):tr('Haz clic derecho para ver las acciones de una instancia.','Right-click to view instance actions.')}</footer>
+  <footer className="library-hint">{tr('Haz clic derecho en la lista para crear una instancia o grupo. Puedes arrastrar instancias a un grupo.','Right-click anywhere in the list to create a new instance or group. You can drag instances onto a group to move them in.')}</footer>
   {menu&&<ContextMenu key={menu.x+':'+menu.y+':'+menu.items.map(i=>i.id).join(',')} x={menu.x} y={menu.y} items={menu.items} onClose={()=>setMenu(null)}/>}
  </section>;
 }

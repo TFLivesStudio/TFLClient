@@ -13,11 +13,13 @@ import type { InstanceData } from '$lib/types/types';
 export function LaunchControl({
 	instance,
 	featured = false,
-	compact = false
+	compact = false,
+	onError
 }: {
 	instance: InstanceData;
 	featured?: boolean;
 	compact?: boolean;
+	onError?: (message: string) => void;
 }) {
 	const [busy, setBusy] = useState(false);
 	const pending = useRef(false);
@@ -29,6 +31,7 @@ export function LaunchControl({
 		pending.current = true;
 		setBusy(true);
 		setError(null);
+		onError?.('');
 		try {
 			if (remember && appState.settings) {
 				await patchSettings({ multi_instance_warning_dismissed: true })
@@ -39,7 +42,8 @@ export function LaunchControl({
 			}
 			await launchInstance(instance.name);
 		} catch (failure) {
-			setError({ uuid: instance.uuid, message: String(failure) });
+			if (onError) onError(instance.name + ': ' + String(failure));
+			else setError({ uuid: instance.uuid, message: String(failure) });
 		} finally {
 			pending.current = false;
 			setBusy(false);
@@ -62,7 +66,7 @@ export function LaunchControl({
 		<>
 			<button
 				type="button"
-				data-pixel-control="primary"
+				data-pixel-control={compact ? undefined : "primary"}
 				className={compact ? "vr-control library-play" : "vr-control primary"}
 				disabled={busy}
 				aria-busy={busy}
