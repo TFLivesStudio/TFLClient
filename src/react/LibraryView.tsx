@@ -1,378 +1,118 @@
-import { useState, type CSSProperties } from 'react';
-import {
-	ChevronRight,
-	Download,
-	Folder,
-	Globe,
-	Grid2X2,
-	List,
-	MoreHorizontal,
-	Plus,
-	Search,
-	Star,
-	X
-} from 'lucide-react';
+import { useState } from 'react';
+import { ChevronRight, Download, Folder, Globe, Plus, Search, ArrowDownWideNarrow, Pin } from 'lucide-react';
 import { useStore } from 'zustand';
 import { instanceEdition, instanceDisplayName } from '$lib/selection-identity';
 import { appState } from '$lib/state/state';
-import { experience } from '$lib/state/experience';
+import { experience, setExperienceMode, experienceStatus } from '$lib/state/experience';
 import { orderByActivity } from '$lib/state/instanceOrder';
 import { tr } from '$lib/i18n/experience';
 import { selectInstance } from '$lib/state/instanceState';
-import { openModal, openInstanceContextMenu } from '$lib/state/uiState';
+import { openModal } from '$lib/state/uiState';
 import { gameSession } from '$lib/state/gameSession';
 import { serverSessions } from '$lib/state/serverSessions';
-import {
-	visual,
-	instanceVisual,
-	setInstanceVisual,
-	setVisual,
-	addGroup,
-	removeGroup
-} from '$lib/visual/preferences';
+import { visual, instanceVisual, setInstanceVisual, addGroup, removeGroup } from '$lib/visual/preferences';
 import { vr } from '$lib/i18n/refresh';
 import { i18nState } from '$lib/i18n/index';
-import { Pagination, useCapacity } from './Pagination';
 import { InstanceMark } from './InstanceMark';
 import { LaunchControl } from './LaunchControl';
-import { resolveBanner } from '$lib/visual/banners';
+import { ContextMenu, type ContextMenuItem } from './ContextMenu';
+import { buildInstanceContextMenuItems } from '$lib/app/instanceContextMenu';
 import type { InstanceData } from '$lib/types/types';
 import { projectState } from '$lib/state/observable';
 
 function isRunning(instance: InstanceData) {
-	return instance.server_type
-		? serverSessions.running.has(instance.name)
-		: gameSession.running.some((session) => session.name === instance.name);
+ return instance.server_type ? serverSessions.running.has(instance.name) : gameSession.running.some(s => s.name === instance.name);
 }
-
 const library = projectState(() => ({
-	rows: orderByActivity(appState.instances, isRunning).map((instance) => ({
-		instance,
-		running: isRunning(instance),
-		meta: { ...instanceVisual(instance.uuid) },
-		name: instanceDisplayName(instance),
-		edition: instanceEdition(instance),
-		version: instance.mc_version,
-		preparing: Boolean(instance.preparation),
-		lastPlayed: instance.last_played,
-		lastActivity: instance.last_activity ?? instance.last_played
-	})),
-	advanced: experience.mode === 'advanced',
-	groups: visual.groups.slice(),
-	grid: visual.libraryView === 'grid',
-	locale: i18nState.locale
+ rows: orderByActivity(appState.instances, isRunning).map(instance => ({
+  instance, running: isRunning(instance), meta: { ...instanceVisual(instance.uuid) },
+  name: instanceDisplayName(instance), edition: instanceEdition(instance), version: instance.mc_version
+ })),
+ advanced: experience.mode === 'advanced', groups: visual.groups.slice(), locale: i18nState.locale,
+ savingMode: experienceStatus.saving, modeError: experienceStatus.error
 }));
-const filters = ['all', 'recent', 'favorites'] as const;
-
+type Sort = 'recent' | 'oldest' | 'name' | 'name-desc';
+type Menu = { x: number; y: number; items: ContextMenuItem[] };
 export function LibraryView({ serversOnly = false }: { serversOnly?: boolean }) {
-	const { rows, advanced, groups, grid, locale } = useStore(library, (store) => store.value);
-	const [query, setQuery] = useState('');
-	const [index, setIndex] = useState(0);
-	const [filter, setFilter] = useState('all');
-	const [groupName, setGroupName] = useState('');
-	const [creating, setCreating] = useState(false);
-	const selection = !advanced && filter.startsWith('group:') ? 'all' : filter;
-	const candidates = rows.filter(({ instance }) => Boolean(instance.server_type) === serversOnly);
-	const search = query.trim().toLocaleLowerCase(locale);
-	const results = candidates.filter(
-		({ name, edition, version, meta, lastActivity }) =>
-			`${name} ${version} ${edition}`.toLocaleLowerCase(locale).includes(search) &&
-			(selection === 'all' ||
-				(selection === 'recent' && lastActivity > 0) ||
-				(selection === 'favorites' && meta.favorite) ||
-				(selection.startsWith('group:') && meta.group === selection.slice(6)))
-	);
-
-	const artGrid = advanced && grid;
-	const { container, capacity, columns } = useCapacity(
-		artGrid ? 324 : advanced ? 568 : 465,
-		artGrid ? 126 : 68,
-		8
-	);
-	const pages = Math.max(1, Math.ceil(results.length / capacity));
-	const page = Math.min(index, pages - 1);
-	const pageItems = results.slice(page * capacity, (page + 1) * capacity);
-
-	const create = () => openModal(serversOnly ? 'createServer' : 'createChooser');
-	const pageTitle = serversOnly ? vr('servers') : vr('library');
-
-	return (
-		<section
-			className={`vr-page library-view tfl-workspace ${serversOnly ? 'deck-servers' : 'deck-library'}`}
-			aria-labelledby={serversOnly ? undefined : 'library-heading'}
-		>
-			{!serversOnly && (
-				<header className="tfl-workspace-heading">
-					<h1 id="library-heading">{pageTitle}</h1>
-				</header>
-			)}
-			<div className="tfl-workspace-actions" data-tfl-material="toolbar">
-				<label className="library-search" data-search-control>
-					<Search size={17} aria-hidden="true" />
-					<input
-						type="search"
-						aria-label={vr('search')}
-						placeholder={vr('search')}
-						value={query}
-						onChange={(event) => {
-							setIndex(0);
-							setQuery(event.currentTarget.value);
-						}}
-					/>
-				</label>
-				{advanced && (
-					<div className="inline-flex gap-1">
-						<button
-							type="button"
-							className="vr-control tfl-icon-button"
-							aria-label={vr('list')}
-							aria-pressed={!grid}
-							onClick={() => setVisual('libraryView', 'list')}
-						>
-							<List size={17} />
-						</button>
-						<button
-							type="button"
-							className="vr-control tfl-icon-button"
-							aria-label={vr('grid')}
-							aria-pressed={grid}
-							onClick={() => setVisual('libraryView', 'grid')}
-						>
-							<Grid2X2 size={17} />
-						</button>
-					</div>
-				)}
-				<button
-					type="button"
-					className="vr-control"
-					onClick={() => openModal(serversOnly ? 'joinServer' : 'importInstance')}
-				>
-					{serversOnly ? <Globe size={16} /> : <Download size={16} />}
-					{serversOnly ? tr('Conectarse', 'Join server') : tr('Importar', 'Import')}
-				</button>
-				{!serversOnly && (
-					<button
-						type="button"
-						data-pixel-control="primary"
-						className="vr-control primary"
-						onClick={create}
-					>
-						<Plus size={17} />
-						{vr('create')}
-					</button>
-				)}
-			</div>
-			<nav className="library-filters" aria-label={vr('groups')}>
-				{filters.map((key) => (
-					<button
-						type="button"
-						key={key}
-						className="vr-control"
-						aria-pressed={selection === key}
-						onClick={() => {
-							setIndex(0);
-							setFilter(key);
-						}}
-					>
-						{vr(key)}
-					</button>
-				))}
-				{advanced &&
-					groups.map((group) => (
-						<div key={group} className="group-filter">
-							<button
-								type="button"
-								className="vr-control"
-								aria-pressed={selection === `group:${group}`}
-								onClick={() => {
-									setIndex(0);
-									setFilter(`group:${group}`);
-								}}
-							>
-								<Folder size={14} />
-								{group}
-							</button>
-							<button
-								type="button"
-								className="delete-group"
-								aria-label={`${vr('collectionDelete')}: ${group}`}
-								onClick={() => {
-									removeGroup(group);
-									if (filter === `group:${group}`) setFilter('all');
-								}}
-							>
-								<X size={13} />
-							</button>
-						</div>
-					))}
-				{advanced && (
-					<button
-						type="button"
-						className="vr-control"
-						aria-expanded={creating}
-						onClick={() => setCreating(!creating)}
-					>
-						<Plus size={15} />
-						{vr('newGroup')}
-					</button>
-				)}
-			</nav>
-			{advanced && creating && (
-				<form
-					className="group-form"
-					onSubmit={(event) => {
-						event.preventDefault();
-						addGroup(groupName);
-						setGroupName('');
-						setCreating(false);
-					}}
-				>
-					<input
-						aria-label={vr('groupName')}
-						placeholder={vr('groupName')}
-						maxLength={40}
-						value={groupName}
-						onChange={(event) => setGroupName(event.currentTarget.value)}
-					/>
-					<button type="submit" className="vr-control" disabled={!groupName.trim()}>
-						{vr('add')}
-					</button>
-				</form>
-			)}
-			<div className="paged-results" ref={container}>
-				<div
-					className={`library-items${artGrid ? ' grid' : ''}`}
-					style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
-				>
-					{pageItems.map(
-						({ instance, running, meta, name, edition, version, preparing, lastPlayed }) => {
-							const banner = resolveBanner(version, meta.artwork);
-							const status = preparing
-								? tr('En preparación', 'Preparing')
-								: running
-									? vr('running')
-									: instance.server_type
-										? vr('stopped')
-										: vr('ready');
-							return (
-								<article
-									key={instance.uuid}
-									className={`vr-library-row${running ? ' running' : ''}`}
-									data-preparing={preparing || undefined}
-									data-banner-source={banner.source}
-									style={
-										banner.thumbnail
-											? ({ '--scene-thumb': `url("${banner.thumbnail}")` } as CSSProperties)
-											: undefined
-									}
-								>
-									<button
-										type="button"
-										className="instance-open"
-										onClick={() => selectInstance(instance)}
-									>
-										<InstanceMark instance={instance} />
-										<span className="instance-copy">
-											<strong title={name}>{name}</strong>
-											<span>
-												{version} · {edition}
-											</span>
-										</span>
-									</button>
-									<div className="instance-session">
-										<span className={`status${running ? ' online' : ''}`}>{status}</span>
-										{advanced && (
-											<small>
-												{lastPlayed
-													? new Date(lastPlayed * 1000).toLocaleDateString(locale)
-													: vr('never')}
-											</small>
-										)}
-									</div>
-									{advanced && (
-										<select
-											aria-label={`${vr('group')}: ${name}`}
-											value={meta.group}
-											onChange={(event) =>
-												setInstanceVisual(instance.uuid, { group: event.currentTarget.value })
-											}
-										>
-											<option value="">{vr('ungrouped')}</option>
-											{groups.map((group) => (
-												<option key={group} value={group}>
-													{group}
-												</option>
-											))}
-										</select>
-									)}
-									<div className="row-actions">
-										<button
-											type="button"
-											className="favorite"
-											aria-label={`${vr('favorite')}: ${name}`}
-											aria-pressed={meta.favorite}
-											onClick={() => setInstanceVisual(instance.uuid, { favorite: !meta.favorite })}
-										>
-											<Star size={17} fill={meta.favorite ? 'currentColor' : 'none'} />
-										</button>
-										{instance.server_type ? (
-											<button
-												type="button"
-												className="vr-control"
-												onClick={() => selectInstance(instance)}
-											>
-												<ChevronRight size={16} />
-												{vr('open')}
-											</button>
-										) : (
-											<LaunchControl instance={instance} />
-										)}
-										<button
-											type="button"
-											className="favorite"
-											aria-label={`${vr('more')}: ${name}`}
-											onClick={(event) => {
-												const anchor = event.currentTarget.getBoundingClientRect();
-												openInstanceContextMenu(instance, anchor.right, anchor.bottom);
-											}}
-										>
-											<MoreHorizontal size={18} />
-										</button>
-									</div>
-								</article>
-							);
-						}
-					)}
-					{results.length === 0 && (
-						<div className="library-empty">
-							<Folder size={32} aria-hidden="true" />
-							<h2>
-								{serversOnly
-									? tr('No hay servidores en esta vista', 'No servers in this view')
-									: vr('empty')}
-							</h2>
-							{candidates.length > 0 ? (
-								<button
-									type="button"
-									className="vr-control"
-									onClick={() => {
-										setQuery('');
-										setFilter('all');
-									}}
-								>
-									{tr('Restablecer filtros', 'Reset filters')}
-								</button>
-							) : (
-								<button type="button" className="vr-control" onClick={create}>
-									<Plus size={16} />
-									{serversOnly ? tr('Crear servidor', 'Create server') : vr('create')}
-								</button>
-							)}
-						</div>
-					)}
-				</div>
-			</div>
-			<Pagination page={page} pages={pages} total={results.length} change={setIndex} />
-		</section>
-	);
+ const { rows, advanced, groups, locale, savingMode, modeError } = useStore(library, s => s.value);
+ const [query,setQuery] = useState('');
+ const [sort,setSort] = useState<Sort>('recent');
+ const [filter,setFilter] = useState('all');
+ const [groupName,setGroupName] = useState('');
+ const [creating,setCreating] = useState(false);
+ const [groupTarget,setGroupTarget] = useState<string | null>(null);
+ const [menu,setMenu] = useState<Menu | null>(null);
+ const candidates = rows.filter(({instance}) => Boolean(instance.server_type) === serversOnly);
+ const selection = advanced ? filter : 'all';
+ const term = query.trim().toLocaleLowerCase(locale);
+ const results = candidates.filter(({name,edition,version,meta}) =>
+  (name+' '+version+' '+edition).toLocaleLowerCase(locale).includes(term) &&
+  (selection==='all' || (selection==='favorites' && meta.favorite) || (selection.startsWith('group:') && meta.group===selection.slice(6)))
+ ).sort((a,b) => Number(b.meta.favorite)-Number(a.meta.favorite) ||
+  (sort==='name' ? a.name.localeCompare(b.name,locale) : sort==='name-desc' ? b.name.localeCompare(a.name,locale) :
+   sort==='oldest' ? a.instance.last_played-b.instance.last_played : b.instance.last_played-a.instance.last_played) ||
+  a.instance.uuid.localeCompare(b.instance.uuid));
+ const create = () => openModal(serversOnly?'createServer':'createChooser');
+ function newGroup(id: string | null = null) {setGroupTarget(id);setGroupName('');setCreating(true);}
+ function openMenu(x:number,y:number,items:ContextMenuItem[]) {setMenu({x,y,items});}
+ function rowMenu(instance:InstanceData,x:number,y:number,article:HTMLElement) {
+  openMenu(x,y,buildInstanceContextMenuItems(instance,{
+   play:()=>article.querySelector<HTMLButtonElement>('.row-actions > button')?.click(),
+   newGroup:()=>newGroup(instance.uuid)
+  }));
+ }
+ return <section className={'vr-page library-view tfl-workspace compact-library '+(serversOnly?'deck-servers':'deck-library')} aria-label={serversOnly?vr('servers'):vr('library')}
+  onContextMenu={e=>{
+   if ((e.target as HTMLElement).closest('input,select,button,article,.react-context-menu')) return;
+   e.preventDefault();
+   openMenu(e.clientX,e.clientY,[
+    {id:'create',label:serversOnly?tr('Crear servidor','Create server'):tr('Crear instancia','Create instance'),icon:Plus,run:create},
+    {id:'new-group',label:vr('newGroup'),icon:Folder,run:()=>newGroup()}
+   ]);
+  }}>
+  <div className="library-toolbar" role="toolbar" aria-label={vr('library')}>
+   <div className="library-mode" role="group" aria-label={tr('Modo de experiencia','Experience mode')}>
+    <button type="button" disabled={savingMode} aria-pressed={!advanced} onClick={()=>void setExperienceMode('simple')}>{tr('Fácil','Easy')}</button>
+    <button type="button" disabled={savingMode} aria-pressed={advanced} onClick={()=>void setExperienceMode('advanced')}>{tr('Experto','Expert')}</button>
+   </div>
+   <label className="library-search" data-search-control><Search size={16} aria-hidden="true"/><input type="search" aria-label={vr('search')} placeholder={serversOnly?tr('Buscar servidores…','Search servers…'):tr('Buscar instancias…','Search instances…')} value={query} onChange={e=>setQuery(e.target.value)}/></label>
+   <label className="library-sort"><ArrowDownWideNarrow size={15} aria-hidden="true"/><select aria-label={tr('Ordenar instancias','Sort instances')} value={sort} onChange={e=>setSort(e.target.value as Sort)}>
+    <option value="recent">{tr('Última partida (descendente)','Last Played (descending)')}</option>
+    <option value="oldest">{tr('Última partida (ascendente)','Last Played (ascending)')}</option>
+    <option value="name">{tr('Nombre (A–Z)','Name (A–Z)')}</option>
+    <option value="name-desc">{tr('Nombre (Z–A)','Name (Z–A)')}</option>
+   </select></label>
+   <button type="button" className="vr-control library-import" onClick={()=>openModal(serversOnly?'joinServer':'importInstance')}>{serversOnly?<Globe size={15}/>:<Download size={15}/>} {serversOnly?tr('Conectarse','Join server'):tr('Importar','Import')}</button>
+   <button type="button" className="vr-control primary library-create" onClick={create}><Plus size={16}/>{serversOnly?tr('Crear servidor','Create server'):tr('Crear instancia','Create Instance')}</button>
+  </div>
+  {modeError&&<p role="alert" className="library-message">{modeError}</p>}
+  {advanced&&(groups.length>0||candidates.some(r=>r.meta.favorite))&&<nav className="library-groups" aria-label={vr('groups')}>
+   <button type="button" aria-pressed={selection==='all'} onClick={()=>setFilter('all')}>{vr('all')}</button>
+   <button type="button" aria-pressed={selection==='favorites'} onClick={()=>setFilter('favorites')}><Pin size={13}/>{vr('favorites')}</button>
+   {groups.map(group=><button key={group} type="button" aria-pressed={selection==='group:'+group} onClick={()=>setFilter('group:'+group)}
+    onDragOver={e=>{if(e.dataTransfer.types.includes('application/x-tfl-instance')){e.preventDefault();e.dataTransfer.dropEffect='move';}}}
+    onDrop={e=>{e.preventDefault();const id=e.dataTransfer.getData('application/x-tfl-instance');if(candidates.some(r=>r.instance.uuid===id))setInstanceVisual(id,{group});}}
+    onContextMenu={e=>{e.preventDefault();e.stopPropagation();openMenu(e.clientX,e.clientY,[{id:'remove-group',label:vr('collectionDelete'),danger:true,run:()=>{removeGroup(group);if(filter==='group:'+group)setFilter('all');}}]);}}><Folder size={14}/>{group}</button>)}
+  </nav>}
+  {creating&&<form className="group-form" onSubmit={e=>{e.preventDefault();const name=groupName.trim().slice(0,40);if(!name)return;addGroup(name);if(groupTarget&&visual.groups.includes(name))setInstanceVisual(groupTarget,{group:name});setCreating(false);}}>
+   <input autoFocus aria-label={vr('groupName')} placeholder={vr('groupName')} maxLength={40} value={groupName} onChange={e=>setGroupName(e.target.value)}/>
+   <button className="vr-control" disabled={!groupName.trim()} type="submit">{vr('add')}</button><button className="vr-control" type="button" onClick={()=>setCreating(false)}>{tr('Cancelar','Cancel')}</button>
+  </form>}
+  <div className="library-scroll">
+   <div className="library-items compact-items">
+    {results.map(({instance,running,meta,name,edition,version})=><article key={instance.uuid} className={'vr-library-row'+(running?' running':'')} data-preparing={!!instance.preparation||undefined}
+     draggable={advanced} onDragStart={e=>{e.dataTransfer.setData('application/x-tfl-instance',instance.uuid);e.dataTransfer.effectAllowed='move';}}
+     onContextMenu={e=>{e.preventDefault();e.stopPropagation();rowMenu(instance,e.clientX,e.clientY,e.currentTarget);}}
+     onKeyDown={e=>{if(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10')){e.preventDefault();const r=e.currentTarget.getBoundingClientRect();rowMenu(instance,r.left+12,r.bottom,e.currentTarget);}}}>
+      <button type="button" className="instance-open" aria-haspopup="menu" onClick={()=>selectInstance(instance)}>
+       <InstanceMark instance={instance}/><span className="instance-copy"><strong title={name}>{name}{meta.favorite&&<Pin size={12} className="instance-pin" aria-label={tr('Fijada','Pinned')}/>}</strong><span>{version} - {edition}{running?' · '+vr('running'):instance.preparation?' · '+tr('Preparando','Preparing'):''}</span></span>
+      </button>
+      <div className="row-actions">{instance.server_type?<button type="button" className="vr-control" aria-label={vr('open')+' '+name} onClick={()=>selectInstance(instance)}><ChevronRight size={18}/></button>:<LaunchControl instance={instance} compact/>}</div>
+    </article>)}
+   </div>
+   {!results.length&&<div className="library-empty"><Folder size={32}/><h2>{candidates.length?tr('No hay coincidencias','No matching instances'):serversOnly?tr('No hay servidores','No servers'):vr('empty')}</h2><button className="vr-control" onClick={()=>candidates.length?(setQuery(''),setFilter('all')):create()}>{candidates.length?tr('Restablecer filtros','Reset filters'):tr('Crear instancia','Create instance')}</button></div>}
+  </div>
+  <footer className="library-hint">{tr('Haz clic derecho en la lista para crear una instancia o grupo. Puedes arrastrar instancias a un grupo.','Right-click anywhere in the list to create a new instance or group. You can drag instances onto a group to move them in.')}</footer>
+  {menu&&<ContextMenu key={menu.x+':'+menu.y+':'+menu.items.map(i=>i.id).join(',')} x={menu.x} y={menu.y} items={menu.items} onClose={()=>setMenu(null)}/>}
+ </section>;
 }

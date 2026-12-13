@@ -12,10 +12,12 @@ import type { InstanceData } from '$lib/types/types';
 
 export function LaunchControl({
 	instance,
-	featured = false
+	featured = false,
+	compact = false
 }: {
 	instance: InstanceData;
 	featured?: boolean;
+	compact?: boolean;
 }) {
 	const [busy, setBusy] = useState(false);
 	const pending = useRef(false);
@@ -61,7 +63,7 @@ export function LaunchControl({
 			<button
 				type="button"
 				data-pixel-control="primary"
-				className="vr-control primary"
+				className={compact ? "vr-control library-play" : "vr-control primary"}
 				disabled={busy}
 				aria-busy={busy}
 				aria-label={`${vr('play')} ${instance.name}`}
@@ -76,7 +78,7 @@ export function LaunchControl({
 							{!instance.selection ? ' ' + instance.mc_version : ''}
 						</span>
 					</span>
-				) : busy ? (
+				) : compact ? null : busy ? (
 					t('home.launching')
 				) : (
 					vr('play')

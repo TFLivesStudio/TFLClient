@@ -1,62 +1,33 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { LucideIcon } from 'lucide-react';
 import type { KeyboardEvent } from 'react';
 import './home-widgets.css';
 
-export interface ContextMenuItem { id: string; label: string; icon?: LucideIcon; danger?: boolean; run: () => unknown }
+export interface ContextMenuItem { id: string; label: string; icon?: LucideIcon; danger?: boolean; separator?: boolean; run: () => unknown }
 export function ContextMenu({ x, y, items, onClose }: { x: number; y: number; items: ContextMenuItem[]; onClose: () => void }) {
-	const [position, setPosition] = useState({ x, y });
-	const [busy, setBusy] = useState<string | null>(null);
-	const [done, setDone] = useState<string | null>(null);
-	const [active, setActive] = useState(0);
-	const [closing, setClosing] = useState(false);
-	const menu = useRef<HTMLDivElement>(null);
-	const buttons = useRef<(HTMLButtonElement | null)[]>([]);
-	const close = useRef(onClose);
-	close.current = onClose;
-	const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
-	const closingRef = useRef(false);
-	const pending = useRef(false);
-	function closeAnimated() {
-		if (closingRef.current) return;
-		closingRef.current = true;
-		setClosing(true);
-		const cssDuration = menu.current ? parseFloat(getComputedStyle(menu.current).animationDuration) * 1000 || 0 : 0;
-		timers.current.push(setTimeout(() => close.current(), cssDuration));
-	}
-	useLayoutEffect(() => {
-		if (!menu.current) return;
-		const { width, height } = menu.current.getBoundingClientRect();
-		setPosition({ x: Math.max(8, Math.min(x, window.innerWidth - width - 8)), y: Math.max(8, Math.min(y, window.innerHeight - height - 8)) });
-		buttons.current[0]?.focus();
-	}, [x, y]);
-	useEffect(() => {
-		const outside = (e: MouseEvent) => { if (!menu.current?.contains(e.target as Node)) closeAnimated(); };
-		const context = (e: MouseEvent) => { if (!e.defaultPrevented && !menu.current?.contains(e.target as Node)) { e.preventDefault(); closeAnimated(); } };
-		const key = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') closeAnimated(); };
-		window.addEventListener('click', outside); window.addEventListener('contextmenu', context); window.addEventListener('keydown', key);
-		return () => { window.removeEventListener('click', outside); window.removeEventListener('contextmenu', context); window.removeEventListener('keydown', key); timers.current.forEach(clearTimeout); };
-	}, []);
-	function move(next: number) {
-		if (!items.length) return;
-		const i = ((next % items.length) + items.length) % items.length;
-		setActive(i); buttons.current[i]?.focus();
-	}
-	function key(e: KeyboardEvent) {
-		if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End') {
-			e.preventDefault(); move(e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : active + (e.key === 'ArrowDown' ? 1 : -1));
-		}
-	}
-	async function run(item: ContextMenuItem) {
-		if (pending.current || closingRef.current) return;
-		pending.current = true; setBusy(item.id);
-		try { await item.run(); setDone(item.id); timers.current.push(setTimeout(closeAnimated, 500)); }
-		catch (error) { console.error('[ContextMenu]', error); closeAnimated(); }
-		finally { pending.current = false; setBusy(null); }
-	}
-	return <div ref={menu} className={'context-menu react-context-menu' + (closing ? ' closing' : '')} style={{ left: position.x, top: position.y }} onKeyDown={key} role="menu" tabIndex={-1}>
-		{items.map((item, i) => <button key={item.id} ref={(node) => { buttons.current[i] = node; }} type="button" className={'menu-item' + (item.danger ? ' danger' : '')} role="menuitem" tabIndex={active === i ? 0 : -1} onFocus={() => setActive(i)} onClick={() => void run(item)}>
-			{item.icon && <item.icon size={14} />}<span>{item.label}</span>{busy === item.id ? <span className="menu-status">…</span> : done === item.id && <span className="menu-status">✓</span>}
-		</button>)}
-	</div>;
+ const [position,setPosition]=useState({x,y}),[busy,setBusy]=useState(false),[error,setError]=useState(''),[active,setActive]=useState(0);
+ const menu=useRef<HTMLDivElement>(null),buttons=useRef<(HTMLButtonElement|null)[]>([]),origin=useRef<Element|null>(document.activeElement),close=useRef(onClose),pending=useRef(false);
+ close.current=onClose;
+ function dismiss(restore=false){close.current();if(restore&&origin.current instanceof HTMLElement&&origin.current.isConnected)origin.current.focus();}
+ useLayoutEffect(()=>{
+  const el=menu.current;if(!el)return;
+  function clamp(){if(!el)return;const {width,height}=el.getBoundingClientRect();setPosition({x:Math.max(8,Math.min(x,window.innerWidth-width-8)),y:Math.max(8,Math.min(y,window.innerHeight-height-8))});}
+  clamp();buttons.current[0]?.focus({preventScroll:true});window.addEventListener('resize',clamp);
+  const observer=new ResizeObserver(clamp);observer.observe(el);
+  return()=>{observer.disconnect();window.removeEventListener('resize',clamp);};
+ },[x,y]);
+ useEffect(()=>{
+  const outside=(e:PointerEvent)=>{if(e.button===0&&!menu.current?.contains(e.target as Node))dismiss();};
+  const context=(e:MouseEvent)=>{if(!e.defaultPrevented&&!menu.current?.contains(e.target as Node))dismiss();};
+  const key=(e:globalThis.KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();dismiss(true);}};
+  window.addEventListener('pointerdown',outside,true);window.addEventListener('contextmenu',context);window.addEventListener('keydown',key);
+  return()=>{window.removeEventListener('pointerdown',outside,true);window.removeEventListener('contextmenu',context);window.removeEventListener('keydown',key);};
+ },[]);
+ function key(e:KeyboardEvent){if(e.key==='Tab'){e.preventDefault();dismiss(true);return;}if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){e.preventDefault();if(!items.length)return;const i=e.key==='Home'?0:e.key==='End'?items.length-1:(active+(e.key==='ArrowDown'?1:-1)+items.length)%items.length;setActive(i);buttons.current[i]?.focus();}}
+ async function run(item:ContextMenuItem){if(pending.current)return;pending.current=true;setBusy(true);setError('');try{await item.run();dismiss();}catch(e){setError(String(e));}finally{pending.current=false;setBusy(false);}}
+ return createPortal(<div ref={menu} className="context-menu react-context-menu" style={{left:position.x,top:position.y}} role="menu" aria-busy={busy} onKeyDown={key} onContextMenu={e=>e.preventDefault()} tabIndex={-1}>
+ {items.map((item,i)=><button key={item.id} ref={node=>{buttons.current[i]=node;}} type="button" className={'menu-item'+(item.danger?' danger':'')+(item.separator?' menu-separator':'')} role="menuitem" tabIndex={active===i?0:-1} onFocus={()=>setActive(i)} onClick={()=>void run(item)} aria-disabled={busy}>{item.icon&&<item.icon size={15}/>}<span>{item.label}</span></button>)}
+ {error&&<p className="context-error" role="alert">{error}</p>}
+ </div>,document.body);
 }

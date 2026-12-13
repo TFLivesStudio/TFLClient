@@ -196,3 +196,62 @@ html[data-visual="pixel"] :is(#root,body) .deck-stage .deck-quick button {paddin
  html[data-visual="pixel"] :is(#root,body) .deck-stage .deck-avatar {height:calc(100% + 30px);}
  html[data-visual="pixel"] :is(#root,body) .deck-stage .deck-launch .vr-control.primary {gap:10px;}
 }
+
+/* Compact library — shared structure; the Pixel theme only changes key geometry. */
+html .app-shell .main-content:has(.compact-library){overflow:hidden;}
+html .app-shell .compact-library{padding:clamp(12px,1.6vw,20px);gap:16px;box-sizing:border-box;background:var(--surface-workspace);height:100%;min-height:0;}
+html .app-shell .compact-library .library-toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;flex-shrink:0;}
+html .app-shell .compact-library .library-mode{display:flex;align-items:center;gap:3px;padding:3px;border:1px solid var(--border);background:var(--surface-canvas);border-radius:4px;flex:none;}
+html .app-shell .compact-library .library-mode button{padding:4px 9px;min-height:26px;font:600 12px/1.15 Inter,sans-serif;color:var(--text-secondary);background:transparent;border:1px solid transparent;border-radius:3px;}
+html .app-shell .compact-library .library-mode button[aria-pressed="true"],html .app-shell .compact-library .library-create{background:var(--accent)!important;color:var(--accent-text)!important;}
+html .app-shell .compact-library .library-search{flex:1 1 220px;min-width:130px;height:34px;gap:8px;background:var(--surface-canvas);}
+html .app-shell .compact-library .library-search input{height:32px;min-height:0;}
+html .app-shell .compact-library .library-sort{display:flex;align-items:center;gap:5px;padding:0 8px;background:var(--surface-card);border:1px solid var(--border);border-radius:4px;color:var(--text-secondary);height:34px;flex:none;}
+html .app-shell .compact-library .library-sort select{max-width:200px;border:0!important;background:transparent!important;color:var(--text-primary);font:600 11px/1.2 Inter,sans-serif;padding:0 2px;min-height:30px;}
+html .app-shell .compact-library :is(.library-import,.library-create){height:34px;min-height:34px;padding:0 13px;white-space:nowrap;}
+html .app-shell .compact-library .library-scroll{flex:1;min-height:0;overflow:auto;scrollbar-width:thin;}
+html .app-shell .compact-library .compact-items{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));align-content:start;gap:16px;}
+html .app-shell .compact-library .compact-items .vr-library-row{position:relative;display:grid;grid-template-columns:minmax(0,1fr) clamp(52px,5.5vw,70px);gap:0;padding:0;height:60px;min-height:60px;box-sizing:border-box;overflow:visible;background:var(--surface-card);border:1px solid var(--border);box-shadow:none;border-radius:4px;}
+html .app-shell .compact-library .instance-open{min-width:0;width:100%;height:100%;padding:0 13px;gap:14px;text-align:left;border:0!important;background:transparent!important;box-shadow:none!important;}
+html .app-shell .compact-library .instance-open:hover{background:color-mix(in srgb,var(--text-primary) 5%,transparent)!important;}
+html .app-shell .compact-library .instance-open .tfl-instance-mark{width:40px;height:40px;flex:none;background:transparent!important;border:0!important;border-image:none!important;box-shadow:none!important;}
+html .app-shell .compact-library .instance-open .tfl-instance-mark img{object-fit:contain;}
+html .app-shell .compact-library .instance-copy{display:grid;gap:4px;min-width:0;}
+html .app-shell .compact-library .instance-copy strong{display:flex;align-items:center;gap:5px;font:700 15px/1.15 Inter,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+html .app-shell .compact-library .instance-copy>span{font:400 12px/1.2 Inter,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text-secondary);}
+html .app-shell .compact-library .instance-pin{flex:none;color:var(--accent);}
+html .app-shell .compact-library .row-actions{margin:0;display:flex;align-items:stretch;height:100%;min-width:0;gap:0;border-inline-start:1px solid var(--border);}
+html .app-shell .compact-library .row-actions>button{display:grid;place-items:center;width:100%;height:100%;padding:0;border:0!important;border-image:none!important;border-radius:0;background:transparent!important;color:var(--text-secondary)!important;box-shadow:none!important;clip-path:none!important;}
+html .app-shell .compact-library .row-actions>button:is(:hover,:focus-visible){background:var(--surface-interactive)!important;color:var(--text-primary)!important;}
+html .app-shell .compact-library .row-actions .launch-error{position:absolute;inset:auto 0 0;transform:translateY(100%);padding:5px;background:var(--surface-elevated);z-index:5;max-width:none;}
+html .app-shell .compact-library .library-groups{display:flex;gap:6px;flex-wrap:wrap;}
+html .app-shell .compact-library .library-groups button{display:flex;align-items:center;gap:5px;padding:5px 9px;background:var(--surface-card);border:1px solid var(--border);color:var(--text-secondary);}
+html .app-shell .compact-library .library-groups button[aria-pressed="true"]{color:var(--text-primary);border-color:var(--accent);}
+html .app-shell .compact-library .library-hint{align-self:center;max-width:390px;padding:0 10px 2px;text-align:center;color:var(--text-muted);font:400 11px/1.5 Inter,sans-serif;flex:none;}
+html[data-visual="pixel"] .app-shell .compact-library :is(.library-mode,.library-sort,.compact-items .vr-library-row){clip-path:var(--pixel-cut);border-radius:0!important;}
+html[data-visual="pixel"] .app-shell .compact-library .compact-items .vr-library-row{border-image:var(--pixel-panel-frame) 4 / 4px / 0 stretch!important;}
+html[data-visual="pixel"] .app-shell .compact-library .row-actions{border-color:var(--pixel-neutral-edge);}
+html[data-visual="pixel"] .app-shell .compact-library .library-create{border-image:var(--pixel-frame) 6 / 6px / 0 stretch!important;}
+html[data-visual="pixel"] .app-shell .compact-library .library-mode button[aria-pressed="true"]{border-image:var(--pixel-frame) 6 / 5px / 0 stretch!important;}
+html:not([data-theme="light"]):not([data-surface="oled"]) .app-shell .compact-library{background:#171b24;}
+html:not([data-theme="light"]):not([data-surface="oled"]) .app-shell .compact-library .compact-items .vr-library-row{background:#202530;border-color:#080b12!important;}
+html:not([data-theme="light"]):not([data-surface="oled"]) .app-shell .compact-library .row-actions{border-color:#080b12;}
+/* Portal sits outside transformed and clipped workspaces. */
+html body .react-context-menu{z-index:500;min-width:min(286px,calc(100vw - 16px));max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto;padding:9px 12px;background:var(--surface-elevated);border:1px solid var(--border);border-radius:4px;gap:1px;box-shadow:0 3px 10px #0005;}
+html body .react-context-menu .menu-item{min-height:28px;padding:6px 10px;display:flex;gap:9px;font:600 12px/1.25 Inter,sans-serif;text-align:left;color:var(--text-secondary);white-space:normal;overflow-wrap:anywhere;}
+html body .react-context-menu .menu-item:is(:hover,:focus-visible){background:var(--surface-interactive);color:var(--text-primary);}
+html body .react-context-menu .menu-item.menu-separator{border-top:1px solid var(--border);margin-top:5px;padding-top:9px;border-radius:0;}
+html body .react-context-menu .menu-item.danger{color:var(--color-error);}
+html body .react-context-menu .context-error{padding:8px;color:var(--color-error);overflow-wrap:anywhere;}
+html[data-visual="pixel"] body .react-context-menu{border-image:var(--pixel-panel-frame) 4 / 4px / 0 stretch!important;clip-path:var(--pixel-cut);}
+html[data-visual="pixel"] body .react-context-menu .menu-item{clip-path:none;}
+/* Overview: information first, administration belongs in Settings. */
+html .react-instance-scope .instance-detail .overview-summary{grid-template-columns:minmax(0,1.4fr) repeat(2,minmax(0,1fr));gap:12px;}
+html .react-instance-scope .overview-summary .ram-section{padding:16px;min-width:0;}
+html .react-instance-scope .overview-summary strong{margin:8px 0 5px;}
+html .react-instance-scope .instance-activity-layout .overview-columns{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);}
+html .react-instance-scope .instance-management{display:flex;flex-direction:column;gap:10px;}
+html .react-instance-scope .instance-management>.vr-control{align-self:flex-start;}
+html .react-instance-scope .server-detail .overview-facts{margin-bottom:12px;}
+html .react-instance-scope .server-detail .overview-columns{grid-template-columns:repeat(2,minmax(0,1fr));}
+@media(max-width:900px){html .app-shell .compact-library .library-toolbar{gap:8px;}html .app-shell .compact-library .compact-items{gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));}html .react-instance-scope .instance-detail .overview-summary{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));}html .react-instance-scope .instance-activity-layout .overview-columns{grid-template-columns:1fr;}}
