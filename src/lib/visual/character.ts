@@ -4,6 +4,9 @@ import {CapeCloth,deformCape,restoreCape} from './capeCloth';
 export type CharacterEvent = 'idle' | 'prepare' | 'launch' | 'success' | 'error';
 export interface CharacterPose {
 	chest: number;
+	depth: number;
+	footYaw: number;
+	footSpread: number;
 	shift: number;
 	headZ: number;
 	headX: number;
@@ -21,6 +24,9 @@ export interface CharacterPose {
 }
 const rest = (): CharacterPose => ({
 	chest: 0,
+	depth: 0,
+	footYaw: 0,
+	footSpread: 0,
 	shift: 0,
 	headZ: 0,
 	headX: 0,
@@ -61,6 +67,81 @@ export function idleGlance(time: number): { yaw: number; anticipation: number } 
 	}
 	return { yaw: 0, anticipation: 0 };
 }
+/** Calm home-only choreography. No locomotion, procedural weight transfer,
+ * continuous head scanning or oscillating body yaw. Breath and glance channels
+ * are independent, with zero velocity at their endpoints. */
+export const HOME_FACING = -Math.PI / 6;
+export const HOME_FOOT_YAW = Math.PI / 8;
+const ease = (v: number) => {
+ const x=clamp(v,0,1);
+ return x*x*x*(x*(x*6-15)+10);
+};
+// Irregular but authored breathing phrases: inhale, short suspension,
+// longer exhale and quiet rest. Values in seconds, amplitude in model pixels.
+const breaths = [
+ [1.64,.16,2.35,.28,.32],
+ [1.72,.12,2.41,.32,.34],
+ [1.58,.15,2.26,.27,.30],
+ [1.83,.18,2.52,.31,.37],
+ [1.68,.12,2.30,.38,.31],
+ [1.74,.17,2.44,.24,.35],
+ [1.61,.14,2.28,.34,.30],
+ [1.86,.16,2.52,.33,.36],
+] as const;
+const breathPeriod=breaths.reduce((n,b)=>n+b[0]+b[1]+b[2]+b[3],0);
+export function homeBreath(time:number):number {
+ let local=((time%breathPeriod)+breathPeriod)%breathPeriod;
+ for(const [inhale,hold,exhale,pause,amplitude] of breaths){
+  const length=inhale+hold+exhale+pause;
+  if(local>=length){local-=length;continue;}
+  if(local<inhale)return amplitude*ease(local/inhale);
+  if(local<inhale+hold)return amplitude;
+  if(local<inhale+hold+exhale)return amplitude*(1-ease((local-inhale-hold)/exhale));
+  return 0;
+ }
+ return 0;
+}
+// Long quiet stretches; a look leads with the head, settles briefly and
+// returns to the same relaxed direction. No torso oscillation.
+const homeLooks = [
+ [12.8,.98,1.9,1.35,-.24,.018],
+ [33.6,1.15,2.2,1.48,.29,-.028],
+ [57.4,.94,1.45,1.36,-.18,.05],
+ [81.3,1.22,2.05,1.55,.23,.014],
+ [103.2,1.06,1.72,1.4,-.27,-.022],
+] as const;
+function homeLook(time:number) {
+ const t=((time%119)+119)%119;
+ for(const [start,turn,hold,back,yaw,pitch] of homeLooks){
+  const elapsed=t-start;
+  if(elapsed<0||elapsed>=turn+hold+back)continue;
+  const amount=elapsed<turn?ease(elapsed/turn):elapsed<turn+hold?1:1-ease((elapsed-turn-hold)/back);
+  return {yaw:yaw*amount,pitch:pitch*amount};
+ }
+ return {yaw:0,pitch:0};
+}
+export function sampleHomeIdle(time:number,p:CharacterPose=rest()):CharacterPose{
+ const breath=homeBreath(time),shoulder=homeBreath(time-.16),neck=homeBreath(time-.10);
+ const look=homeLook(time);
+ Object.assign(p,rest());
+ // Fixed, relaxed asymmetry. No oscillating lateral channels.
+ p.chest=breath;
+ p.depth=breath*.10;
+ p.bodyX=.009-breath*.036;
+ p.headX=.025-neck*.045+look.pitch;
+ p.headY=.14+look.yaw;
+ p.headZ=-.014-look.yaw*.045;
+ p.leftArmX=.033-shoulder*.078;
+ p.rightArmX=-.052-shoulder*.082;
+ p.leftArmZ=.079+shoulder*.073;
+ p.rightArmZ=-.092-shoulder*.077;
+ // Minecraft has single rigid legs. 45° total toe-out, with enough
+ // separation for the two square leg meshes not to intersect.
+ p.footYaw=HOME_FOOT_YAW;
+ p.footSpread=.66;
+ return p;
+}
+
 export interface Spring {
 	value: number;
 	velocity: number;
@@ -98,20 +179,27 @@ export class CharacterController {
 	private gestureElapsed = 0;
 	private lastHover = -20;
 	private tracking = false;
+	constructor(readonly profile: 'home'|'studio' = 'studio') {
+		if(profile==='home'){sampleHomeIdle(0,this.pose);sampleHomeIdle(0,this.target);}
+	}
+	get pointerTracking() { return this.tracking; }
 	get greeting() {
 		return this.gesture > 0;
 	}
 	greet() {
+		if(this.profile==='home')return;
 		this.gesture = 1.7;
 		this.gestureElapsed = 0;
 	}
 	hover() {
+		if(this.profile==='home')return;
 		if (this.clock - this.lastHover > 12) {
 			this.lastHover = this.clock;
 			this.greet();
 		}
 	}
 	look(x: number, y: number) {
+		if(this.profile==='home')return;
 		this.tracking = true;
 		this.headTargetY = clamp(x, -0.35, 0.35);
 		this.headTargetX = clamp(y, -0.18, 0.18);
@@ -127,6 +215,7 @@ export class CharacterController {
 		this.releaseLook();
 	}
 	setEvent(event: CharacterEvent) {
+		if(this.profile==='home'){this.state='idle';return;}
 		if (event !== this.state && event === 'success') this.greet();
 		this.state = event;
 	}
@@ -155,7 +244,9 @@ export class CharacterController {
 		p.headY = this.dragging ? 0 : this.headTargetY;
 		// A short inhale, longer release and a rest at the bottom. The shoulders
 		// follow the rib cage with a small delay, independent of the gaze.
-		if ((this.state === 'idle' || this.state === 'success') && this.gesture <= 0) {
+		if(this.profile==='home') {
+			sampleHomeIdle(t,p);
+		} else if ((this.state === 'idle' || this.state === 'success') && this.gesture <= 0) {
 			const phase = (t * 0.234 + 0.035 * Math.sin(t * 0.64)) % 1;
 			const breath = phase < 0.39 ? smooth(phase / 0.39) : 1 - smooth((phase - 0.39) / 0.55);
 			const shoulders = 0.5 - 0.5 * Math.cos(phase * Math.PI * 2);
@@ -248,6 +339,7 @@ export function applyCharacterPose(
 	const topX = p.shift - 12 * p.bodyZ,
 		topZ = 12 * p.bodyX;
 	skin.body.scale.y = 1 + p.chest / 12;
+	skin.body.scale.z = 1 + p.depth;
 	skin.body.position.set(topX / 2, -6 + p.chest / 2, topZ / 2);
 	skin.head.position.set(topX, p.chest, topZ);
 	skin.head.rotation.set(p.headX, p.headY, p.headZ);
@@ -261,8 +353,10 @@ export function applyCharacterPose(
 	skin.body.rotation.set(p.bodyX, p.bodyY, p.bodyZ);
 	skin.leftArm.rotation.set(p.leftArmX, p.bodyY, p.leftArmZ);
 	skin.rightArm.rotation.set(p.rightArmX, p.bodyY, p.rightArmZ);
-	skin.leftLeg.rotation.x = p.leftLegX;
-	skin.rightLeg.rotation.x = p.rightLegX;
+	skin.leftLeg.rotation.set(p.leftLegX,p.footYaw,0);
+	skin.rightLeg.rotation.set(p.rightLegX,-p.footYaw,0);
+	skin.leftLeg.position.x = 2+p.footSpread;
+	skin.rightLeg.position.x = -2-p.footSpread;
 	player.position.y = p.lift;
 	current.playerWrapper.rotation.y = controller.yaw;
 	if (player.cape.visible) {

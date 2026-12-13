@@ -76,7 +76,16 @@ try {
    for(const name of ['data-reduce-motion','data-no-infinite-fx','data-visual-paused','data-system-reduce-motion'])r.setAttribute(name,'');
    r.dataset.quality='lite';
   });
+  const avatar=page.locator(avatarSelector);
+  assert.equal(await avatar.getAttribute('data-character-profile'),'home');
+  assert.equal(await avatar.getAttribute('data-character-interactive'),'false');
+  assert.equal(await avatar.locator('canvas').getAttribute('role'),'img');
+  assert.equal(await avatar.locator('canvas').getAttribute('tabindex'),'-1');
+  await page.mouse.move(30,40);
+  await page.mouse.move(1000,650,{steps:8});
+  await avatar.evaluate(el=>el.querySelector('canvas').dispatchEvent(new PointerEvent('pointerenter',{bubbles:true})));
   await assertMotion(page,fallback,name+' reduced/legacy flags'+(starved?' / RAF unavailable':''));
+  assert.equal(await avatar.getAttribute('data-character-gaze'),'autonomous','Home never tracks the pointer');
   await page.screenshot({path:output+'/'+name+'-reduced.png'});
   await page.emulateMedia({reducedMotion:'no-preference'});
   await page.evaluate(()=>window.__restoreFrame?.());

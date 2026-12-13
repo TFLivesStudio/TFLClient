@@ -4,7 +4,7 @@ import { SkinViewer } from 'skinview3d';
 import {cursorPosition,getCurrentWindow} from '@tauri-apps/api/window';
 import {restoreCape} from '$lib/visual/capeCloth';
 import { subscribeFrame } from '$lib/scenes/frameClock';
-import { CharacterController, applyCharacterPose, type CharacterEvent } from '$lib/visual/character';
+import { CharacterController, applyCharacterPose, HOME_FACING, type CharacterEvent } from '$lib/visual/character';
 import { tr } from '$lib/i18n/experience';
 import './character-view.css';
 import { characterTexture } from '$lib/visual/offlineSkin';
@@ -32,12 +32,13 @@ const parts = ['head', 'body', 'arm left', 'arm right', 'leg left', 'leg right']
 
 export function CharacterViewer({
 	skinUrl, capeUrl = null, model = 'auto-detect', width, height, zoom = 0.9,
-	event = 'idle', backView = false, interactive = true, showControls = false, active = true, fit,
+	event = 'idle', backView = false, interactive: requestedInteraction = true, showControls = false, active = true, fit,
 	onSkinError, onCapeError
 }: Props) {
+	const interactive = requestedInteraction && fit!=='home';
 	const canvas = useRef<HTMLCanvasElement>(null);
 	const root = useRef<HTMLDivElement>(null);
-	const [controller] = useState(() => new CharacterController());
+	const [controller] = useState(() => new CharacterController(fit==='home'?'home':'studio'));
 	const viewer = useRef<SkinViewer | null>(null);
 	const [surface,setSurface]=useState(()=>characterSurface(width,height,width,height,window.devicePixelRatio||1));
 	const surfaceRef=useRef(surface);surfaceRef.current=surface;
@@ -77,7 +78,7 @@ export function CharacterViewer({
 
 	// Passive gaze across the window; native polling only outside it.
 	useEffect(()=>{
-	 if(!active||!interactive||(fit!=='home'&&fit!=='studio'))return;
+	 if(!active||!interactive||fit!=='studio')return;
 	 let live=true,inside=false,pending=false,nativeAvailable=true,revision=0;
 	 const host=root.current;
 	 const aim=(x:number,y:number)=>{
@@ -112,7 +113,7 @@ export function CharacterViewer({
 	},[active,interactive,fit,controller,backView]);
 	function apply(current: SkinViewer) {
 		applyCharacterPose(current, controller);
-		current.playerWrapper.rotation.y += options.current.backView ? Math.PI + 0.19 : -0.14;
+		current.playerWrapper.rotation.y += fit==='home' ? HOME_FACING : options.current.backView ? Math.PI + 0.19 : -0.14;
 	}
 	function draw() {
 		const current = viewer.current;
@@ -177,6 +178,7 @@ export function CharacterViewer({
 			element.dataset.characterFrame = String(++frames);
 			element.dataset.characterCape = current.playerObject.cape.visible&&controller.cloth?'cloth':'none';
 			element.dataset.capeHem=controller.cloth?[controller.cloth.x[16],controller.cloth.y[16],controller.cloth.z[16]].map(n=>n.toFixed(3)).join(','):'';
+			element.dataset.characterGaze=controller.pointerTracking?'pointer':'autonomous';
 			element.dataset.characterPose = [controller.pose.chest, controller.pose.headY, controller.pose.rightArmX].map((v) => v.toFixed(5)).join(',');
 			const now = performance.now();
 			sampleFrames++;
@@ -285,6 +287,7 @@ export function CharacterViewer({
 			el.style.setProperty('--pose-left-leg', p.leftLegX.toFixed(4) + 'rad');
 			el.style.setProperty('--pose-right-leg', p.rightLegX.toFixed(4) + 'rad');
 			host.dataset.characterFallbackFrame = String(++fallbackFrames.current);
+			host.dataset.characterGaze=controller.pointerTracking?'pointer':'autonomous';
 			host.dataset.characterFallbackPose = [p.chest, p.headY, p.rightArmX].map(x => x.toFixed(5)).join(',');
 		}, 30);
 	}, [showFallback, controller, skinUrl]);
@@ -315,7 +318,7 @@ export function CharacterViewer({
 		} else if (e.key === 'Home') { e.preventDefault(); reset(); }
 	}
 	return (
-		<div ref={root} className="skin-view react-skin-view" style={{ width:surface.width, '--character-width':surface.width+'px', '--character-height':surface.height+'px' } as CSSProperties} data-character-state={status} data-character-render-size={surface.width+'x'+surface.height} data-character-render-ratio={surface.ratio.toFixed(2)}>
+		<div ref={root} className="skin-view react-skin-view" style={{ width:surface.width, '--character-width':surface.width+'px', '--character-height':surface.height+'px' } as CSSProperties} data-character-state={status} data-character-profile={controller.profile} data-character-interactive={interactive} data-character-render-size={surface.width+'x'+surface.height} data-character-render-ratio={surface.ratio.toFixed(2)}>
 			<canvas key={attempt} ref={canvas} role={interactive ? 'button' : 'img'}
 				tabIndex={interactive && status === 'ready' ? 0 : -1}
 				aria-label={tr('Personaje 3D', '3D character')}
@@ -342,7 +345,7 @@ export function CharacterViewer({
 					{parts.flatMap((part) => [<span key={part} className={part} />, <span key={part + '-outer'} className={part + ' outer'} />])}
 				</div> : <UserRound size={64} strokeWidth={1} />}
 			</div>}
-			{showControls && status === 'ready' && <div className="character-actions">
+			{interactive && showControls && status === 'ready' && <div className="character-actions">
 				<button type="button" className="vr-control" onClick={greet} aria-label={tr('Saludar', 'Wave')}><Hand size={14} /></button>
 				<button type="button" className="vr-control" onClick={reset} aria-label={tr('Vista frontal', 'Front view')}><RotateCcw size={14} /></button>
 			</div>}

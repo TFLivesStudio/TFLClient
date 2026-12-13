@@ -4,6 +4,10 @@ import {
 	CharacterController,
 	stepSpring,
 	idleGlance,
+	homeBreath,
+	sampleHomeIdle,
+	HOME_FOOT_YAW,
+	HOME_FACING,
 	applyCharacterPose
 } from '../../src/lib/visual/character.ts';
 import { PlayerObject } from 'skinview3d';
@@ -258,4 +262,48 @@ test('fast manual turns visibly pull the hem sideways, then gravity settles it',
  for(let i=0;i<300;i++)cloth.step(1/60,.19,0,0);
  assert.ok(Math.abs(cloth.x[CAPE_ROWS])<.1,'settles');
  assert.ok(cloth.y[CAPE_ROWS]<-7.7);
+});
+
+test('home idle stays planted in one direction with synchronized breathing and rare glances',()=>{
+ for(const fps of [15,30,60]){
+  const c=new CharacterController('home');
+  let maxChest=0,minChest=1,glances=0,quiet=0;
+  for(let i=0;i<fps*119;i++){
+   // Cursor, hover, click and launch reactions must not disturb Home.
+   if(i%fps===0){c.look(-100,100);c.hover();c.greet();c.setEvent('launch');}
+   const p=c.step(1/fps,true,false,true);
+   assert.equal(c.pointerTracking,false);assert.equal(c.greeting,false);assert.equal(c.state,'idle');
+   assert.equal(p.shift,0);assert.equal(p.bodyY,0);assert.equal(p.bodyZ,0);
+   assert.equal(p.lift,0);assert.equal(p.leftLegX,0);assert.equal(p.rightLegX,0);
+   assert.ok(Math.abs(p.footYaw-HOME_FOOT_YAW)<1e-9);
+   assert.ok(Math.abs(p.footSpread-.66)<1e-9);
+   assert.ok(p.depth>=0&&p.depth<=.038);
+   assert.ok(p.leftArmX>-.02&&p.rightArmX>-.09);
+   maxChest=Math.max(maxChest,p.chest);minChest=Math.min(minChest,p.chest);
+   if(Math.abs(p.headY-.14)>.05)glances++;else quiet++;
+  }
+  assert.ok(maxChest>.30&&maxChest<.38&&minChest<.005,'visible but restrained inhale and exhale');
+  assert.ok(quiet>glances*3,'long rests dominate glances');
+  assert.equal(c.yaw,0);assert.equal(HOME_FACING,-Math.PI/6);
+ }
+ const inhale=sampleHomeIdle(1.5),exhale=sampleHomeIdle(4.4);
+ assert.ok(inhale.chest>exhale.chest);
+ assert.ok(inhale.leftArmZ>exhale.leftArmZ&&inhale.rightArmZ<exhale.rightArmZ);
+ assert.ok(homeBreath(0)===0&&homeBreath(1.7)>.3);
+});
+test('home stance preserves both hip pivots and keeps the feet grounded',()=>{
+ const c=new CharacterController('home'),playerObject=new PlayerObject(),playerWrapper=new Group();
+ const {leftLeg,rightLeg,body}=playerObject.skin;
+ const y=leftLeg.position.y;
+ for(let i=0;i<600;i++){
+  c.step(1/60,true,false,true);applyCharacterPose({playerObject,playerWrapper},c);
+  assert.equal(leftLeg.position.y,y);assert.equal(rightLeg.position.y,y);
+  assert.equal(leftLeg.rotation.x,0);assert.equal(rightLeg.rotation.x,0);
+  assert.ok(Math.abs(leftLeg.rotation.y-rightLeg.rotation.y-Math.PI/4)<1e-8);
+  assert.ok(leftLeg.position.x-rightLeg.position.x>=5.3);
+  assert.ok(body.scale.z>=1&&body.scale.z<1.04);
+ }
+ c.step(0,false,false,false);applyCharacterPose({playerObject,playerWrapper},c);
+ assert.equal(leftLeg.position.x,2);assert.equal(rightLeg.position.x,-2);
+ assert.equal(leftLeg.rotation.y,0);assert.equal(body.scale.z,1);
 });

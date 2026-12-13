@@ -1,19 +1,9 @@
 import { useState } from 'react';
-import { useStore } from 'zustand';
 import { fallbackSkin } from '$lib/visual/offlineSkin';
-import { downloadTasks } from '$lib/state/downloadState';
-import { reaction } from '$lib/scenes/reactions';
-import { scenes } from '$lib/scenes/preferences';
 import { t } from '$lib/i18n/index';
 import { tr } from '$lib/i18n/experience';
 import type { MojangProfile } from '$lib/types/types';
 import { CharacterViewer } from './CharacterViewer';
-import { projectState } from '$lib/state/observable';
-
-const activity = projectState(() => ({
-	working: Object.values(downloadTasks).some((task) => !task.failed),
-	event: scenes.global.reactive ? reaction.kind : ('idle' as const)
-}));
 
 type Props = {
 	accountUuid: string | null;
@@ -23,9 +13,8 @@ type Props = {
 	active?: boolean;
 };
 
-/** React owns the hero and renderer; the shared download/reaction stores are still legacy. */
+/** Home is a passive living portrait, independent of pointer and download activity. */
 export function CharacterPanel({ accountUuid, username = '', isPremium, profile, active = true }: Props) {
-	const { working, event } = useStore(activity, (s) => s.value);
 	const activeSkin = profile?.skins.find((skin) => skin.state === 'ACTIVE');
 	const activeCape = profile?.capes.find((cape) => cape.state === 'ACTIVE');
 	const [brokenUrl, setBrokenUrl] = useState<string | null>(null);
@@ -39,7 +28,7 @@ export function CharacterPanel({ accountUuid, username = '', isPremium, profile,
 				{accountUuid && texture ? (
 					<CharacterViewer key={accountUuid} skinUrl={texture.url} model={texture.model}
 						capeUrl={activeCape?.url ?? null} width={220} height={320} zoom={0.9} active={active} fit="home"
-						event={event === 'launch' ? 'launch' : working ? 'prepare' : event}
+						event="idle" interactive={false}
 						onSkinError={() => { if (activeSkin?.url) setBrokenUrl(activeSkin.url); }} />
 				) : accountUuid ? <div className="character-loading-space" style={{width:220,height:320}} aria-busy="true" aria-label={tr('Cargando personaje','Loading character')}/> : (
 					<div className="no-account-orb" aria-hidden="true">
