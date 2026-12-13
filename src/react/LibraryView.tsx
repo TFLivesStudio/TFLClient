@@ -43,7 +43,7 @@ export function LibraryView({ serversOnly = false }: { serversOnly?: boolean }) 
  const [groupTarget,setGroupTarget] = useState<string | null>(null);
  const [menu,setMenu] = useState<Menu | null>(null);
  const candidates = rows.filter(({instance}) => Boolean(instance.server_type) === serversOnly);
- const selection = advanced ? filter : 'all';
+ const selection = advanced && (!filter.startsWith('group:') || groups.includes(filter.slice(6))) ? filter : 'all';
  const term = query.trim().toLocaleLowerCase(locale);
  const results = candidates.filter(({name,edition,version,meta}) =>
   (name+' '+version+' '+edition).toLocaleLowerCase(locale).includes(term) &&
@@ -104,7 +104,7 @@ export function LibraryView({ serversOnly = false }: { serversOnly?: boolean }) 
      draggable={advanced} onDragStart={e=>{e.dataTransfer.setData('application/x-tfl-instance',instance.uuid);e.dataTransfer.effectAllowed='move';}}
      onContextMenu={e=>{e.preventDefault();e.stopPropagation();rowMenu(instance,e.clientX,e.clientY,e.currentTarget);}}
      onKeyDown={e=>{if(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10')){e.preventDefault();const r=e.currentTarget.getBoundingClientRect();rowMenu(instance,r.left+12,r.bottom,e.currentTarget);}}}>
-      <button type="button" className="instance-open" aria-haspopup="menu" onClick={()=>selectInstance(instance)}>
+      <button type="button" className="instance-open" aria-keyshortcuts="Shift+F10" onClick={()=>selectInstance(instance)}>
        <InstanceMark instance={instance}/><span className="instance-copy"><strong title={name}>{name}{meta.favorite&&<Pin size={12} className="instance-pin" aria-label={tr('Fijada','Pinned')}/>}</strong><span>{version} - {edition}{running?' · '+vr('running'):instance.preparation?' · '+tr('Preparando','Preparing'):''}</span></span>
       </button>
       <div className="row-actions">{instance.server_type?<button type="button" className="vr-control" aria-label={vr('open')+' '+name} onClick={()=>selectInstance(instance)}><ChevronRight size={18}/></button>:<LaunchControl instance={instance} compact/>}</div>
@@ -112,7 +112,7 @@ export function LibraryView({ serversOnly = false }: { serversOnly?: boolean }) 
    </div>
    {!results.length&&<div className="library-empty"><Folder size={32}/><h2>{candidates.length?tr('No hay coincidencias','No matching instances'):serversOnly?tr('No hay servidores','No servers'):vr('empty')}</h2><button className="vr-control" onClick={()=>candidates.length?(setQuery(''),setFilter('all')):create()}>{candidates.length?tr('Restablecer filtros','Reset filters'):tr('Crear instancia','Create instance')}</button></div>}
   </div>
-  <footer className="library-hint">{tr('Haz clic derecho en la lista para crear una instancia o grupo. Puedes arrastrar instancias a un grupo.','Right-click anywhere in the list to create a new instance or group. You can drag instances onto a group to move them in.')}</footer>
+  <footer className="library-hint">{advanced?tr('Haz clic derecho en la lista para crear una instancia o grupo. Puedes arrastrar instancias a un grupo.','Right-click anywhere in the list to create a new instance or group. You can drag instances onto a group to move them in.'):tr('Haz clic derecho para ver las acciones de una instancia.','Right-click to view instance actions.')}</footer>
   {menu&&<ContextMenu key={menu.x+':'+menu.y+':'+menu.items.map(i=>i.id).join(',')} x={menu.x} y={menu.y} items={menu.items} onClose={()=>setMenu(null)}/>}
  </section>;
 }

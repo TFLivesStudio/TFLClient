@@ -12,7 +12,7 @@ export function ContextMenu({ x, y, items, onClose }: { x: number; y: number; it
  function dismiss(restore=false){close.current();if(restore&&origin.current instanceof HTMLElement&&origin.current.isConnected)origin.current.focus();}
  useLayoutEffect(()=>{
   const el=menu.current;if(!el)return;
-  function clamp(){if(!el)return;const {width,height}=el.getBoundingClientRect();setPosition({x:Math.max(8,Math.min(x,window.innerWidth-width-8)),y:Math.max(8,Math.min(y,window.innerHeight-height-8))});}
+  function clamp(){if(!el)return;const width=el.offsetWidth,height=el.offsetHeight;setPosition({x:Math.max(8,Math.min(x,window.innerWidth-width-8)),y:Math.max(8,Math.min(y,window.innerHeight-height-8))});}
   clamp();buttons.current[0]?.focus({preventScroll:true});window.addEventListener('resize',clamp);
   const observer=new ResizeObserver(clamp);observer.observe(el);
   return()=>{observer.disconnect();window.removeEventListener('resize',clamp);};

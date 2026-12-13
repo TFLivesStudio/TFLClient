@@ -1,5 +1,5 @@
 import { Blocks, FileOutput, FolderOpen, Play, Rocket, Pencil, Pin, Copy, ShieldCheck, Trash2, FolderPlus, Folder } from 'lucide-react';
-import { createInstanceShortcut, exportInstanceAsMrpack, openInstanceFolder, duplicateInstance, exportServer } from '$lib/api';
+import { openInstanceFolder, duplicateInstance } from '$lib/api';
 import type { ContextMenuItem } from '../../react/ContextMenu';
 import { t } from '$lib/i18n/index';
 import { tr } from '$lib/i18n/experience';
@@ -17,12 +17,12 @@ export function buildInstanceContextMenuItems(instance: InstanceData, options: {
  ];
  if(!managed){
   items.push({id:'duplicate',label:t('instanceDetail.duplicate'),icon:Copy,run:async()=>{await duplicateInstance(instance.name);await refreshInstances();}});
-  items.push({id:'export',label:tr('Exportar','Export'),icon:FileOutput,run:()=>server?exportServer(instance.name):exportInstanceAsMrpack(instance.name)});
+  items.push({id:'export',label:tr('Exportar','Export'),icon:FileOutput,run:()=>openInstanceTab(instance,'export')});
  }
  items.push({id:'integrity',label:t('instanceDetail.verifyIntegrity'),icon:ShieldCheck,run:()=>openInstanceTab(instance,'verify')});
  if(!server){
   if(!managed)items.push({id:'mods',label:t('instanceDetail.tabs.mods'),icon:Blocks,run:()=>openInstanceTab(instance,'mods')});
-  items.push({id:'shortcut',label:t('instanceDetail.createShortcut'),icon:Rocket,run:()=>createInstanceShortcut(instance.name)});
+  items.push({id:'shortcut',label:t('instanceDetail.createShortcut'),icon:Rocket,run:()=>openInstanceTab(instance,'shortcut')});
  }
  items.push({id:'folder',label:t('instanceDetail.folder'),icon:FolderOpen,run:()=>openInstanceFolder(instance.name)});
  if(options.newGroup)items.push({id:'new-group',label:tr('Nuevo grupo','New group'),icon:FolderPlus,run:options.newGroup});

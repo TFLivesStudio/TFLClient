@@ -8,6 +8,7 @@ await mkdir(output,{recursive:true});
 async function sample(page,selector,label,theme){
  const el=page.locator(selector).first();await el.waitFor();
  const read=()=>el.evaluate(node=>{const s=getComputedStyle(node);return {cut:s.clipPath,frame:s.borderImageSource,shadow:s.boxShadow,outline:s.outlineStyle,border:s.borderTopColor,background:s.backgroundColor};});
+ await el.evaluate(node=>{node.style.setProperty('transition-property','none','important');});
  const normal=await read();
  assert.match(normal.cut,/polygon\(/,label+' stepped corners');
  assert.match(normal.frame,new RegExp('pixel-frame-'+theme+'\\.svg'),label+' neutral edge');

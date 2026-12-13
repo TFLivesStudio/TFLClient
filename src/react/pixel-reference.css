@@ -255,3 +255,14 @@ html .react-instance-scope .instance-management>.vr-control{align-self:flex-star
 html .react-instance-scope .server-detail .overview-facts{margin-bottom:12px;}
 html .react-instance-scope .server-detail .overview-columns{grid-template-columns:repeat(2,minmax(0,1fr));}
 @media(max-width:900px){html .app-shell .compact-library .library-toolbar{gap:8px;}html .app-shell .compact-library .compact-items{gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));}html .react-instance-scope .instance-detail .overview-summary{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));}html .react-instance-scope .instance-activity-layout .overview-columns{grid-template-columns:1fr;}}
+
+/* Do not animate the neutral outline through the previous theme's border color. */
+html[data-visual="pixel"] :is(#root,body) .app-shell .titlebar-controls .titlebar-btn,
+html[data-visual="pixel"] :is(#root,body) .language-select-trigger {transition-property:background-color,color!important;}
+html .react-instance-scope .server-overview-layout{display:flex;flex-direction:column;gap:14px;}
+html .react-instance-scope .server-overview-layout .connection-section{margin:0;}
+html .react-instance-scope .server-overview-layout>.react-instance-panel{margin:0;}
+html .app-shell .compact-library .instance-copy strong{display:block;}
+html .app-shell .compact-library .instance-pin{display:inline;vertical-align:middle;margin-inline-start:5px;}
+html .app-shell .compact-library .library-mode button[aria-pressed="true"]{border-color:color-mix(in srgb,var(--accent) 60%,#111)!important;}
+html[data-visual="pixel"] :is(#root,body) .app-shell .compact-library .instance-open{clip-path:none!important;}
