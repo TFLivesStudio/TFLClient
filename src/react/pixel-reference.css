@@ -266,3 +266,27 @@ html .app-shell .compact-library .instance-copy strong{display:block;}
 html .app-shell .compact-library .instance-pin{display:inline;vertical-align:middle;margin-inline-start:5px;}
 html .app-shell .compact-library .library-mode button[aria-pressed="true"]{border-color:color-mix(in srgb,var(--accent) 60%,#111)!important;}
 html[data-visual="pixel"] :is(#root,body) .app-shell .compact-library .instance-open{clip-path:none!important;}
+
+/* The compact cards are single split controls: override the generic key paint,
+   including hover, so their right half never becomes a nested framed button. */
+html[data-visual="pixel"] :is(#root,body) .app-shell .main-content:has(>.compact-library) {
+ border-radius:0!important;clip-path:var(--pixel-cut);border-color:var(--pixel-neutral-edge)!important;
+}
+html[data-visual="pixel"] :is(#root,body) .app-shell .compact-library .row-actions>button {
+ border:0!important;border-image:none!important;background:transparent!important;color:var(--text-secondary)!important;clip-path:none!important;
+}
+html[data-visual="pixel"] :is(#root,body) .app-shell .compact-library .row-actions>button:is(:hover,:focus-visible):not(:disabled) {
+ background:var(--surface-interactive)!important;color:var(--text-primary)!important;
+}
+html[data-visual="pixel"] :is(#root,body) .app-shell .compact-library .library-create {
+ background:var(--accent)!important;color:var(--accent-text)!important;
+}
+html[data-visual="pixel"] :is(#root,body) .app-shell .compact-library .library-create:is(:hover,:focus-visible):not(:disabled) {
+ background:var(--accent-hover)!important;color:var(--accent-text)!important;
+}
+html[data-visual="pixel"] :is(#root,body) .react-context-menu .menu-item.menu-separator {
+ border-top:1px solid var(--border)!important;
+}
+html[data-visual="pixel"] :is(#root,body) .react-context-menu .menu-item.danger {
+ color:var(--color-error)!important;
+}
