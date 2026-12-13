@@ -178,8 +178,22 @@ html[data-visual="pixel"] :is(#root,body) .app-shell .compact-library .library-i
  html .app-shell .compact-library .library-sort select{max-width:125px;}
 }
 
-/* Use the content width, not the desktop width, for the three-column rule. */
-html .app-shell .compact-library .library-scroll{container-type:inline-size;width:100%;}
-html .app-shell .compact-library .library-items.compact-items{width:100%;max-width:none;}
-@container (min-width: 900px){html .app-shell .compact-library .library-items.compact-items{grid-template-columns:repeat(3,minmax(0,1fr))!important;}}
-@container (min-width: 550px) and (max-width: 899px){html .app-shell .compact-library .library-items.compact-items{grid-template-columns:repeat(2,minmax(0,1fr))!important;}}
+
+/* Reserve three equal cards at the desktop reference width. The named
+   container is the actual library scrollport, not an ancestor sidebar. */
+html .app-shell .compact-library .library-scroll{
+ container: tfl-library / inline-size; width:100%; min-width:0; flex:1 1 0;
+}
+html .app-shell .compact-library.library-view .library-items.compact-items:not(.grid){
+ width:100%;max-width:none;min-width:0;
+ grid-template-columns:repeat(3,minmax(0,1fr))!important;
+}
+html .app-shell .compact-library.library-view .library-items.compact-items:not(.grid)>.vr-library-row{
+ grid-column:auto!important;grid-row:auto!important;min-width:0;width:100%;
+}
+@container tfl-library (max-width: 779px){
+ html .app-shell .compact-library.library-view .library-items.compact-items:not(.grid){grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+}
+@container tfl-library (max-width: 519px){
+ html .app-shell .compact-library.library-view .library-items.compact-items:not(.grid){grid-template-columns:minmax(0,1fr)!important;}
+}

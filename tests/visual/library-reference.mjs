@@ -19,7 +19,10 @@ try {
   assert.equal(await cards.first().locator('button').count(),2);
   assert.equal(Math.round((await cards.first().boundingBox()).height),60);
   const a=await cards.nth(0).boundingBox(),b=await cards.nth(1).boundingBox(),c=await cards.nth(2).boundingBox();
-  assert.ok(Math.abs(a.y-b.y)<1&&Math.abs(a.y-c.y)<1,'Three cards in one row');
+  const geometry=await library.locator('.compact-items').evaluate(el=>({width:el.clientWidth,columns:getComputedStyle(el).gridTemplateColumns,display:getComputedStyle(el).display,scrollport:el.parentElement.clientWidth}));
+  console.log(style,'library geometry',JSON.stringify(geometry),JSON.stringify([a,b,c]));
+  await page.screenshot({path:output+'/'+style+'-initial.png'});
+  assert.ok(Math.abs(a.y-b.y)<1&&Math.abs(a.y-c.y)<1,'Three cards in one row: '+JSON.stringify(geometry));
   await page.mouse.move(1,1);
   const read=()=>cards.first().evaluate(el=>({background:getComputedStyle(el).backgroundColor,frame:getComputedStyle(el,'::after').borderImageSource,border:getComputedStyle(el).borderTopColor,cut:getComputedStyle(el).clipPath}));
   const normal=await read();

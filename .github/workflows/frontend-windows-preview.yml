@@ -22,6 +22,9 @@ on:
       - bun.lock
       - src-tauri/src/commands/favorite_servers.rs
       - src-tauri/src/commands/instance.rs
+      - src-tauri/src/commands/curseforge.rs
+      - src-tauri/src/commands/content.rs
+      - src-tauri/src/services/content/**
       - src-tauri/src/lib.rs
       - src-tauri/tauri.conf.json
       - .github/workflows/frontend-windows-preview.yml

@@ -25,7 +25,11 @@ fn loader_id(loader:&str)->Result<u8,String>{
 }
 async fn api(path:&str, params:&[(&str,String)], key:&str)->Result<serde_json::Value,String>{
     let client=reqwest::Client::builder().timeout(std::time::Duration::from_secs(25)).redirect(reqwest::redirect::Policy::none()).build().map_err(|_|"CurseForge HTTP client unavailable")?;
-    let res=client.get(format!("https://api.curseforge.com/v1/{path}")).query(params).header("x-api-key",key).send().await.map_err(|_|"CurseForge network error")?;
+    let mut endpoint = url::Url::parse(&format!("https://api.curseforge.com/v1/{path}")).map_err(|_| "Invalid CurseForge endpoint")?;
+    if !params.is_empty() {
+        endpoint.query_pairs_mut().extend_pairs(params.iter().map(|(name, value)| (*name, value.as_str())));
+    }
+    let res=client.get(endpoint).header("x-api-key",key).send().await.map_err(|_|"CurseForge network error")?;
     let status=res.status();
     if !status.is_success(){return Err(match status.as_u16(){401|403=>"CurseForge rejected the API key or access".into(),429=>"CurseForge rate limit".into(),_=>format!("CurseForge HTTP {status}")});}
     res.json().await.map_err(|_|"Invalid CurseForge response".into())
