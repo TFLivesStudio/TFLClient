@@ -291,6 +291,7 @@ async fn prepare(
     mut task: ServerTask,
     mut cancel: tokio::sync::watch::Receiver<bool>,
 ) -> Result<(), String> {
+    if task.server_type.mcjars().is_some() {return prepare_mcjars(task,cancel).await;}
     let download = tokio::select! {r=server_downloads::resolve_server_download(task.server_type,&task.mc_version)=>r?,_=cancel.changed()=>return Err("PREPARATION_CANCELLED".into())};
     if !download.filename.ends_with(".jar")
         || download.filename.contains(['/', '\\', ':'])
@@ -537,4 +538,121 @@ mod tests {
         assert!(!artifact_matches(&directory, &expected).unwrap());
         std::fs::remove_dir_all(directory).unwrap();
     }
+}
+
+/* Declarative MCJars operations in an isolated staging directory. No shell
+ * scripts, no removal of existing instance files, and bounded ZIP expansion. */
+fn plan_path(root:&std::path::Path,raw:&str,allow_root:bool)->Result<std::path::PathBuf,String>{
+    let raw=raw.trim_start_matches("./").trim_end_matches('/');
+    if raw.is_empty()||raw=="." {return if allow_root{Ok(root.to_path_buf())}else{Err("Ruta vacía".into())};}
+    if raw.contains(['\\',':','\0'])||raw.starts_with('/')||raw.split('/').any(|p|p.is_empty()||p==".."||p=="."||p.ends_with(['.',' '])){return Err("Ruta insegura en el plan MCJars".into());}
+    aqua::path_security::safe_join(root,raw)
+}
+fn unpack_mcjars(zip_path:&std::path::Path,dest:&std::path::Path)->Result<(),String>{
+    use std::io::Read;
+    let file=std::fs::File::open(zip_path).map_err(|e|e.to_string())?;
+    let mut zip=zip::ZipArchive::new(file).map_err(|e|e.to_string())?;
+    if zip.len()>40000{return Err("Archivo MCJars demasiado grande".into());}
+    let mut total=0u64;
+    for i in 0..zip.len(){
+        let mut entry=zip.by_index(i).map_err(|e|e.to_string())?;
+        if entry.enclosed_name().is_none()||entry.unix_mode().is_some_and(|m|m&0o170000==0o120000){return Err("Entrada ZIP insegura".into());}
+        let path=plan_path(dest,entry.name(),false)?;
+        total=total.checked_add(entry.size()).ok_or("Tamaño fuera de rango")?;
+        if total>3*1024*1024*1024{return Err("El ZIP expandido supera 3 GiB".into());}
+        if entry.is_dir(){std::fs::create_dir_all(&path).map_err(|e|e.to_string())?;continue;}
+        if let Some(parent)=path.parent(){std::fs::create_dir_all(parent).map_err(|e|e.to_string())?;}
+        let expected=entry.size();
+        let mut out=std::fs::OpenOptions::new().write(true).create_new(true).open(path).map_err(|e|e.to_string())?;
+        let actual=std::io::copy(&mut entry.by_ref().take(expected+1),&mut out).map_err(|e|e.to_string())?;
+        if actual!=expected{return Err("Tamaño ZIP inválido".into());}
+    }
+    Ok(())
+}
+async fn prepare_mcjars(mut task:ServerTask,mut cancel:tokio::sync::watch::Receiver<bool>)->Result<(),String>{
+    use server_downloads::InstallStep;
+    let build=tokio::select!{r=server_downloads::mcjars_build(task.server_type,&task.mc_version)=>r?,_=cancel.changed()=>return Err("PREPARATION_CANCELLED".into())};
+    if build.installation.is_empty()||build.installation.iter().map(Vec::len).sum::<usize>()>1000{return Err("Plan de instalación MCJars vacío o demasiado grande".into());}
+    let instance=instance_manager::get_instance(&task.instance_name).await?;
+    ensure_identity(&task,&instance)?;
+    let stage=instance.dir().join(format!(".tfl-mcjars-{}",uuid::Uuid::new_v4()));
+    tokio::fs::create_dir(&stage).await.map_err(|e|e.to_string())?;
+    let result=async{
+        task.status="downloading".into();
+        task.bytes_current=0;
+        let total=build.installation.iter().flatten().try_fold(0u64,|acc,s|match s{InstallStep::Download{size,..}=>acc.checked_add(*size),_=>Some(acc)}).ok_or("Descarga demasiado grande")?;
+        if total>2*1024*1024*1024{return Err("Descarga MCJars supera 2 GiB".into());}
+        task.bytes_total=Some(total);update(task.clone()).await;
+        for step in build.installation.into_iter().flatten(){
+            if *cancel.borrow(){return Err("PREPARATION_CANCELLED".into());}
+            match step{
+                InstallStep::Download{url,file,size}=>{
+                    if size>1024*1024*1024{return Err("Archivo MCJars supera 1 GiB".into());}
+                    let path=plan_path(&stage,&file,false)?;
+                    let url=url::Url::parse(&url).map_err(|_|"URL MCJars inválida")?;
+                    if url.scheme()!="https"||url.host_str().is_none()||!url.username().is_empty()||url.password().is_some(){return Err("MCJars requiere HTTPS".into());}
+                    if let Some(parent)=path.parent(){tokio::fs::create_dir_all(parent).await.map_err(|e|e.to_string())?;}
+                    let mut response=tokio::select!{r=HTTP.get(url).send()=>r.map_err(|e|e.to_string())?,_=cancel.changed()=>return Err("PREPARATION_CANCELLED".into())}.error_for_status().map_err(|e|e.to_string())?;
+                    if response.url().scheme()!="https"{return Err("Redirección de descarga insegura".into());}
+                    let mut out=tokio::fs::OpenOptions::new().write(true).create_new(true).open(path).await.map_err(|e|e.to_string())?;
+                    let mut count=0u64;let mut last=std::time::Instant::now();
+                    while let Some(bytes)=tokio::select!{r=response.chunk()=>r.map_err(|e|e.to_string())?,_=cancel.changed()=>return Err("PREPARATION_CANCELLED".into())}{
+                        count+=bytes.len() as u64;if count>size{return Err("Tamaño de descarga MCJars incorrecto".into());}
+                        out.write_all(&bytes).await.map_err(|e|e.to_string())?;
+                        task.bytes_current+=bytes.len() as u64;
+                        if last.elapsed().as_millis()>500{update(task.clone()).await;last=std::time::Instant::now();}
+                    }
+                    if count!=size{return Err("Descarga MCJars incompleta".into());}
+                    out.sync_all().await.map_err(|e|e.to_string())?;
+                }
+                InstallStep::Unzip{file,location}=>{
+                    let file=plan_path(&stage,&file,false)?;let dest=plan_path(&stage,&location,true)?;
+                    tokio::task::spawn_blocking(move||unpack_mcjars(&file,&dest)).await.map_err(|_|"Error al extraer MCJars")??;
+                }
+                InstallStep::Remove{location}=>{
+                    let path=plan_path(&stage,&location,false)?;
+                    match tokio::fs::metadata(&path).await{
+                        Ok(meta) if meta.is_dir()=>tokio::fs::remove_dir_all(path).await.map_err(|e|e.to_string())?,
+                        Ok(_)=>tokio::fs::remove_file(path).await.map_err(|e|e.to_string())?,
+                        Err(e) if e.kind()==std::io::ErrorKind::NotFound=>{},
+                        Err(e)=>return Err(e.to_string()),
+                    }
+                }
+            }
+        }
+        let check=stage.join("server.jar");
+        tokio::task::spawn_blocking(move||{
+            let file=std::fs::File::open(check).map_err(|_|"MCJars no entregó server.jar")?;
+            let mut archive=zip::ZipArchive::new(file).map_err(|_|"server.jar no es válido")?;
+            if archive.by_name("META-INF/MANIFEST.MF").is_err(){return Err("server.jar no tiene manifiesto".to_string());}
+            Ok(())
+        }).await.map_err(|_|"No se pudo verificar server.jar")??;
+        let _guard=super::content::mutation_lock(&task.instance_name).await;
+        if *cancel.borrow(){return Err("PREPARATION_CANCELLED".into());}
+        let mut data=instance_manager::get_instance(&task.instance_name).await?;ensure_identity(&task,&data)?;
+        let root=data.dir();
+        let mut entries=tokio::fs::read_dir(&stage).await.map_err(|e|e.to_string())?;
+        let mut moves=Vec::new();
+        while let Some(entry)=entries.next_entry().await.map_err(|e|e.to_string())?{
+            let name=entry.file_name();let dest=root.join(&name);
+            if dest.exists()||name.to_string_lossy().starts_with(".tfl")||name.to_string_lossy().eq_ignore_ascii_case("instance.tfl.json"){return Err(format!("MCJars no puede sobrescribir {}",name.to_string_lossy()));}
+            moves.push((entry.path(),dest));
+        }
+        let mut moved:Vec<(std::path::PathBuf,std::path::PathBuf)>=Vec::new();
+        for (from,to) in moves{
+            if let Err(e)=tokio::fs::rename(&from,&to).await{
+                for (source,target) in moved.into_iter().rev(){let _=tokio::fs::rename(target,source).await;}
+                return Err(e.to_string());
+            }
+            moved.push((from,to));
+        }
+        data.server_jar=Some("server.jar".into());data.server_build=Some(build.name);data.preparation=None;
+        if let Err(e)=data.save().await{
+            for (source,target) in moved.into_iter().rev(){let _=tokio::fs::rename(target,source).await;}
+            return Err(e.to_string());
+        }
+        Ok::<(),String>(())
+    }.await;
+    let _=tokio::fs::remove_dir_all(stage).await;
+    result
 }

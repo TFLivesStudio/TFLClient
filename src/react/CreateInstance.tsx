@@ -5,6 +5,7 @@ import { tr } from '$lib/i18n/experience';
 import { t } from '$lib/i18n/index';
 import { openModal } from '$lib/state/uiState';
 import { VersionPicker } from './VersionPicker';
+import {EngineIcon} from './EngineIcon';
 const loaders = [['vanilla','Vanilla'], ['fabric','Fabric'], ['forge','Forge'], ['neoforge','NeoForge'], ['quilt','Quilt']] as const;
 export default function CreateInstance({ onClose, onCreated }: { onClose: () => void; onCreated: (instance: InstanceData) => void | Promise<void> }) {
 	const [name, setName] = useState<string>();
@@ -37,6 +38,6 @@ export default function CreateInstance({ onClose, onCreated }: { onClose: () => 
 	return <VersionPicker title={t('createInstance.title')} versions={versions} loading={loading} error={error} busy={busy} selection={selection} version={version} onVersion={setVersion}
 		onClose={onClose} onBack={() => { onClose(); openModal('createChooser'); }} onCreate={() => void create()} enabled={!!displayName.trim()&&(loader==='vanilla'||(!loaderLoading&&!!loaderVersion))} createLabel={t('createInstance.create')}
 		filters={loader === 'vanilla' && <label className="creation-check"><input type="checkbox" checked={experimental} onChange={(e) => setExperimental(e.currentTarget.checked)} />{tr('Experimentales', 'Experimental')}</label>}
-		engines={loaders.map(([id,label]) => <button key={id} type="button" aria-pressed={loader === id} onClick={() => setLoader(id)}><span className="creation-mark" style={{ background: 'var(--loader-' + id + ')' }} />{label}</button>)}
+		engines={loaders.map(([id,label]) => <button key={id} type="button" aria-pressed={loader === id} onClick={() => setLoader(id)}><EngineIcon id={id}/>{label}</button>)}
 		finish={<><label className="creation-field" htmlFor="instance-name">{t('createInstance.nameLabel')}<input id="instance-name" type="text" value={displayName} onChange={(e) => setName(e.currentTarget.value)} placeholder={version + ' ' + selection} autoComplete="off" disabled={busy} /></label>{loader!=='vanilla'&&<label className="creation-field">{tr('Versión del loader','Loader version')}<select aria-label={tr('Versión del loader','Loader version')} value={loaderVersion} disabled={busy||loaderLoading||!loaderVersions.length} onChange={e=>setLoaderVersion(e.target.value)}>{loaderLoading?<option value="">{tr('Consultando versiones…','Loading versions…')}</option>:!loaderVersions.length?<option value="">{tr('Sin versiones disponibles','No versions available')}</option>:loaderVersions.map((v,i)=><option key={v} value={v}>{v}{i===0?' · '+tr('Predeterminada','Default'):''}</option>)}</select></label>}{loaderError&&<p role="alert">{loaderError} <button type="button" className="vr-control" onClick={()=>setRetry(v=>v+1)}>{tr('Reintentar','Retry')}</button></p>}</>} />;
 }

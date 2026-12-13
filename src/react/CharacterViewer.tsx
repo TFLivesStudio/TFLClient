@@ -176,6 +176,7 @@ export function CharacterViewer({
 			current.render();
 			element.dataset.characterFrame = String(++frames);
 			element.dataset.characterCape = current.playerObject.cape.visible&&controller.cloth?'cloth':'none';
+			element.dataset.capeHem=controller.cloth?[controller.cloth.x[16],controller.cloth.y[16],controller.cloth.z[16]].map(n=>n.toFixed(3)).join(','):'';
 			element.dataset.characterPose = [controller.pose.chest, controller.pose.headY, controller.pose.rightArmX].map((v) => v.toFixed(5)).join(',');
 			const now = performance.now();
 			sampleFrames++;

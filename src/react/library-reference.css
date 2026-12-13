@@ -201,3 +201,5 @@ html .app-shell .compact-library.library-view .library-items.compact-items:not(.
 html .app-shell .compact-library.library-view .library-items.compact-items:not(.grid)>.vr-library-row{animation:none!important;transform:none!important;translate:none!important;}
 
 html .app-shell .compact-library .vr-library-row{transform:none!important;translate:none!important;scale:none!important;animation:none!important;transition:none!important;}
+
+html[data-visual="pixel"] :is(#root,body) .app-shell .compact-library.library-view .library-items.compact-items:not(.grid) .vr-library-row .row-actions>button:is(:hover,:focus-visible,:active){border:0!important;border-image:none!important;clip-path:none!important;box-shadow:none!important;}

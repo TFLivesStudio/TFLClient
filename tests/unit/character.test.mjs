@@ -233,7 +233,7 @@ test('cloth fixes shoulders, preserves centerline length and atlas, and reuses g
    cloth.step(1/fps,0.19+0.45*Math.abs(Math.sin(i/fps*8)),0.2*Math.sin(i/fps*10));
    cloth.point(-5,0,-0.5,out);assert.deepEqual([...out],[-5,8,-0.5]);
    for(let row=1;row<=CAPE_ROWS;row++){
-    assert.ok(Math.abs(Math.hypot(cloth.y[row]-cloth.y[row-1],cloth.z[row]-cloth.z[row-1])-1)<1e-8);
+    assert.ok(Math.abs(Math.hypot(cloth.x[row]-cloth.x[row-1],cloth.y[row]-cloth.y[row-1],cloth.z[row]-cloth.z[row-1])-1)<1e-8);
     assert.ok(cloth.z[row]>=cloth.z[row-1]);
    }
   }
@@ -248,4 +248,14 @@ test('cloth fixes shoulders, preserves centerline length and atlas, and reuses g
  }
  deformCape(mesh,cloth);assert.equal(mesh.geometry,geometry);
  restoreCape(mesh);assert.equal(mesh.geometry,original);assert.deepEqual(original.getAttribute('uv').array,originalUV);
+});
+
+test('fast manual turns visibly pull the hem sideways, then gravity settles it',()=>{
+ const cloth=new CapeCloth();for(let i=0;i<45;i++)cloth.step(1/60,.35,-.15,10);
+ const left=cloth.x[CAPE_ROWS];assert.ok(left < -2,'leftward lag: '+left);
+ for(let i=0;i<60;i++)cloth.step(1/60,.35,.15,-10);
+ assert.ok(cloth.x[CAPE_ROWS]>2,'reversal');
+ for(let i=0;i<300;i++)cloth.step(1/60,.19,0,0);
+ assert.ok(Math.abs(cloth.x[CAPE_ROWS])<.1,'settles');
+ assert.ok(cloth.y[CAPE_ROWS]<-7.7);
 });

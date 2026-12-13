@@ -227,7 +227,7 @@ export class CharacterController {
 		stepSpring(this.cape.pitch, pitch, dt, 0.13, 0.65);
 		stepSpring(this.cape.roll, roll, dt, -0.2, 0.2);
 		this.cloth ??= new CapeCloth();
-		this.cloth.step(dt,this.cape.pitch.value,this.cape.roll.value);
+		this.cloth.step(dt,this.cape.pitch.value,this.cape.roll.value,yawSpeed);
 		this.capeSteps++;
 		this.previousYaw = this.yaw;
 		this.previousLift = this.pose.lift + this.pose.chest;
@@ -267,7 +267,7 @@ export function applyCharacterPose(
 	current.playerWrapper.rotation.y = controller.yaw;
 	if (player.cape.visible) {
 		player.cape.rotation.x = controller.cape?.pitch.value ?? 0.19;
-		player.cape.rotation.z = (controller.cape?.roll.value ?? 0)*0.65;
+		player.cape.rotation.z = (controller.cape?.roll.value ?? 0)*0.35;
 		if(controller.cloth)deformCape(player.cape.cape,controller.cloth);
 		else restoreCape(player.cape.cape);
 	}else restoreCape(player.cape.cape);

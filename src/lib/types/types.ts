@@ -45,7 +45,7 @@ export interface Settings {
 }
 
 export type Loader = 'vanilla' | 'fabric' | 'forge' | 'neoforge' | 'quilt' | 'ornithe-gen2';
-export type ServerType = 'vanilla' | 'paper' | 'purpur';
+export type ServerType = 'vanilla' | 'paper' | 'purpur' | 'folia' | 'divinemc' | 'leaf' | 'mohist' | 'arclight' | 'fabric' | 'neoforge' | 'forge';
 
 export interface SelectionIdentity {
 	target_id: string;

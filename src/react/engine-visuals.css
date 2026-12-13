@@ -1,0 +1,3 @@
+.tfl-instance-mark .engine-logo{width:100%;height:100%;object-fit:contain;}
+.engine-logo-fallback{display:grid;place-items:center;font-weight:700;color:var(--text-secondary);}
+html .app-shell .deck-stage .deck-quick>span{color:color-mix(in srgb,var(--accent) 84%,var(--text-primary))!important;}

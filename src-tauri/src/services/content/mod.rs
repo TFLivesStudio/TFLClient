@@ -59,9 +59,9 @@ pub(crate) async fn ensure_mutable(instance: &str, kind: types::ContentKind) -> 
     use crate::services::instance_manager::ServerType;
     use types::ContentKind;
     match (instance.server_type, kind) {
-        (Some(ServerType::Paper | ServerType::Purpur), ContentKind::Plugin) => {}
+        (Some(ServerType::Paper | ServerType::Purpur | ServerType::Folia | ServerType::Divinemc | ServerType::Leaf | ServerType::Mohist | ServerType::Arclight), ContentKind::Plugin) => {}
         (_, ContentKind::Plugin) => {
-            return Err("Los plugins requieren un servidor Paper o Purpur".into());
+            return Err("Los plugins requieren un software de servidor compatible".into());
         }
         (Some(_), _) => {
             return Err(

@@ -189,7 +189,7 @@ html[data-visual="pixel"] :is(#root,body) .deck-stage .deck-quick {
  background:#080c15!important;border:1px solid #050810!important;
  border-image:var(--pixel-panel-frame) 4 / 4px / 0 stretch!important;min-height:44px;padding:4px 12px;gap:8px;
 }
-html[data-visual="pixel"] :is(#root,body) .deck-stage .deck-quick > span {font:400 12px/1.2 DeckPixel,monospace;letter-spacing:1px;color:#87b5d8;}
+html[data-visual="pixel"] :is(#root,body) .deck-stage .deck-quick > span {font:400 12px/1.2 DeckPixel,monospace;letter-spacing:1px;color:color-mix(in srgb,var(--accent) 84%,var(--text-primary));}
 html[data-visual="pixel"] :is(#root,body) .deck-stage .deck-quick button {padding:3px 5px;color:#b6bbc7;}
 .deck-stage .deck-quick button .deck-server-icon {display:block;width:24px;height:24px;flex:0 0 24px;object-fit:contain;image-rendering:auto;}
 @media(max-height:650px){

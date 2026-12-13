@@ -414,3 +414,8 @@
 	border: 2px solid var(--accent);
 	background: var(--surface-card);
 }
+
+.creation-engines{flex-wrap:wrap;overflow:visible;max-width:100%;}
+.creation-engines button{display:inline-flex;gap:6px;align-items:center;flex:0 0 auto;}
+.engine-logo{width:20px;height:20px;object-fit:contain;flex:none;}
+.hero-icon .engine-logo{width:100%;height:100%;object-fit:contain;padding:5px;}

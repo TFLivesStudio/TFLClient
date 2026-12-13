@@ -21,17 +21,24 @@ pub enum LoaderKind {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ServerType {
-    Vanilla,
-    Paper,
-    Purpur,
+    Vanilla, Paper, Purpur, Folia, Divinemc, Leaf, Mohist, Arclight, Fabric, Neoforge, Forge,
 }
 
 impl ServerType {
+    pub fn mcjars(self) -> Option<&'static str> { match self {Self::Vanilla|Self::Paper|Self::Purpur=>None,Self::Folia=>Some("FOLIA"),Self::Divinemc=>Some("DIVINEMC"),Self::Leaf=>Some("LEAF"),Self::Mohist=>Some("MOHIST"),Self::Arclight=>Some("ARCLIGHT"),Self::Fabric=>Some("FABRIC"),Self::Neoforge=>Some("NEOFORGE"),Self::Forge=>Some("FORGE")} }
     pub fn parse(s: &str) -> Option<Self> {
         match s.to_lowercase().as_str() {
             "vanilla" => Some(Self::Vanilla),
             "paper" => Some(Self::Paper),
             "purpur" => Some(Self::Purpur),
+            "folia" => Some(Self::Folia),
+            "divinemc" => Some(Self::Divinemc),
+            "leaf" => Some(Self::Leaf),
+            "mohist" => Some(Self::Mohist),
+            "arclight" => Some(Self::Arclight),
+            "fabric" => Some(Self::Fabric),
+            "neoforge" => Some(Self::Neoforge),
+            "forge" => Some(Self::Forge),
             _ => None,
         }
     }

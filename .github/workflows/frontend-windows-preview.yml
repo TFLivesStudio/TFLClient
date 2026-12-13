@@ -25,6 +25,10 @@ on:
       - src-tauri/src/commands/instance.rs
       - src-tauri/src/commands/loaders.rs
       - src-tauri/src/services/instance_manager.rs
+      - src-tauri/src/services/server_downloads.rs
+      - src-tauri/src/services/server_tasks.rs
+      - src-tauri/src/services/server_process.rs
+      - scripts/fetch-engine-icons.mjs
       - src-tauri/src/commands/curseforge.rs
       - src-tauri/src/commands/content.rs
       - src-tauri/src/services/content/**
@@ -56,6 +60,7 @@ jobs:
         with:
           bun-version: '1.4.5'
       - run: bun install --frozen-lockfile
+      - run: bun scripts/fetch-engine-icons.mjs
       - run: bun run check
       - run: bun scripts/build-mcp-sidecar.mjs --review
       - name: Compile the Windows preview
@@ -138,6 +143,7 @@ jobs:
         with:
           bun-version: '1.4.5'
       - run: bun install --frozen-lockfile
+      - run: bun scripts/fetch-engine-icons.mjs
       - run: bun run check
       - run: bun run build
       - run: bun test tests/unit/character.test.mjs
