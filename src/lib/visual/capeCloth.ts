@@ -1,61 +1,102 @@
 import {BoxGeometry,type Mesh,type BufferAttribute} from 'three';
-/** Constrained cloth ribbon, inspired by TFL Core: fixed shoulders,
- * damped bending, constant centerline length and limited transverse twist. */
+/** Small position-based cloth mesh. The shoulders are pinned; all other
+ * vertices carry momentum. Structural, shear and bending constraints
+ * distribute forces through the fabric instead of prescribing a wave. */
 export const CAPE_ROWS=16;
+export const CAPE_COLS=6;
+const stride=CAPE_COLS+1, count=(CAPE_ROWS+1)*stride, dx=10/CAPE_COLS;
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
+type Link={a:number;b:number;length:number;stiffness:number};
 export class CapeCloth {
- readonly angle=new Float64Array(CAPE_ROWS);
- readonly velocity=new Float64Array(CAPE_ROWS);
+ readonly positions=new Float64Array(count*3);
+ readonly previous=new Float64Array(count*3);
  readonly x=new Float64Array(CAPE_ROWS+1);
- readonly sideAngle=new Float64Array(CAPE_ROWS);
- readonly sideVelocity=new Float64Array(CAPE_ROWS);
  readonly y=new Float64Array(CAPE_ROWS+1);
  readonly z=new Float64Array(CAPE_ROWS+1);
- readonly twist=new Float64Array(CAPE_ROWS+1);
+ private links:Link[]=[];
+ private lastYaw=0;
+ private filteredYaw=0;
  private time=0;
- private lateral=0;
- private lateralVelocity=0;
- constructor(){this.rebuild();}
- step(delta:number,pitch:number,roll:number,yawSpeed=0){
-  if(!Number.isFinite(delta)||!Number.isFinite(pitch)||!Number.isFinite(roll)||!Number.isFinite(yawSpeed))return;
-  const dt=clamp(delta,0,0.1),n=Math.max(1,Math.ceil(dt*120)),h=dt/n;
+ constructor(){
+  for(let r=0;r<=CAPE_ROWS;r++)for(let col=0;col<=CAPE_COLS;col++){
+   const id=r*stride+col,i=id*3;
+   this.positions[i]=-5+col*dx;this.positions[i+1]=8-r;
+   // A tiny initial clearance, not an animated target curve.
+   this.positions[i+2]=r===0?0:.025*r;
+   const link=(rr:number,cc:number,length:number,stiffness:number)=>{
+    if(rr<=CAPE_ROWS&&cc>=0&&cc<=CAPE_COLS)this.links.push({a:id,b:rr*stride+cc,length,stiffness});
+   };
+   link(r,col+1,dx,1);link(r+1,col,1,1);
+   link(r+1,col+1,Math.hypot(dx,1),.8);link(r+1,col-1,Math.hypot(dx,1),.8);
+   // Bend limits keep the sheet from folding sharply into itself.
+   link(r+2,col,2,.16);link(r,col+2,2*dx,.12);
+  }
+  this.previous.set(this.positions);this.sampleCenter();
+ }
+ private sampleCenter(){
+  for(let r=0;r<=CAPE_ROWS;r++){const i=(r*stride+CAPE_COLS/2)*3;this.x[r]=this.positions[i];this.y[r]=this.positions[i+1];this.z[r]=this.positions[i+2];}
+ }
+ step(delta:number,pitch:number,roll:number,yawSpeed=0,verticalAcceleration=0){
+  if(![delta,pitch,roll,yawSpeed,verticalAcceleration].every(Number.isFinite))return;
+  const dt=clamp(delta,0,.1);if(!dt)return;
+  const n=Math.max(1,Math.ceil(dt*120)),h=dt/n, damp=Math.exp(-3.2*h);
+  const pos=this.positions,prev=this.previous;
   for(let k=0;k<n;k++){
    this.time+=h;
-   const drive=clamp((pitch-0.19)*1.15+Math.abs(yawSpeed)*0.035,0,0.65);
-   this.lateralVelocity+=((clamp(-yawSpeed*0.085+roll*0.5,-0.62,0.62)-this.lateral)*22-this.lateralVelocity*5.8)*h;
-   this.lateral=clamp(this.lateral+this.lateralVelocity*h,-0.62,0.62);
-   for(let i=0;i<CAPE_ROWS;i++){
-    const u=(i+1)/CAPE_ROWS;
-    const wave=0.035*Math.sin(this.time*2.6-u*5.5)+0.015*Math.sin(this.time*4.1-u*9);
-    const target=clamp((0.035+drive+wave)*Math.sin(u*Math.PI*0.72),0,0.68);
-    const neighbor=i===0?0:this.angle[i-1];
-    this.velocity[i]+=((target-this.angle[i])*28+(neighbor-this.angle[i])*18-this.velocity[i]*5.2)*h;
-    this.angle[i]=clamp(this.angle[i]+this.velocity[i]*h,0,0.70);
-    const sideTarget=this.lateral*Math.pow(u,0.8);
-    const previous=i===0?0:this.sideAngle[i-1];
-    this.sideVelocity[i]+=((sideTarget-this.sideAngle[i])*22+(previous-this.sideAngle[i])*14-this.sideVelocity[i]*5)*h;
-    this.sideAngle[i]=clamp(this.sideAngle[i]+this.sideVelocity[i]*h,-0.58,0.58);
+   const speed=clamp(yawSpeed,-12,12);
+   this.filteredYaw+=(speed-this.filteredYaw)*(1-Math.exp(-10*h));
+   const angularAcceleration=clamp((this.filteredYaw-this.lastYaw)/h,-70,70);
+   this.lastYaw=this.filteredYaw;
+   const lateral=-this.filteredYaw*7.8-angularAcceleration*.48+roll*13;
+   const lift=clamp((pitch-.19)*45+Math.abs(this.filteredYaw)*1.65,0,30);
+   for(let r=1;r<=CAPE_ROWS;r++)for(let col=0;col<=CAPE_COLS;col++){
+    const i=(r*stride+col)*3;
+    const u=r/CAPE_ROWS, edge=(col-CAPE_COLS/2)/(CAPE_COLS/2);
+    const ax=lateral*(.32+.68*u);
+    const ay=-62-clamp(verticalAcceleration,-8,8)*1.2;
+    // A turn pushes the trailing edge into the air; tiny ambient flow only.
+    const az=3.2+lift*u+this.filteredYaw*edge*1.8+Math.sin(this.time*1.6-r*.15)*.32;
+    const px=pos[i],py=pos[i+1],pz=pos[i+2];
+    pos[i]=px+(px-prev[i])*damp+ax*h*h;
+    pos[i+1]=py+(py-prev[i+1])*damp+ay*h*h;
+    pos[i+2]=pz+(pz-prev[i+2])*damp+az*h*h;
+    prev[i]=px;prev[i+1]=py;prev[i+2]=pz;
+   }
+   for(let pass=0;pass<12;pass++){
+    // Alternate traversal direction to avoid a solver bias toward one edge.
+    for(let j=0;j<this.links.length;j++){
+     const l=this.links[pass%2?this.links.length-1-j:j];
+     const a=l.a*3,b=l.b*3,wa=l.a<stride?0:1,wb=l.b<stride?0:1;
+     if(!wa&&!wb)continue;
+     const x=pos[b]-pos[a],y=pos[b+1]-pos[a+1],z=pos[b+2]-pos[a+2],len=Math.hypot(x,y,z);
+     if(len<1e-8)continue;
+     const f=(len-l.length)/len*l.stiffness/(wa+wb);
+     pos[a]+=x*f*wa;pos[a+1]+=y*f*wa;pos[a+2]+=z*f*wa;
+     pos[b]-=x*f*wb;pos[b+1]-=y*f*wb;pos[b+2]-=z*f*wb;
+    }
+    // Back-of-body contact: no point is allowed to cross the cape plane.
+    // Row ordering prevents inverted / self-crossing faces under fast drag.
+    for(let r=1;r<=CAPE_ROWS;r++)for(let col=0;col<=CAPE_COLS;col++){
+     const i=(r*stride+col)*3, above=i-stride*3;
+     pos[i+2]=clamp(pos[i+2],0,13);
+     pos[i+1]=Math.min(pos[i+1],pos[above+1]-.16);
+    }
    }
   }
-  this.rebuild();
+  this.sampleCenter();
  }
- private rebuild(){
-  this.x[0]=0;this.y[0]=8;this.z[0]=0;this.twist[0]=0;
-  for(let i=1;i<=CAPE_ROWS;i++){
-   const a=this.angle[i-1],u=i/CAPE_ROWS;
-   const s=this.sideAngle[i-1];
-   this.x[i]=this.x[i-1]+Math.sin(s);
-   this.y[i]=this.y[i-1]-Math.cos(a)*Math.cos(s);
-   this.z[i]=this.z[i-1]+Math.sin(a)*Math.cos(s);
-   this.twist[i]=clamp(s*0.55+0.04*Math.sin(this.time*2.4-u*4)*u*u,-0.34,0.34);
-  }
- }
+ /** Mesh vertices sample the particle grid; thickness follows the local
+  * surface normal instead of a separate deformation on each face. */
  point(x:number,row:number,thickness:number,out:Float64Array){
-  if(row===0){out[0]=x;out[1]=8;out[2]=thickness;return;}
-  const a=this.angle[row-1],t=this.twist[row],localZ=thickness*Math.cos(a);
-  out[0]=this.x[row]+x*Math.cos(t)-localZ*Math.sin(t);
-  out[1]=this.y[row]+thickness*Math.sin(a)+x*Math.sin(this.sideAngle[row-1])*0.3;
-  out[2]=this.z[row]+x*Math.sin(t)+localZ*Math.cos(t)+5*Math.abs(Math.sin(t));
+  const col=clamp(Math.round((x+5)/dx),0,CAPE_COLS),r=clamp(row,0,CAPE_ROWS);
+  if(r===0){out[0]=x;out[1]=8;out[2]=thickness;return;}
+  const p=this.positions,i=(r*stride+col)*3;
+  const left=(r*stride+Math.max(0,col-1))*3,right=(r*stride+Math.min(CAPE_COLS,col+1))*3;
+  const top=((r-1)*stride+col)*3,bottom=(Math.min(CAPE_ROWS,r+1)*stride+col)*3;
+  const ux=p[right]-p[left],uy=p[right+1]-p[left+1],uz=p[right+2]-p[left+2];
+  const vx=p[top]-p[bottom],vy=p[top+1]-p[bottom+1],vz=p[top+2]-p[bottom+2];
+  const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,n=Math.hypot(nx,ny,nz)||1;
+  out[0]=p[i]+thickness*nx/n;out[1]=p[i+1]+thickness*ny/n;out[2]=p[i+2]+thickness*nz/n;
  }
 }
 type MeshState={original:Mesh['geometry'];geometry:BoxGeometry;rest:Float32Array;point:Float64Array};
@@ -66,7 +107,7 @@ export function deformCape(mesh:Mesh,cloth:CapeCloth){
  if(!s){
   const original=mesh.geometry,old=original.getAttribute('uv');
   if(!old||old.count!==24)return;
-  const geometry=new BoxGeometry(10,16,1,5,CAPE_ROWS,1);
+  const geometry=new BoxGeometry(10,16,1,CAPE_COLS,CAPE_ROWS,1);
   const uv=geometry.getAttribute('uv') as BufferAttribute;
   const index=geometry.getIndex();if(!index){geometry.dispose();return;}
   for(const group of geometry.groups){

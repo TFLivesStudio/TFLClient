@@ -46,8 +46,8 @@ export function CharacterViewer({
 	 const host=root.current?.parentElement;if(!host)return;
 	 const measure=()=>{
 	  const bounds={width:host.clientWidth,height:host.clientHeight};if(!bounds.width||!bounds.height)return;
-	  const roomW=fit?Math.max(1,bounds.width-24):width;
-	  const roomH=fit?Math.max(1,bounds.height-(fit==='studio'?48:20)):height;
+	  const roomW=fit?Math.max(1,bounds.width-(fit==='home'?8:24)):width;
+	  const roomH=fit?Math.max(1,bounds.height-(fit==='studio'?48:0)):height;
 	  const next=characterSurface(width,height,roomW,roomH,window.devicePixelRatio||1);
 	  setSurface(old=>old.width===next.width&&old.height===next.height&&Math.abs(old.ratio-next.ratio)<0.01?old:next);
 	 };
@@ -113,7 +113,7 @@ export function CharacterViewer({
 	},[active,interactive,fit,controller,backView]);
 	function apply(current: SkinViewer) {
 		applyCharacterPose(current, controller);
-		current.playerWrapper.rotation.y += fit==='home' ? HOME_FACING : options.current.backView ? Math.PI + 0.19 : -0.14;
+		current.playerWrapper.rotation.y += options.current.backView ? Math.PI + 0.19 : HOME_FACING;
 	}
 	function draw() {
 		const current = viewer.current;
@@ -338,7 +338,7 @@ export function CharacterViewer({
 				onClick={(e) => { if (interactive && (e.detail === 0 || !dragged.current)) greet(); }}
 				onKeyDown={key} />
 			{status === 'loading' && <div className="character-loading-space" style={{height:surface.height,width:surface.width}} aria-busy="true" aria-label={tr('Cargando personaje','Loading character')}/>}
-			{showFallback && <div ref={fallback} className="static-view animated-fallback" style={{ height:surface.height, '--fallback-scale':Math.min(surface.width/128,surface.height/256)*0.85 } as CSSProperties}
+			{showFallback && <div ref={fallback} className="static-view animated-fallback" style={{ height:surface.height, '--fallback-scale':Math.min(surface.width/128,surface.height/256)*(fit==='home'?0.97:0.85) } as CSSProperties}
 				role="img" aria-label={tr('Vista alternativa del personaje', 'Alternative character view')}>
 				{skinUrl ? <div className={'pixel-person' + (model === 'slim' ? ' slim' : '') + (legacy ? ' legacy' : '')}
 					style={{ '--skin': 'url(' + JSON.stringify(skinUrl) + ')' } as CSSProperties}>

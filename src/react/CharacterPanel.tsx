@@ -27,7 +27,7 @@ export function CharacterPanel({ accountUuid, username = '', isPremium, profile,
 			<div className="character-figure">
 				{accountUuid && texture ? (
 					<CharacterViewer key={accountUuid} skinUrl={texture.url} model={texture.model}
-						capeUrl={activeCape?.url ?? null} width={220} height={320} zoom={0.9} active={active} fit="home"
+						capeUrl={activeCape?.url ?? null} width={220} height={320} zoom={0.98} active={active} fit="home"
 						event="idle" interactive={false}
 						onSkinError={() => { if (activeSkin?.url) setBrokenUrl(activeSkin.url); }} />
 				) : accountUuid ? <div className="character-loading-space" style={{width:220,height:320}} aria-busy="true" aria-label={tr('Cargando personaje','Loading character')}/> : (

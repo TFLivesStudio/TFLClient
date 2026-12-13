@@ -193,3 +193,18 @@
 /* Home is a living portrait, not an interactive control. Studio retains drag. */
 .react-skin-view[data-character-interactive="false"] canvas{pointer-events:none;cursor:default;touch-action:auto;}
 .react-skin-view[data-character-profile="home"] .animated-fallback .pixel-person{transform:scale(var(--fallback-scale,1));}
+
+/* Fill the real portrait slot between the name tag and Play, not a fixed
+   viewport-sized illustration. Let the feet overlap the CTA in both themes. */
+html :is(#root,body) .app-shell .deck-stage .deck-avatar,
+html[data-visual="pixel"] :is(#root,body) .app-shell .deck-stage .deck-avatar {
+ align-self:start;height:calc(100% + clamp(14px,3vh,24px));overflow:visible!important;
+}
+html :is(#root,body) .app-shell .deck-stage .deck-avatar .character-figure,
+html[data-visual="pixel"] :is(#root,body) .app-shell .deck-stage .deck-avatar .character-figure {
+ position:absolute;inset:3px 0 0; height:auto; overflow:visible!important;
+ display:grid;grid-template-rows:minmax(0,1fr);place-items:center;
+}
+html :is(#root,body) .app-shell .deck-stage .deck-avatar .react-skin-view[data-character-profile="home"] {
+ align-self:center;justify-self:center;pointer-events:none;max-height:none;
+}

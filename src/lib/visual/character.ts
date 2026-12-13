@@ -67,11 +67,12 @@ export function idleGlance(time: number): { yaw: number; anticipation: number } 
 	}
 	return { yaw: 0, anticipation: 0 };
 }
-/** Calm home-only choreography. No locomotion, procedural weight transfer,
+/** Shared calm portrait choreography. No locomotion, procedural weight transfer,
  * continuous head scanning or oscillating body yaw. Breath and glance channels
  * are independent, with zero velocity at their endpoints. */
 export const HOME_FACING = -Math.PI / 6;
 export const HOME_FOOT_YAW = Math.PI / 8;
+export const IDLE_AMPLITUDE = 1.2;
 const ease = (v: number) => {
  const x=clamp(v,0,1);
  return x*x*x*(x*(x*6-15)+10);
@@ -121,16 +122,16 @@ function homeLook(time:number) {
  return {yaw:0,pitch:0};
 }
 export function sampleHomeIdle(time:number,p:CharacterPose=rest()):CharacterPose{
- const breath=homeBreath(time),shoulder=homeBreath(time-.16),neck=homeBreath(time-.10);
+ const breath=homeBreath(time)*IDLE_AMPLITUDE,shoulder=homeBreath(time-.16)*IDLE_AMPLITUDE,neck=homeBreath(time-.10)*IDLE_AMPLITUDE;
  const look=homeLook(time);
  Object.assign(p,rest());
  // Fixed, relaxed asymmetry. No oscillating lateral channels.
  p.chest=breath;
  p.depth=breath*.10;
  p.bodyX=.009-breath*.036;
- p.headX=.025-neck*.045+look.pitch;
- p.headY=.14+look.yaw;
- p.headZ=-.014-look.yaw*.045;
+ p.headX=.025-neck*.045+look.pitch*IDLE_AMPLITUDE;
+ p.headY=.14+look.yaw*IDLE_AMPLITUDE;
+ p.headZ=-.014-look.yaw*.045*IDLE_AMPLITUDE;
  p.leftArmX=.033-shoulder*.078;
  p.rightArmX=-.052-shoulder*.082;
  p.leftArmZ=.079+shoulder*.073;
@@ -180,7 +181,7 @@ export class CharacterController {
 	private lastHover = -20;
 	private tracking = false;
 	constructor(readonly profile: 'home'|'studio' = 'studio') {
-		if(profile==='home'){sampleHomeIdle(0,this.pose);sampleHomeIdle(0,this.target);}
+		sampleHomeIdle(0,this.pose);sampleHomeIdle(0,this.target);
 	}
 	get pointerTracking() { return this.tracking; }
 	get greeting() {
@@ -242,31 +243,14 @@ export class CharacterController {
 		Object.assign(p, rest());
 		p.headX = this.dragging ? 0 : this.headTargetX;
 		p.headY = this.dragging ? 0 : this.headTargetY;
-		// A short inhale, longer release and a rest at the bottom. The shoulders
-		// follow the rib cage with a small delay, independent of the gaze.
-		if(this.profile==='home') {
+		// The same planted stance and breathing in both views. The studio
+		// layers gaze and explicit actions over this pose, never another idle.
+		if(this.state==='idle'||this.state==='success'){
 			sampleHomeIdle(t,p);
-		} else if ((this.state === 'idle' || this.state === 'success') && this.gesture <= 0) {
-			const phase = (t * 0.234 + 0.035 * Math.sin(t * 0.64)) % 1;
-			const breath = phase < 0.39 ? smooth(phase / 0.39) : 1 - smooth((phase - 0.39) / 0.55);
-			const shoulders = 0.5 - 0.5 * Math.cos(phase * Math.PI * 2);
-			const settle = Math.sin(0.62 * t + 0.24 * Math.sin(0.94 * t));
-			const hands = Math.sin(t * 1.15 + 0.4);
-			p.chest = breath * (0.48 + 0.055 * Math.sin(t * 0.44));
-			p.shift = settle * 0.31;
-			p.bodyX = 0.006 - 0.024 * breath;
-			p.bodyZ = -0.018 * settle;
-			p.bodyY = 0.035 * Math.sin(0.62 * t - 0.6);
-			p.leftArmX = -0.048 + 0.053 * hands - 0.044 * shoulders;
-			p.rightArmX = -0.048 - 0.053 * hands - 0.044 * shoulders;
-			p.leftArmZ = 0.066 + 0.054 * shoulders + 0.016 * settle;
-			p.rightArmZ = -0.066 - 0.054 * shoulders + 0.016 * settle;
-			if (!this.tracking && !this.dragging) {
-				const glance = idleGlance(t);
-				p.headY = glance.yaw + 0.028 * Math.sin(0.87 * t);
-				p.headX = 0.042 - 0.05 * breath + glance.anticipation + 0.016 * Math.sin(0.75 * t);
-				p.headZ = 0.027 * Math.sin(0.62 * t - 0.8) - 0.08 * glance.yaw;
-				p.bodyY += glance.yaw * 0.26;
+			if(this.profile==='studio'&&(this.tracking||this.dragging)){
+				p.headX=this.dragging?0:this.headTargetX;
+				p.headY=this.dragging?0:this.headTargetY;
+				p.headZ=-.014;
 			}
 		}
 		if (this.state === 'prepare' || this.state === 'launch') {
@@ -288,7 +272,7 @@ export class CharacterController {
 			p.rightArmX = -2.3 * envelope;
 			p.rightArmZ = -0.2 - Math.sin(this.gestureElapsed * 12) * 0.22 * envelope;
 			p.bodyY = -0.035 * envelope;
-			p.headY *= 0.4;
+			if(!this.tracking)p.headY *= 0.4;
 		}
 		const blend = 1 - Math.exp(-dt * 12);
 		for (const key of Object.keys(this.pose) as (keyof CharacterPose)[])
@@ -318,7 +302,7 @@ export class CharacterController {
 		stepSpring(this.cape.pitch, pitch, dt, 0.13, 0.65);
 		stepSpring(this.cape.roll, roll, dt, -0.2, 0.2);
 		this.cloth ??= new CapeCloth();
-		this.cloth.step(dt,this.cape.pitch.value,this.cape.roll.value,yawSpeed);
+		this.cloth.step(dt,this.cape.pitch.value,this.cape.roll.value,yawSpeed,acceleration);
 		this.capeSteps++;
 		this.previousYaw = this.yaw;
 		this.previousLift = this.pose.lift + this.pose.chest;
@@ -365,8 +349,8 @@ export function applyCharacterPose(
 	player.position.y = p.lift;
 	current.playerWrapper.rotation.y = controller.yaw;
 	if (player.cape.visible) {
-		player.cape.rotation.x = controller.cape?.pitch.value ?? 0.19;
-		player.cape.rotation.z = (controller.cape?.roll.value ?? 0)*0.35;
+		player.cape.rotation.x = 0.14;
+		player.cape.rotation.z = 0;
 		if(controller.cloth)deformCape(player.cape.cape,controller.cloth);
 		else restoreCape(player.cape.cape);
 	}else restoreCape(player.cape.cape);
