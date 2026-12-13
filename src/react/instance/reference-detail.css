@@ -106,3 +106,20 @@ html[data-visual="pixel"] :is(#root,body) .app-shell .reference-instance :is(.ov
 html[data-visual="pixel"] :is(#root,body) .app-shell .reference-instance .result-row:is(:hover,:focus-within){border-image:url("/ui/pixel-frame-hover.svg") 6 / 6px / 0 stretch!important;}
 @media(max-width:1050px){html .app-shell .reference-instance .reference-overview.overview-summary{grid-template-columns:repeat(2,minmax(0,1fr));}html .app-shell .reference-instance .reference-overview .overview-recent{grid-column:1/-1;}html .app-shell .reference-instance .reference-overview .overview-session-info{grid-column:2;}html .app-shell .reference-instance .browse-layout{grid-template-columns:155px minmax(0,1fr);}html .app-shell .reference-instance .inline-explorer .results{grid-template-columns:1fr;}}
 @media(max-width:760px){html .app-shell .reference-instance{padding:12px;}html .app-shell .reference-instance .hero{gap:8px;padding:10px;}html .app-shell .reference-instance .hero .instance-share{display:none;}html .app-shell .reference-instance .reference-overview.overview-summary{grid-template-columns:1fr;}html .app-shell .reference-instance .reference-overview .overview-session-info{grid-column:1;}html .app-shell .reference-instance :is(.installed-grid,.curse-results){grid-template-columns:1fr;}html .app-shell .reference-instance .instance-settings{grid-template-columns:130px minmax(0,1fr);gap:10px;}}
+
+/* Toolbar stays aligned with its provider/search controls at desktop widths. */
+html .app-shell .reference-instance .content-workspace[data-content-tab="download"][data-provider="modrinth"]{grid-template-columns:auto minmax(0,1fr);align-items:start;}
+html .app-shell .reference-instance .content-workspace[data-content-tab="download"][data-provider="modrinth"]>.inline-explorer{display:contents;}
+html .app-shell .reference-instance .content-workspace[data-content-tab="download"][data-provider="modrinth"]>.inline-explorer>.toolbar{grid-column:2;grid-row:1;}
+html .app-shell .reference-instance .content-workspace[data-content-tab="download"][data-provider="modrinth"]>.inline-explorer>:not(.toolbar){grid-column:1/-1;}
+html .app-shell .reference-instance .content-workspace[data-content-tab="download"][data-provider="modrinth"]>:not(.content-tab-strip):not(.inline-explorer){grid-column:1/-1;}
+html .app-shell .reference-instance .content-tab-strip .vr-control,html .app-shell .reference-instance .installed-toolbar .vr-control{min-height:32px;padding:5px 10px;font:600 12px/1.2 Inter,sans-serif;}
+html .app-shell .reference-instance .content-workspace[data-content-tab="manage"]{grid-template-columns:auto minmax(0,1fr);}
+html .app-shell .reference-instance .content-workspace[data-content-tab="manage"]>.content-tab-strip{grid-column:1;}
+html .app-shell .reference-instance .content-workspace[data-content-tab="manage"]>.installed-search{grid-column:2;grid-row:1;}
+html .app-shell .reference-instance .content-workspace[data-content-tab="manage"]>:not(.content-tab-strip):not(.installed-search){grid-column:1/-1;}
+html .app-shell .reference-instance .shader-presets{font-size:12px;color:var(--text-secondary);}
+html .app-shell .reference-instance .shader-presets summary{cursor:pointer;padding:8px;}
+html[data-visual="pixel"] :is(#root,body) .app-shell .reference-instance .hero-icon{border-image:var(--pixel-frame) 6 / 6px / 0 stretch!important;}
+html[data-visual="pixel"][data-theme="light"] :is(#root,body) .app-shell .reference-instance .result-row:is(:hover,:focus-within){border-image:url("/ui/pixel-frame-hover-light.svg") 6 / 6px / 0 stretch!important;}
+@media(max-width:980px){html .app-shell .reference-instance .content-workspace[data-content-tab]{grid-template-columns:minmax(0,1fr);}html .app-shell .reference-instance .content-workspace[data-content-tab="download"][data-provider="modrinth"]>.inline-explorer>.toolbar,html .app-shell .reference-instance .content-workspace[data-content-tab="manage"]>.installed-search{grid-column:1;grid-row:auto;}}

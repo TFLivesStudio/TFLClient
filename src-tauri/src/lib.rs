@@ -252,6 +252,7 @@ pub fn run() {
             commands::loaders::get_forge_version,
             commands::loaders::get_neoforge_version,
             commands::content::search_mods,
+            commands::content::open_content_folder,
             commands::content::curseforge::set_curseforge_session_key,
             commands::content::curseforge::search_curseforge_mods,
             commands::content::curseforge::get_curseforge_mod_files,

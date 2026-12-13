@@ -208,7 +208,7 @@ async fn stream_content_download(
     use sha1::{Digest, Sha1};
     use tokio::io::AsyncWriteExt;
     const MAX: u64 = 512 * 1024 * 1024;
-    let allowed = if curseforge_key.is_some() { allowed_curseforge_url } else { allowed_content_url };
+    let allowed: fn(&str) -> bool = if curseforge_key.is_some() { allowed_curseforge_url } else { allowed_content_url };
     if !allowed(&file.url) || file.size.is_some_and(|s| s > MAX) {
         return Err("Untrusted content origin or content exceeds 512 MiB".into());
     }

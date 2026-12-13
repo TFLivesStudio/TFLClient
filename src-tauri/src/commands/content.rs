@@ -502,3 +502,15 @@ pub async fn add_local_plugin_files(
 
 #[path = "curseforge.rs"]
 pub mod curseforge;
+
+#[command]
+pub async fn open_content_folder(app: AppHandle, instance_name: String, kind: String) -> Result<(), String> {
+    let instance = crate::services::instance_manager::get_instance(&instance_name).await?;
+    let subdir = match kind.as_str() {
+        "mod" => "mods", "shader" => "shaderpacks", "resourcepack" => "resourcepacks",
+        "plugin" => "plugins", _ => return Err("Unsupported content folder".into()),
+    };
+    let dir = instance.dir().join(subdir);
+    tokio::fs::create_dir_all(&dir).await.map_err(|e| e.to_string())?;
+    app.opener().open_path(dir.to_string_lossy().to_string(), None::<&str>).map_err(|e| e.to_string())
+}

@@ -294,7 +294,10 @@ function installFixture({
 					issues_url: null,
 					gallery: []
 				};
-			if (cmd === 'get_running_instances') return window.__fixtureRunning;
+			if(cmd==='search_curseforge_mods') return {hits:[{id:123,title:'CurseForge fixture',description:'Compatible project',icon_url:null,downloads:2000,slug:'fixture'}],total:1};
+            if(cmd==='get_curseforge_mod_files') return [{id:456,name:'Compatible release',filename:'fixture.jar',direct:true,reason:null}];
+            if(cmd==='install_curseforge_mod') {installedContent.set('curse-fixture',{project_id:null,title:'CurseForge fixture',filename:'fixture.jar',categories:[],disabled:false,icon_url:null,version_id:null});return null;}
+            if (cmd === 'get_running_instances') return window.__fixtureRunning;
 			if (cmd === 'list_instance_icon_presets') return iconPresets;
 			if (cmd === 'list_scene_media') return localMedia;
 			if (cmd === 'pick_scene_video_file') return '/fixture/aurora.webm';
@@ -323,6 +326,9 @@ function installFixture({
 					project_id: args.projectId,
 					filename: args.projectId + '.jar',
 					display_name: args.projectId,
+                    title: args.projectId,
+                    categories: [],
+                    disabled: false,
 					enabled: true,
 					version_id: 'v1',
 					version_number: '1',
