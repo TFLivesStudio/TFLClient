@@ -7,9 +7,7 @@
 //! (`src/lib/api/tflApi.ts`): Tauri convierte camelCase de JS a los nombres
 //! snake_case de acá, así que renombrar un parámetro rompe la UI sin avisar.
 //!
-//! CurseForge queda para una próxima iteración — necesita una API key
-//! propia que todavía no existe (spec §26). Ver `services::content::providers`
-//! para cómo se agrega un proveedor.
+//! CurseForge usa comandos separados y autenticación oficial; no mezcla IDs con Modrinth.
 use crate::services::content::install::InstallRequest;
 use crate::services::content::providers::ProjectType;
 use crate::services::content::rollback::{self, ModRollbackInfo};
@@ -501,3 +499,6 @@ pub async fn add_local_plugin_files(
 ) -> Result<u32, String> {
     local_files::add_local_files(&instance_name, ContentKind::Plugin, paths).await
 }
+
+#[path = "curseforge.rs"]
+pub mod curseforge;
