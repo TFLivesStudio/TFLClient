@@ -299,7 +299,7 @@ export function CharacterViewer({
 			drag.current.x = e.clientX;
 			dragged.current ||= Math.abs(e.clientX - drag.current.start) > 4;
 			draw();
-		} else if(fit!=='home'&&fit!=='studio') {
+		} else if(fit!=='studio') {
 			const r = e.currentTarget.getBoundingClientRect();
 			controller.look((e.clientX - r.left) / r.width - 0.5, (e.clientY - r.top) / r.height - 0.5);
 		}
