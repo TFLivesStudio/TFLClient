@@ -41,7 +41,10 @@ try {
  await page.keyboard.press('Enter');
  await page.waitForFunction(()=>document.documentElement.lang==='ko-KR');
  await menu.waitFor({state:'hidden'});
+ // A locale switch persists asynchronously; don't click the disabled listbox.
+ await page.waitForFunction(()=>!document.querySelector('.language-select-trigger')?.hasAttribute('disabled')&&document.querySelector('.language-select-trigger')?.getAttribute('aria-busy')!=='true');
  for(let i=0;i<locales.length;i++){
+  await page.waitForFunction(()=>!document.querySelector('.language-select-trigger')?.hasAttribute('disabled')&&document.querySelector('.language-select-trigger')?.getAttribute('aria-busy')!=='true');
   await trigger.click();
   await menu.waitFor();
   await options.nth(i).click();

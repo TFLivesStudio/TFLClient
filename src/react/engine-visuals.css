@@ -1,3 +1,10 @@
 .tfl-instance-mark .engine-logo{width:100%;height:100%;object-fit:contain;}
 .engine-logo-fallback{display:grid;place-items:center;font-weight:700;color:var(--text-secondary);}
 html .app-shell .deck-stage .deck-quick>span{color:color-mix(in srgb,var(--accent) 84%,var(--text-primary))!important;}
+
+/* Engine artwork keeps its original alpha; do not add a tile behind it. */
+html :is(#root,body) .app-shell :is(.tfl-instance-mark,.reference-instance .hero .hero-icon):has(.engine-logo),
+html[data-visual="pixel"] :is(#root,body) .app-shell :is(.tfl-instance-mark,.reference-instance .hero .hero-icon):has(.engine-logo){
+ background:transparent!important;border:0!important;border-image:none!important;box-shadow:none!important;outline:none!important;clip-path:none!important;
+}
+html :is(#root,body) .app-shell .engine-logo{background:transparent!important;border:0!important;border-image:none!important;box-shadow:none!important;object-fit:contain;}

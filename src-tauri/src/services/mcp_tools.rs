@@ -40,14 +40,7 @@ fn kind(p: &Value) -> Result<ContentKind, String> {
 }
 fn loader(i: &InstanceData) -> String {
     i.server_type
-        .map(|s| {
-            match s {
-                instance_manager::ServerType::Vanilla => "vanilla",
-                instance_manager::ServerType::Paper => "paper",
-                instance_manager::ServerType::Purpur => "purpur",
-            }
-            .to_string()
-        })
+        .map(|s| s.as_str().to_string())
         .unwrap_or_else(|| format!("{:?}", i.loader).to_lowercase())
 }
 /// Refuse symlinks at all levels inside a managed instance, not just its root.

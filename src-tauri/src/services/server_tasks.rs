@@ -557,7 +557,8 @@ fn unpack_mcjars(zip_path:&std::path::Path,dest:&std::path::Path)->Result<(),Str
     for i in 0..zip.len(){
         let mut entry=zip.by_index(i).map_err(|e|e.to_string())?;
         if entry.enclosed_name().is_none()||entry.unix_mode().is_some_and(|m|m&0o170000==0o120000){return Err("Entrada ZIP insegura".into());}
-        let path=plan_path(dest,entry.name(),false)?;
+        let name=entry.name().map_err(|e| e.to_string())?.into_owned();
+        let path=plan_path(dest,&name,false)?;
         total=total.checked_add(entry.size()).ok_or("Tamaño fuera de rango")?;
         if total>3*1024*1024*1024{return Err("El ZIP expandido supera 3 GiB".into());}
         if entry.is_dir(){std::fs::create_dir_all(&path).map_err(|e|e.to_string())?;continue;}

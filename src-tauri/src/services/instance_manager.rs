@@ -25,6 +25,9 @@ pub enum ServerType {
 }
 
 impl ServerType {
+    pub fn as_str(self) -> &'static str {
+        match self { Self::Vanilla=>"vanilla",Self::Paper=>"paper",Self::Purpur=>"purpur",Self::Folia=>"folia",Self::Divinemc=>"divinemc",Self::Leaf=>"leaf",Self::Mohist=>"mohist",Self::Arclight=>"arclight",Self::Fabric=>"fabric",Self::Neoforge=>"neoforge",Self::Forge=>"forge" }
+    }
     pub fn mcjars(self) -> Option<&'static str> { match self {Self::Vanilla|Self::Paper|Self::Purpur=>None,Self::Folia=>Some("FOLIA"),Self::Divinemc=>Some("DIVINEMC"),Self::Leaf=>Some("LEAF"),Self::Mohist=>Some("MOHIST"),Self::Arclight=>Some("ARCLIGHT"),Self::Fabric=>Some("FABRIC"),Self::Neoforge=>Some("NEOFORGE"),Self::Forge=>Some("FORGE")} }
     pub fn parse(s: &str) -> Option<Self> {
         match s.to_lowercase().as_str() {
