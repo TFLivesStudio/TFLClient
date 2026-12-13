@@ -25,3 +25,11 @@ export const directory = [
 	['2b2t', '2b2t.org', 'en'],
 	['HopLite', 'hoplite.gg', 'en']
 ] as const;
+
+// Curated Home defaults; user favorites still come first.
+export const quickPlayDirectory = [
+	['Hypixel', 'mc.hypixel.net'],
+	['Mush', 'jogar.mush.com.br'],
+	['UniversoCraft', 'mc.universocraft.com'],
+	['HyCraft', 'mc.hycraft.us']
+] as const;

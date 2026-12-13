@@ -73,9 +73,7 @@ export function LaunchControl({
 						<strong>{busy ? t('home.launching') : vr('play') + ' ' + instance.mc_version}</strong>
 						<span>
 							{instanceEdition(instance)}
-							{!instance.selection && instance.loader_version
-								? ' · ' + instance.loader_version
-								: ''}
+							{!instance.selection ? ' ' + instance.mc_version : ''}
 						</span>
 					</span>
 				) : busy ? (

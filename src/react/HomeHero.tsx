@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { Boxes, Globe2, Zap, Plus } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Boxes, Plus } from 'lucide-react';
+import { pingServer } from '$lib/api';
 import { useStore } from 'zustand';
 import { useCharacter } from './useCharacter';
 import { CharacterPanel } from './CharacterPanel';
@@ -9,12 +10,41 @@ import { navigate } from '$lib/visual/navigation';
 import { openSavedServer } from '$lib/state/uiState';
 import { instanceDisplayName } from '$lib/selection-identity';
 import { selectInstance } from '$lib/state/instanceState';
-import { directory } from './serverDirectory';
+import { quickPlayDirectory } from './serverDirectory';
 import { InstancePicker } from './InstancePicker';
 import type { FavoriteServer } from '$lib/types/types';
 import { projectState } from '$lib/state/observable';
 import { LaunchControl } from './LaunchControl';
 import { BackgroundLayer } from './backgrounds/BackgroundLayer';
+
+// Native Java server-list icons, cached for the launcher session.
+const serverIcons = new Map<string, string>();
+const pendingIcons = new Map<string, Promise<string | null>>();
+function loadServerIcon(address: string): Promise<string | null> {
+	const cached = serverIcons.get(address);
+	if (cached) return Promise.resolve(cached);
+	const pending = pendingIcons.get(address);
+	if (pending) return pending;
+	const request = pingServer(address).then(({ favicon }) => {
+		if (favicon?.startsWith('data:image/png;base64,')) {
+			serverIcons.set(address, favicon);
+			return favicon;
+		}
+		return null;
+	}).catch(() => null).finally(() => pendingIcons.delete(address));
+	pendingIcons.set(address, request);
+	return request;
+}
+function QuickServerIcon({ address, active }: { address: string; active: boolean }) {
+	const [icon, setIcon] = useState<string | null>(() => serverIcons.get(address) ?? null);
+	useEffect(() => {
+		if (!active) return;
+		let current = true;
+		void loadServerIcon(address).then(value => { if (current) setIcon(value); });
+		return () => { current = false; };
+	}, [address, active]);
+	return icon ? <img className="deck-server-icon" src={icon} alt="" draggable={false} /> : <span className="deck-server-icon" aria-hidden="true" />;
+}
 
 const lobby = projectState(() => ({
 	user: appState.currentUser,
@@ -37,7 +67,7 @@ export function HomeHero({
 	const [chosen, choose] = useState('');
 	const profile = useCharacter(user);
 	const quick = servers.slice(0, 4).map(({ address, name }) => ({ address, name }));
-	for (const [name, address] of directory) {
+	for (const [name, address] of quickPlayDirectory) {
 		if (quick.length >= 4) break;
 		if (!quick.some((s) => s.address === address)) quick.push({ name, address });
 	}
@@ -56,7 +86,7 @@ export function HomeHero({
 						profile={profile} active={active}
 					/>
 				</div>
-				<div className="deck-launch">
+				<div className="deck-launch" data-has-game={!!game}>
 					{game ? (
 						<>
 							<LaunchControl instance={game} featured />
@@ -77,13 +107,13 @@ export function HomeHero({
 			{quickPlay && (
 				<footer className="deck-quick">
 					<span>
-						<Zap size={14} />
+						
 						{tr('Acceso rápido', 'Quick play')}
 					</span>
 					{quick.map(({ address, name }) => (
 						<button key={address} title={address} onClick={() => openSavedServer(address)}>
-							<Globe2 size={14} />
-							<b>{name}</b>
+							<QuickServerIcon address={address} active={active && !preview} />
+							<b title={name}>{address}</b>
 						</button>
 					))}
 				</footer>
