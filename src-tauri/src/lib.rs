@@ -257,6 +257,7 @@ pub fn run() {
             commands::content::curseforge::search_curseforge_mods,
             commands::content::curseforge::get_curseforge_mod_files,
             commands::content::curseforge::install_curseforge_mod,
+            commands::content::curseforge::import_curseforge_mod,
             commands::content::install_mod,
             commands::content::get_instance_mods,
             commands::content::remove_mod,

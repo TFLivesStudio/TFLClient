@@ -32,6 +32,13 @@ try{
   const invoked=await page.evaluate(()=>window.__fixtureCommands.find(v=>v.cmd==='install_curseforge_mod'));
   assert.equal(invoked.args.projectId,123);assert.equal(invoked.args.fileId,456);
   await page.screenshot({path:output+'/'+style+'-curseforge.png'});
+  await detail.getByRole('combobox',{name:'Version'}).selectOption('457');
+  await detail.getByRole('button',{name:'Manual download',exact:true}).click();
+  await detail.getByRole('region',{name:'Manual download'}).getByRole('button',{name:'Select file'}).click();
+  await page.waitForFunction(()=>window.__fixtureCommands.some(v=>v.cmd==='import_curseforge_mod'));
+  await detail.getByRole('region',{name:'Manual download'}).waitFor({state:'hidden'});
+  const imported=await page.evaluate(()=>window.__fixtureCommands.find(v=>v.cmd==='import_curseforge_mod'));
+  assert.equal(imported.args.fileId,457);
   await detail.getByRole('button',{name:'Installed',exact:true}).click();
   await detail.locator('.installed-entry').first().waitFor();
   await page.screenshot({path:output+'/'+style+'-installed.png'});

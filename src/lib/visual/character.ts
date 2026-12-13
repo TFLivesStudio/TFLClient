@@ -245,7 +245,8 @@ export function applyCharacterPose(
 	skin.leftArm.position.set(topX + dx, -2 + p.chest + 5 * p.bodyZ, topZ - dz);
 	skin.rightArm.position.set(topX - dx, -2 + p.chest - 5 * p.bodyZ, topZ + dz);
 	player.cape.position.set(topX, 8 + p.chest, -2 + topZ);
-	player.cape.rotation.y = p.bodyY;
+	// Preserve skinview3d's outward-facing cape UV orientation while following the torso.
+	player.cape.rotation.y = Math.PI + p.bodyY;
 	skin.body.rotation.set(p.bodyX, p.bodyY, p.bodyZ);
 	skin.leftArm.rotation.set(p.leftArmX, p.bodyY, p.leftArmZ);
 	skin.rightArm.rotation.set(p.rightArmX, p.bodyY, p.rightArmZ);

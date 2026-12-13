@@ -197,3 +197,5 @@ html .app-shell .compact-library.library-view .library-items.compact-items:not(.
 @container tfl-library (max-width: 519px){
  html .app-shell .compact-library.library-view .library-items.compact-items:not(.grid){grid-template-columns:minmax(0,1fr)!important;}
 }
+
+html .app-shell .compact-library.library-view .library-items.compact-items:not(.grid)>.vr-library-row{animation:none!important;transform:none!important;translate:none!important;}

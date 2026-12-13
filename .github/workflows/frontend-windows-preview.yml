@@ -10,6 +10,7 @@ on:
       - tests/visual/pixel-reference.mjs
       - tests/visual/library-reference.mjs
       - tests/visual/instance-reference.mjs
+      - tests/unit/character.test.mjs
       - tests/unit/builtin-languages.test.mjs
       - tests/unit/languages.test.mjs
       - tests/unit/international-layout.test.mjs
@@ -136,6 +137,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run check
       - run: bun run build
+      - run: bun test tests/unit/character.test.mjs
       - run: node --test tests/unit/international-layout.test.mjs tests/unit/builtin-languages.test.mjs tests/unit/languages.test.mjs
       - name: Install isolated Chromium tools
         shell: bash

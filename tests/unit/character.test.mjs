@@ -208,3 +208,18 @@ test('classic/slim use the original six joints, grounded feet and original skin 
 		});
 	}
 });
+
+test('cape preserves the original outward-facing orientation through animated torso yaw', () => {
+ const playerObject = new PlayerObject(), playerWrapper = new Group();
+ const originalYaw = playerObject.cape.rotation.y;
+ assert.ok(Math.abs(originalYaw - Math.PI) < 1e-6);
+ const c = new CharacterController();
+ for (let i=0;i<120;i++) {
+  c.step(1/60,true,true,true);
+  applyCharacterPose({playerObject,playerWrapper},c);
+  assert.ok(Math.abs(playerObject.cape.rotation.y-originalYaw-c.pose.bodyY)<1e-6);
+ }
+ c.step(0,false,true,false);
+ applyCharacterPose({playerObject,playerWrapper},c);
+ assert.ok(Math.abs(playerObject.cape.rotation.y-originalYaw)<1e-6);
+});
