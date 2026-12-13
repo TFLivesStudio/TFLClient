@@ -276,7 +276,7 @@ test('home idle stays planted in one direction with synchronized breathing and r
    assert.equal(p.shift,0);assert.equal(p.bodyY,0);assert.equal(p.bodyZ,0);
    assert.equal(p.lift,0);assert.equal(p.leftLegX,0);assert.equal(p.rightLegX,0);
    assert.ok(Math.abs(p.footYaw-HOME_FOOT_YAW)<1e-9);
-   assert.ok(Math.abs(p.footSpread-.66)<1e-9);
+   assert.ok(Math.abs(p.footSpread-.88)<1e-9);
    assert.ok(p.depth>=0&&p.depth<=.038);
    assert.ok(p.leftArmX>-.02&&p.rightArmX>-.09);
    maxChest=Math.max(maxChest,p.chest);minChest=Math.min(minChest,p.chest);
@@ -294,7 +294,7 @@ test('home idle stays planted in one direction with synchronized breathing and r
 test('home stance preserves both hip pivots and keeps the feet grounded',()=>{
  const c=new CharacterController('home'),playerObject=new PlayerObject(),playerWrapper=new Group();
  const {leftLeg,rightLeg,body}=playerObject.skin;
- const y=leftLeg.position.y;
+ const y=leftLeg.position.y,originalLeft=leftLeg.position.x,originalRight=rightLeg.position.x;
  for(let i=0;i<600;i++){
   c.step(1/60,true,false,true);applyCharacterPose({playerObject,playerWrapper},c);
   assert.equal(leftLeg.position.y,y);assert.equal(rightLeg.position.y,y);
@@ -304,6 +304,6 @@ test('home stance preserves both hip pivots and keeps the feet grounded',()=>{
   assert.ok(body.scale.z>=1&&body.scale.z<1.04);
  }
  c.step(0,false,false,false);applyCharacterPose({playerObject,playerWrapper},c);
- assert.equal(leftLeg.position.x,2);assert.equal(rightLeg.position.x,-2);
+ assert.equal(leftLeg.position.x,originalLeft);assert.equal(rightLeg.position.x,originalRight);
  assert.equal(leftLeg.rotation.y,0);assert.equal(body.scale.z,1);
 });

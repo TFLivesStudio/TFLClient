@@ -138,7 +138,7 @@ export function sampleHomeIdle(time:number,p:CharacterPose=rest()):CharacterPose
  // Minecraft has single rigid legs. 45° total toe-out, with enough
  // separation for the two square leg meshes not to intersect.
  p.footYaw=HOME_FOOT_YAW;
- p.footSpread=.66;
+ p.footSpread=.88;
  return p;
 }
 
@@ -327,6 +327,9 @@ export class CharacterController {
 	}
 }
 
+// Capture the actual skinview3d pivots (including its slight leg overlap).
+const legOrigins = new WeakMap<object,{left:number;right:number}>();
+
 /** Anchor the lower edge of the tunic to the hips. Arms and head follow
  * the rotated shoulder line. Legs and the mesh's inner/outer UVs stay fixed. */
 export function applyCharacterPose(
@@ -355,8 +358,10 @@ export function applyCharacterPose(
 	skin.rightArm.rotation.set(p.rightArmX, p.bodyY, p.rightArmZ);
 	skin.leftLeg.rotation.set(p.leftLegX,p.footYaw,0);
 	skin.rightLeg.rotation.set(p.rightLegX,-p.footYaw,0);
-	skin.leftLeg.position.x = 2+p.footSpread;
-	skin.rightLeg.position.x = -2-p.footSpread;
+	let origin=legOrigins.get(skin);
+	if(!origin){origin={left:skin.leftLeg.position.x,right:skin.rightLeg.position.x};legOrigins.set(skin,origin);}
+	skin.leftLeg.position.x = origin.left+p.footSpread;
+	skin.rightLeg.position.x = origin.right-p.footSpread;
 	player.position.y = p.lift;
 	current.playerWrapper.rotation.y = controller.yaw;
 	if (player.cape.visible) {
