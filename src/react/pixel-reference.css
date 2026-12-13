@@ -4,6 +4,7 @@ html[data-visual="pixel"] {
  --pixel-cut:polygon(0 3px,1px 3px,1px 1px,3px 1px,3px 0,calc(100% - 3px) 0,calc(100% - 3px) 1px,calc(100% - 1px) 1px,calc(100% - 1px) 3px,100% 3px,100% calc(100% - 3px),calc(100% - 1px) calc(100% - 3px),calc(100% - 1px) calc(100% - 1px),calc(100% - 3px) calc(100% - 1px),calc(100% - 3px) 100%,3px 100%,3px calc(100% - 1px),1px calc(100% - 1px),1px calc(100% - 3px),0 calc(100% - 3px));
  --small-cut:var(--pixel-cut);
  --pixel-frame:url("/ui/pixel-frame-dark.svg");
+ --pixel-panel-frame:url("/ui/pixel-panel-dark.svg");
  --pixel-key:#292d3c; --pixel-key-hover:#323746; --pixel-key-down:#202431;
  --pixel-key-text:#e8eaf0; --pixel-neutral-edge:#050810;
  --pixel-selected:#20252e; --pixel-focus:#a2a8b3;
@@ -11,11 +12,13 @@ html[data-visual="pixel"] {
 }
 html[data-visual="pixel"][data-theme="light"] {
  --pixel-frame:url("/ui/pixel-frame-light.svg");
+ --pixel-panel-frame:url("/ui/pixel-panel-light.svg");
  --pixel-key:#e4e8ef; --pixel-key-hover:#d5dce6; --pixel-key-down:#c3cbd8;
  --pixel-key-text:#182230; --pixel-neutral-edge:#818a99; --pixel-selected:#dce2eb; --pixel-focus:#536172;
 }
 html[data-visual="pixel"][data-surface="oled"]:not([data-theme="light"]) {
  --pixel-frame:url("/ui/pixel-frame-oled.svg");
+ --pixel-panel-frame:url("/ui/pixel-panel-oled.svg");
  --pixel-key:#181b23; --pixel-key-hover:#242832; --pixel-key-down:#101218;
  --pixel-neutral-edge:#282c35; --pixel-selected:#171b24;
 }
@@ -104,7 +107,7 @@ html:not([data-theme="light"]):not([data-surface="oled"]) .app-shell .deck-rail 
 html:not([data-theme="light"]):not([data-surface="oled"]) .app-shell .deck-rail button:not(.deck-add):hover {background:#191e29!important;color:#e8eaf0!important;}
 html:not([data-theme="light"]):not([data-surface="oled"]) .app-shell .deck-rail button:not(.deck-add)[aria-current] {background:#20252e!important;border-color:#050810!important;color:#f1f3f8!important;}
 html .app-shell .deck-rail button[aria-current]::before {display:none!important;}
-html[data-visual="pixel"] :is(#root,body) .app-shell .deck-rail button:not(.deck-add)[aria-current] {clip-path:var(--pixel-cut);border-radius:0!important;border-image:var(--pixel-frame) 6 / 2px / 0 stretch!important;}
+html[data-visual="pixel"] :is(#root,body) .app-shell .deck-rail button:not(.deck-add)[aria-current] {clip-path:var(--pixel-cut);border-radius:0!important;border-image:var(--pixel-panel-frame) 4 / 4px / 0 stretch!important;}
 html[data-visual="pixel"] :is(#root,body) .app-shell .deck-rail button:not(.deck-add):hover {clip-path:var(--pixel-cut);}
 @media(max-height:680px){html .app-shell .deck-rail {gap:5px;}html .app-shell .deck-rail button:not(.deck-add){min-height:51px;gap:5px;}}
 /* Reference measured width ~32px, height ~29px, gap ~4px. */
@@ -112,3 +115,22 @@ html[data-visual="pixel"] :is(#root,body) .app-shell .titlebar-controls {gap:4px
 html[data-visual="pixel"] :is(#root,body) .app-shell .titlebar-controls .titlebar-btn {width:32px;min-width:32px;height:29px;min-height:29px;padding:0;box-sizing:border-box;clip-path:var(--pixel-cut)!important;}
 html[data-visual="pixel"] :is(#root,body) .app-shell .titlebar-controls .titlebar-btn svg {width:14px;height:14px;stroke-width:1.6;}
 @media(forced-colors:active){html[data-visual="pixel"] :is(#root,body) :is(button,select,input,textarea,[role="option"]):focus-visible{outline:1px solid ButtonText!important;outline-offset:-3px;}}
+
+/* Thin stair-step outlines on existing outer card borders. No 4px absolute
+   paint width on arbitrary containers: the multiplier is zero for border:0. */
+html[data-visual="pixel"] :is(#root,body) :is(.vr-library-row,.preference-row,.deck-panel,.deck-feature,.language-select-menu,.notification-drawer,.activity-section,.activity-notice,.activity-server,.chart-card,.ram-section,.quick-card,.connection-section,.public-server-card,.directory-saved,.launcher-dialog-panel,.react-context-menu,.react-palette-scope .palette,.react-content-explorer .category-panel,.react-content-row .result-row,.react-selection .target-card,.react-modrinth-packs .hit-card,.style-option,.theme-card,.background-card) {
+ border-image:var(--pixel-panel-frame) 4 / 4 / 0 stretch;
+}
+html[data-visual="pixel"] :is(#root,body) .app-shell .titlebar-controls {filter:drop-shadow(0 2px 1px #0007);}
+html[data-visual="pixel"] :is(#root,body) :is(button,select,[role="button"],[role="option"],[role="menuitem"]):focus-visible > svg {filter:brightness(1.18);}
+html[data-visual="pixel"] :is(#root,body) :is(.favorite-btn,.detail-btn,.version-toggle,.primary-btn,.secondary-btn,.action-btn,.retry-btn,.install-btn,.mini-btn,.close-btn,.save-btn,.send-btn,.choice,.option-btn,.icon-btn,.filters-toggle,.category-trigger,.star-btn,.btn-sm,.tool,.variant-btn):is(:hover,:focus-visible,[data-focus],[data-open],[aria-pressed="true"],.active,.selected) {
+ border-color:var(--pixel-neutral-edge)!important;box-shadow:none!important;outline:none!important;
+}
+html[data-visual="pixel"] :is(#root,body) :is(.favorite-btn,.detail-btn,.version-toggle,.mini-btn,.close-btn,.icon-btn,.star-btn):not(:hover):not(:focus-visible):not([data-open]):not([aria-pressed="true"]) {box-shadow:none;}
+html[data-visual="pixel"] :is(#root,body) :is(.deck-stage,.deck-avatar,.character-figure,.react-skin-view,.react-skin-view canvas,.instance-open,.deck-launch) {border-image:none!important;}
+/* Recessed inputs and existing small frames keep the cut. Native toggles,
+   sliders and progress fills retain their functional color. */
+html[data-visual="pixel"] :is(#root,body) :is(select,input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),textarea):focus-visible {border-color:var(--pixel-neutral-edge)!important;}
+html[data-visual="pixel"] :is(#root,body) :is(.progress-track,.progress-fill,.badge-progress,.badge-progress-fill,.progress-bar-bg,.progress-bar-fill) {
+ border-radius:0!important;clip-path:polygon(0 1px,1px 1px,1px 0,calc(100% - 1px) 0,calc(100% - 1px) 1px,100% 1px,100% calc(100% - 1px),calc(100% - 1px) calc(100% - 1px),calc(100% - 1px) 100%,1px 100%,1px calc(100% - 1px),0 calc(100% - 1px));
+}

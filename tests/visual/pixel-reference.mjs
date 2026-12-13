@@ -23,7 +23,10 @@ async function sample(page,selector,label,theme){
 }
 try{
  for(const theme of ['dark','light','oled']){
-  const page=await browser.newPage({viewport:{width:1280,height:820}});
+  const page=await browser.newPage({viewport:{width:1280,height:820},deviceScaleFactor:1});
+  // UI chrome test: software character only. Separate motion and backing-buffer
+  // tests cover WebGL. Avoid a saturated GPU blocking screenshot capture here.
+  await page.addInitScript(()=>{const native=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){if(type==='webgl'||type==='webgl2'||type==='experimental-webgl')return null;return native.call(this,type,...args);};});
   await page.addInitScript(withFixture({language:'en',theme:theme==='light'?'light':'dark',mode:'advanced',skin:true}));
   await page.addInitScript(t=>{localStorage.setItem('tfl-visual-refresh-v1',JSON.stringify({style:'pixel',pixelType:'readable',customAccent:'#ff00ff'}));localStorage.setItem('tfl-surface',t==='oled'?'oled':'obsidian');},theme);
   await page.goto(process.env.VISUAL_URL||'http://localhost:1423');
@@ -33,7 +36,15 @@ try{
   const stage=page.locator('.deck-stage').first();
   assert.equal(await stage.evaluate(el=>getComputedStyle(el).borderImageSource),'none');
   assert.equal(await stage.evaluate(el=>getComputedStyle(el).borderTopColor),'rgba(0, 0, 0, 0)');
-  await page.screenshot({path:output+'/'+theme+'-home.png'});
+  await page.mouse.move(1,1);
+  await page.locator('.titlebar-controls').screenshot({path:output+'/'+theme+'-window-controls.png',timeout:60000});
+  await page.screenshot({path:output+'/'+theme+'-home.png',timeout:60000});
+  await page.locator('.deck-rail button').nth(1).click();
+  const instance=page.locator('.vr-library-row .instance-open').first();
+  await instance.waitFor();
+  const inner=await instance.evaluate(el=>{const s=getComputedStyle(el);return {borderImage:s.borderImageSource,background:s.backgroundColor,shadow:s.boxShadow};});
+  assert.deepEqual(inner,{borderImage:'none',background:'rgba(0, 0, 0, 0)',shadow:'none'},'No nested frame in library');
+  await page.screenshot({path:output+'/'+theme+'-library.png',timeout:60000});
   await page.locator('.deck-rail button').nth(4).click();
   await sample(page,'.language-select-trigger',theme+' language',theme);
   const inactive=page.locator('.deck-rail button:not([aria-current]):not(.deck-add)').first();
@@ -49,7 +60,7 @@ try{
   await page.locator('.language-select-trigger').click();
   await page.locator('.language-select-menu').waitFor();
   assert.match(await page.locator('.language-select-menu').evaluate(el=>getComputedStyle(el).clipPath),/polygon\(/);
-  await page.screenshot({path:output+'/'+theme+'-dropdown.png'});
+  await page.screenshot({path:output+'/'+theme+'-dropdown.png',timeout:60000});
   await page.keyboard.press('Escape');
   await page.close();
  }
