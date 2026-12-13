@@ -74,6 +74,9 @@ html .app-shell {
 .app-shell .main-content {
 	margin: 2px 14px 14px 0;
 }
+.deck-home > .deck-stage:only-child {
+	grid-column: 1 / -1;
+}
 .deck-home {
 	gap: clamp(10px, 1.2vw, 20px);
 	grid-template-columns: minmax(0, 1fr) clamp(216px, 24vw, 360px);

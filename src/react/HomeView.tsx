@@ -20,6 +20,7 @@ const prefs = projectState(() => ({
 }));
 export function HomeView({ preview = false, active = true }: { preview?: boolean; active?: boolean }) {
 	const prefsValue = useStore(prefs, (s) => s.value);
+	const showFeed = prefsValue.servers || prefsValue.activity || prefsValue.system;
 	const [servers, setServers] = useState<FavoriteServer[]>([]);
 	const [history, setHistory] = useState<ActivityEntry[]>([]);
 	const [system, setSystem] = useState<SystemStatus | null>(null);
@@ -69,83 +70,85 @@ export function HomeView({ preview = false, active = true }: { preview?: boolean
 	return (
 		<div className="deck-home">
 			<HomeHero servers={servers} quickPlay={prefsValue.recent} preview={preview} active={active} />
-			<aside className="deck-feed" aria-label={tr('Resumen de inicio', 'Home overview')}>
-				{prefsValue.servers && (
-					<section className="deck-panel deck-favorites">
-						<header>
-							<Globe2 />
-							{tr('Mis servidores', 'My servers')}
-							<button
-								onClick={() => openModal('joinServer')}
-								aria-label={tr('Conectar', 'Connect')}
-							>
-								<ArrowUpRight />
-							</button>
-						</header>
-						{servers.length ? (
-							servers.slice(0, 3).map((s) => (
+			{showFeed && (
+				<aside className="deck-feed" aria-label={tr('Resumen de inicio', 'Home overview')}>
+					{prefsValue.servers && (
+						<section className="deck-panel deck-favorites">
+							<header>
+								<Globe2 />
+								{tr('Mis servidores', 'My servers')}
 								<button
-									className="deck-line"
-									key={s.id}
-									title={s.address}
-									onClick={() => openSavedServer(s.address)}
+									onClick={() => openModal('joinServer')}
+									aria-label={tr('Conectar', 'Connect')}
 								>
-									<span className="favorite-name">
-										<b>{s.name}</b>
-										<small>{s.address}</small>
-									</span>
-									<ChevronRight size={14} aria-hidden="true" />
+									<ArrowUpRight />
 								</button>
-							))
-						) : (
-							<button className="deck-empty" onClick={() => openModal('joinServer')}>
-								{tr('Añadir un servidor', 'Add a server')} <ChevronRight size={15} />
-							</button>
-						)}
-					</section>
-				)}
-				{prefsValue.activity && (
-					<section className="deck-panel deck-history">
-						<header>
-							<History />
-							{tr('Actividad reciente', 'Recent activity')}
-							<button
-								type="button"
-								aria-label={tr('Abrir biblioteca', 'Open library')}
-								onClick={() => navigate('library')}
-							>
-								<ArrowUpRight />
-							</button>
-						</header>
-						{history.length ? (
-							history.slice(0, 3).map((entry) => (
-								<div className="deck-line" key={entry.id}>
-									<img src={resolveBanner(entry.mc_version).thumbnail ?? undefined} alt="" />
-									<b>{entry.instance_name}</b>
-									<small>
-										{entry.mc_version} · {Math.floor(entry.duration_secs / 60)} min
-									</small>
-								</div>
-							))
-						) : (
-							<p>{tr('Aquí aparecerán tus sesiones.', 'Your sessions will appear here.')}</p>
-						)}
-					</section>
-				)}
-				{prefsValue.system && (
-					<section className="deck-panel deck-hardware">
-						<header>
-							<Cpu />
-							{tr('Información del equipo', 'Computer information')}
-						</header>
-						<SystemStatusPanel status={system} loading={fetching} onRetry={() => retry((n) => n + 1)} compact />
-					</section>
-				)}
-				<button className="deck-config" onClick={() => openSettingsAt('home')}>
-					<SlidersHorizontal size={14} />
-					{tr('Personalizar inicio', 'Customize home')}
-				</button>
-			</aside>
+							</header>
+							{servers.length ? (
+								servers.slice(0, 3).map((s) => (
+									<button
+										className="deck-line"
+										key={s.id}
+										title={s.address}
+										onClick={() => openSavedServer(s.address)}
+									>
+										<span className="favorite-name">
+											<b>{s.name}</b>
+											<small>{s.address}</small>
+										</span>
+										<ChevronRight size={14} aria-hidden="true" />
+									</button>
+								))
+							) : (
+								<button className="deck-empty" onClick={() => openModal('joinServer')}>
+									{tr('Añadir un servidor', 'Add a server')} <ChevronRight size={15} />
+								</button>
+							)}
+						</section>
+					)}
+					{prefsValue.activity && (
+						<section className="deck-panel deck-history">
+							<header>
+								<History />
+								{tr('Actividad reciente', 'Recent activity')}
+								<button
+									type="button"
+									aria-label={tr('Abrir biblioteca', 'Open library')}
+									onClick={() => navigate('library')}
+								>
+									<ArrowUpRight />
+								</button>
+							</header>
+							{history.length ? (
+								history.slice(0, 3).map((entry) => (
+									<div className="deck-line" key={entry.id}>
+										<img src={resolveBanner(entry.mc_version).thumbnail ?? undefined} alt="" />
+										<b>{entry.instance_name}</b>
+										<small>
+											{entry.mc_version} · {Math.floor(entry.duration_secs / 60)} min
+										</small>
+									</div>
+								))
+							) : (
+								<p>{tr('Aquí aparecerán tus sesiones.', 'Your sessions will appear here.')}</p>
+							)}
+						</section>
+					)}
+					{prefsValue.system && (
+						<section className="deck-panel deck-hardware">
+							<header>
+								<Cpu />
+								{tr('Información del equipo', 'Computer information')}
+							</header>
+							<SystemStatusPanel status={system} loading={fetching} onRetry={() => retry((n) => n + 1)} compact />
+						</section>
+					)}
+					<button className="deck-config" onClick={() => openSettingsAt('home')}>
+						<SlidersHorizontal size={14} />
+						{tr('Personalizar inicio', 'Customize home')}
+					</button>
+				</aside>
+			)}
 		</div>
 	);
 }
