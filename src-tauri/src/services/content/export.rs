@@ -158,6 +158,11 @@ impl<P: ContentProvider> ContentService<P> {
     /// launcher compatible con el formato (incluido este) puede instalarlo.
     /// Devuelve la ruta del archivo generado.
     pub async fn export_mrpack(&self, instance_name: &str) -> Result<String, String> {
+        let name=safe_export_name(instance_name);
+        let path=PathManager::get().get_shared_dir().join("exports").join(format!("{name}-{}.mrpack",uuid::Uuid::new_v4()));
+        self.export_mrpack_to(instance_name,&path).await
+    }
+    pub async fn export_mrpack_to(&self, instance_name: &str, export_path: &std::path::Path) -> Result<String, String> {
         super::ensure_mutable(instance_name, super::types::ContentKind::Mod).await?;
         let instance = instance_manager::get_instance(instance_name).await?;
         if instance.server_type.is_some() {
@@ -215,16 +220,12 @@ impl<P: ContentProvider> ContentService<P> {
             dependencies,
         };
 
-        let safe_name = safe_export_name(&instance.name);
-        let export_path = PathManager::get()
-            .get_shared_dir()
-            .join("exports")
-            .join(format!("{safe_name}-{export_id}.mrpack"));
-
+        let export_path=export_path.to_path_buf();
+        let staged=export_path.with_file_name(format!(".tfl-export-{}.tmp",uuid::Uuid::new_v4()));
         let instance_dir_clone = instance_dir.clone();
         let mods_dir_clone = mods_dir.clone();
-        let export_path_clone = export_path.clone();
-        tokio::task::spawn_blocking(move || {
+        let export_path_clone = staged.clone();
+        let result=tokio::task::spawn_blocking(move || {
             build_mrpack_zip(
                 &instance_dir_clone,
                 &mods_dir_clone,
@@ -234,9 +235,9 @@ impl<P: ContentProvider> ContentService<P> {
             )
         })
         .await
-        .map_err(|e| e.to_string())?
-        .map_err(|e| e.to_string())?;
-
+        .map_err(|e| e.to_string()).and_then(|r|r.map_err(|e|e.to_string()));
+        if let Err(error)=result {let _=tokio::fs::remove_file(&staged).await;return Err(error);}
+        if let Err(error)=tokio::fs::rename(&staged,&export_path).await {let _=tokio::fs::remove_file(&staged).await;return Err(error.to_string());}
         Ok(export_path.to_string_lossy().to_string())
     }
 }

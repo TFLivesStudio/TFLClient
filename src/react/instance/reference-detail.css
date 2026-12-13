@@ -126,3 +126,13 @@ html[data-visual="pixel"][data-theme="light"] :is(#root,body) .app-shell .refere
 
 html .app-shell .reference-instance .curse-manual{margin-top:12px;gap:10px;max-width:680px;}
 html .app-shell .reference-instance .curse-manual code{overflow-wrap:anywhere;color:var(--text-secondary);}
+
+.vertical-categories{display:flex!important;flex-direction:column;gap:12px;align-items:stretch;min-width:0;max-height:100%;overflow:auto;}
+.vertical-categories section>div{display:flex!important;flex-direction:column;align-items:stretch;gap:1px!important;}
+.vertical-categories .provider-category{display:flex;align-items:center;gap:8px;min-height:27px;padding:3px 7px;cursor:pointer;font-size:12px;color:var(--text-secondary);}
+.vertical-categories .provider-category:hover,.vertical-categories .provider-category:has(input:checked){background:var(--surface-card);color:var(--text-primary);}
+.vertical-categories .provider-category input{width:14px;height:14px;min-height:0;margin:0;accent-color:var(--accent);flex:none;}
+.pack-browse-layout{display:grid;grid-template-columns:180px minmax(0,1fr);gap:12px;min-height:0;flex:1;overflow:hidden;}
+.pack-browse-layout>.results-area{min-height:0;overflow:auto;}
+.curse-browse .browse-layout{display:grid;grid-template-columns:185px minmax(0,1fr);gap:14px;align-items:start;}
+.creation-field select{width:100%;min-height:34px;}

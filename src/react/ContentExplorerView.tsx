@@ -14,6 +14,7 @@ import { projectState } from '$lib/state/observable';
 import { ProjectDetailView } from './ProjectDetailView';
 import { ContentResultRow } from './ContentResultRow';
 import { Pagination } from './Pagination';
+import { useModrinthCategories, VerticalCategories } from './ProviderCategories';
 import './content-explorer.css';
 const KIND_NOUN: Record<ContentExplorerKind, string> = {
 	mod: 'mods',
@@ -133,7 +134,7 @@ function categoryLabel(cat: string): string {
 const favoritesState=projectState(()=>({items:favoriteMods.map(m=>({...m})),locale:i18nState.locale}));
 const sorts=['relevance','downloads','follows','newest','updated'] as const;
 type Props={instance:InstanceData;kind:ContentExplorerKind;onClose:()=>void};
-function kinds(instance:InstanceData):ContentExplorerKind[]{if(instance.server_type)return instance.server_type==='vanilla'?[]:['plugin'];return instance.loader==='vanilla'?['shader','resourcepack']:['mod','shader','resourcepack','modpack'];}
+function kinds(instance:InstanceData):ContentExplorerKind[]{if(instance.server_type)return instance.server_type==='vanilla'?[]:['plugin'];return instance.loader==='vanilla'?['shader','resourcepack']:['mod','shader','resourcepack'];}
 async function installedIds(instance:InstanceData,kind:ContentExplorerKind){if(kind==='modpack')return new Set((await getInstanceModpacks(instance.name)).map(p=>p.project_id));const fn=kind==='mod'?getInstalledModsInfo:kind==='shader'?getInstalledShadersInfo:kind==='plugin'?getInstalledPluginsInfo:getInstalledResourcepacksInfo;return new Set((await fn(instance.name)).map(i=>i.project_id).filter((p):p is string=>!!p));}
 export default function ContentExplorerView({instance,kind,onClose}:Props){
  const available=kinds(instance);
@@ -159,6 +160,7 @@ export default function ContentExplorerView({instance,kind,onClose}:Props){
 }
 export function ExplorerPane({instance,kind,explorer,onInstalled}:{instance:InstanceData;kind:ContentExplorerKind;explorer:ContentExplorer;onInstalled?:()=>Promise<void>}){
  const s=useStore(explorer.store);
+ const groups=useModrinthCategories(kind);
  const {items:favorites}=useStore(favoritesState,x=>x.value);
  const [installed,setInstalled]=useState<Set<string>>(new Set()),[categoriesOpen,setCategoriesOpen]=useState(false),[collapsed,setCollapsed]=useState(()=>viewport.width<SIDEBAR_FORCE_COMPACT_WIDTH);
  const dropdown=useRef<HTMLDivElement>(null),generation=useRef(0);
@@ -169,7 +171,7 @@ export function ExplorerPane({instance,kind,explorer,onInstalled}:{instance:Inst
  const hasQuery=!!s.query.trim();
  if(s.detailProjectId)return <ProjectDetailView kind={kind} projectId={s.detailProjectId} hit={s.detailHit} detail={s.detail} loading={s.detailLoading} error={s.detailError} installed={installed.has(s.detailProjectId)} installing={s.pendingIds.includes(s.detailProjectId)} onBack={()=>explorer.closeDetail()} onInstall={v=>void install(s.detailProjectId!,v)} loadVersions={id=>explorer.getVersionsFor(id)}/>;
  return <><div className="toolbar"><div className="search-row" data-search-control>{s.loading?<Loader2 size={14} className="spin search-icon"/>:<Search size={14} className="search-icon"/>}<input value={s.query} onChange={e=>explorer.setQuery(e.currentTarget.value)} aria-label={t('contentManager.searchPlaceholder',{noun:KIND_NOUN[kind]})} placeholder={t('contentManager.searchPlaceholder',{noun:KIND_NOUN[kind]})}/></div><button type="button" className="filters-toggle" aria-expanded={!collapsed} onClick={()=>setCollapsed(v=>!v)}><Filter size={13}/>{t('contentExplorer.filters')}</button><select value={s.sortIndex} disabled={s.loading} aria-label={t('sort.label')} onChange={e=>explorer.setSort(e.currentTarget.value as SortIndex)}>{sorts.filter(x=>x!=='relevance'||hasQuery).map(x=><option key={x} value={x}>{t('sort.'+x as Parameters<typeof t>[0])}</option>)}</select></div>
- <div className={'browse-layout'+(collapsed?' collapsed':'')}>{!collapsed&&<aside className="browse-categories">{(kind==='shader'?[['Features',['atmosphere','bloom','colored-lighting','foliage','path-tracing','pbr','reflections','shadows']],['Categories',['cartoon','cursed','fantasy','realistic','semi-realistic','vanilla-like']],['Performance',['high','low','medium','potato','screenshot']]]:kind==='resourcepack'?[['Resolution',['8x','16x','32x','64x','128x','256x','512x+']],['Features',['audio','blocks','core-shaders','entities','environment','equipment','fonts','gui','items','locale','models']],['Categories',CATEGORIES[kind].filter(c=>!['audio','blocks','entities','environment','equipment','fonts','gui','items','locale','models'].includes(c))]]:[['Categories',CATEGORIES[kind]]]).map(([label,cats])=><section key={String(label)}><h4>{String(label)}</h4><div>{(cats as string[]).map(cat=><button key={cat} type="button" className="vr-control" aria-pressed={s.selectedCategories.has(cat)} onClick={()=>explorer.toggleCategory(cat)}>{categoryLabel(cat)}</button>)}</div></section>)}{s.selectedCategories.size>0&&<button type="button" className="vr-control" onClick={()=>explorer.clearCategories()}>{t('contentManager.clearCategories')}</button>}</aside>}
+ <div className={'browse-layout'+(collapsed?' collapsed':'')}>{!collapsed&&<VerticalCategories groups={groups} selected={s.selectedCategories} onToggle={cat=>explorer.toggleCategory(cat)} onClear={()=>explorer.clearCategories()}/>} 
  <div className="results-area">{s.errorKind&&<p className="error" role="alert">{t(errorMessageKey(s.errorKind))}<button data-pixel-control type="button" className="retry-btn" onClick={()=>explorer.setQuery(s.query)}>{t('contentManager.retry')}</button></p>}
  {s.installError&&<p className="error" role="alert">{s.installError}</p>}
  {kind==='mod'&&!hasQuery&&favorites.length>0&&<div className="results"><span className="section-label">{t('contentManager.favorites')}</span>{favorites.map(mod=><div className="favorite-card" key={mod.projectId}>{mod.iconUrl?<img src={mod.iconUrl} alt={mod.title}/>:<div className="favorite-icon-fallback"/>}<span className="favorite-title">{mod.title}</span><button data-pixel-control="primary" type="button" className="install-btn" disabled={installed.has(mod.projectId)||s.pendingIds.includes(mod.projectId)} aria-label={mod.title} onClick={()=>void install(mod.projectId)}>{installed.has(mod.projectId)?<Check size={14}/>:s.pendingIds.includes(mod.projectId)?<Loader2 size={14} className="spin"/>:<Download size={14}/>}</button></div>)}</div>}

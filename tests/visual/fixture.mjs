@@ -294,7 +294,10 @@ function installFixture({
 					issues_url: null,
 					gallery: []
 				};
-			if(cmd==='search_curseforge_mods') return {hits:[{id:123,title:'CurseForge fixture',description:'Compatible project',icon_url:null,downloads:2000,slug:'fixture'}],total:1};
+			if(cmd==='get_modrinth_categories') return [{name:'adventure',header:'categories',project_type:'mod'},{name:'realistic',header:'categories',project_type:'shader'},{name:'16x',header:'resolutions',project_type:'resourcepack'},{name:'adventure',header:'categories',project_type:'modpack'}];
+            if(cmd==='get_curseforge_categories') return [{id:1,name:'Adventure and RPG'}];
+            if(cmd==='get_loader_versions') return ['0.20.1','0.19.5'];
+            if(cmd==='search_curseforge_mods') return {hits:[{id:123,title:'CurseForge fixture',description:'Compatible project',icon_url:null,downloads:2000,slug:'fixture'}],total:1};
             if(cmd==='get_curseforge_mod_files') return [{id:456,name:'Compatible release',filename:'fixture.jar',direct:true,reason:null},{id:457,name:'Restricted release',filename:'restricted.jar',direct:false,manual:true,reason:'Distribution restricted by author'}];
             if(cmd==='pick_content_files') return ['/fixture/restricted.jar'];
             if(cmd==='import_curseforge_mod') {installedContent.set('curse-manual',{project_id:null,title:'Restricted fixture',filename:'restricted.jar',categories:[],disabled:false,icon_url:null,version_id:null});return null;}

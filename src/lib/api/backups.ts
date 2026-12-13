@@ -13,7 +13,7 @@ export const restoreWorldBackup = (instanceName: string, id: string) =>
 export const listWorldBackups = (instanceName: string) =>
 	invoke<string[]>('list_world_backups', { instanceName });
 export const exportInstanceAsMrpack = (instanceName: string) =>
-	invoke<string>('export_instance_as_mrpack', { instanceName });
+	invoke<string | null>('export_instance_as_mrpack', { instanceName });
 export const detectImportableInstances = () =>
 	invoke<ImportCandidate[]>('detect_importable_instances');
 export const importExternalInstance = (path: string, newName: string) =>

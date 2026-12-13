@@ -39,9 +39,11 @@ pub struct CurseHit {id:u64,title:String,description:String,icon_url:Option<Stri
 #[derive(Serialize)]
 pub struct CursePage {hits:Vec<CurseHit>,total:u64}
 #[tauri::command]
-pub async fn search_curseforge_mods(query:String,mc_version:String,loader:String,offset:u32)->Result<CursePage,String>{
+pub async fn search_curseforge_mods(query:String,mc_version:String,loader:String,offset:u32,category_id:Option<u64>)->Result<CursePage,String>{
     let key=api_key()?;
-    let data=api("mods/search",&[("gameId","432".into()),("classId","6".into()),("gameVersion",mc_version),("modLoaderType",loader_id(&loader)?.to_string()),("searchFilter",query.chars().take(200).collect()),("index",offset.min(9950).to_string()),("pageSize","20".into()),("sortField","6".into()),("sortOrder","desc".into())],&key).await?;
+    let mut params=vec![("gameId","432".into()),("classId","6".into()),("gameVersion",mc_version),("modLoaderType",loader_id(&loader)?.to_string()),("searchFilter",query.chars().take(200).collect()),("index",offset.min(9950).to_string()),("pageSize","20".into()),("sortField","6".into()),("sortOrder","desc".into())];
+    if let Some(id)=category_id{params.push(("categoryId",id.to_string()));}
+    let data=api("mods/search",&params,&key).await?;
     let hits=data["data"].as_array().ok_or("Invalid CurseForge search response")?.iter().filter_map(|v|Some(CurseHit{id:v["id"].as_u64()?,title:v["name"].as_str()?.into(),description:v["summary"].as_str().unwrap_or("").into(),icon_url:v["logo"]["thumbnailUrl"].as_str().filter(|s|s.starts_with("https://")).map(str::to_string),downloads:v["downloadCount"].as_u64().unwrap_or(0),slug:v["slug"].as_str().filter(|s|s.bytes().all(|b|b.is_ascii_alphanumeric()||b==b'-'||b==b'_'))?.into()})).collect();
     Ok(CursePage{hits,total:data["pagination"]["totalCount"].as_u64().unwrap_or(0)})
 }
@@ -142,4 +144,13 @@ async fn import_verified(source:&std::path::Path,dir:&std::path::Path,filename:&
     }.await;
     let _=tokio::fs::remove_file(&tmp).await;
     result
+}
+
+#[tauri::command]
+pub async fn get_curseforge_categories()->Result<Vec<serde_json::Value>,String>{
+    let key=api_key()?;
+    let response=api("categories",&[("gameId","432".into()),("classId","6".into())],&key).await?;
+    let mut rows:Vec<_>=response["data"].as_array().ok_or("Invalid CurseForge categories")?.iter().filter(|v|v["isClass"].as_bool()!=Some(true)&&v["id"].is_u64()&&v["name"].is_string()).cloned().collect();
+    rows.sort_by(|a,b|a["displayIndex"].as_i64().unwrap_or(i64::MAX).cmp(&b["displayIndex"].as_i64().unwrap_or(i64::MAX)).then_with(||a["name"].as_str().cmp(&b["name"].as_str())));
+    Ok(rows.into_iter().map(|v|serde_json::json!({"id":v["id"],"name":v["name"]})).collect())
 }

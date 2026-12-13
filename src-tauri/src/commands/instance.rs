@@ -33,8 +33,9 @@ pub async fn create_instance(
     name: String,
     mc_version: String,
     loader: String,
+    loader_version: Option<String>,
 ) -> Result<InstanceData, String> {
-    let data = instance_manager::create_resolved(name, mc_version, loader).await?;
+    let data = instance_manager::create_with_loader_version(name, mc_version, loader, loader_version).await?;
     assign_random_icon(&app, &data).await;
     Ok(data)
 }

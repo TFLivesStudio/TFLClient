@@ -499,3 +499,13 @@ pub async fn create_resolved(
     let (loader_version, launch_version_id) = resolve_loader(&mc_version, loader).await?;
     create_instance(name, mc_version, loader, loader_version, launch_version_id).await
 }
+
+pub async fn create_with_loader_version(name:String,mc_version:String,loader:String,requested:Option<String>)->Result<InstanceData,String>{
+    let Some(version)=requested else{return create_resolved(name,mc_version,loader).await;};
+    valid_instance_name(&name)?;
+    let kind=LoaderKind::parse(&loader).ok_or("Unknown loader")?;
+    let available=crate::commands::loaders::get_loader_versions(mc_version.clone(),loader).await?;
+    if !available.contains(&version){return Err("Selected loader version is not compatible".into());}
+    let id=launch_version_id(&mc_version,kind,&version);
+    create_instance(name,mc_version,kind,Some(version),id).await
+}

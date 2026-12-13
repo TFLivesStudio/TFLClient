@@ -15,8 +15,9 @@ export async function getConsoleMetrics(instanceName: string): Promise<ConsoleMe
 	return result;
 }
 
-export const createInstance = (name: string, mcVersion: string, loader: Loader) =>
-	invoke<InstanceData>('create_instance', { name, mcVersion, loader });
+export const createInstance = (name: string, mcVersion: string, loader: Loader, loaderVersion?: string) =>
+	invoke<InstanceData>('create_instance', { name, mcVersion, loader, loaderVersion: loaderVersion ?? null });
+export const getLoaderVersions = (mcVersion: string, loader: Loader) => invoke<string[]>('get_loader_versions', { mcVersion, loader });
 export const getInstances = () => invoke<InstanceData[]>('get_instances');
 export const deleteInstance = (name: string) => invoke<void>('delete_instance', { name });
 export const renameInstance = (oldName: string, newName: string) =>

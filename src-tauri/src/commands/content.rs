@@ -453,8 +453,22 @@ pub async fn remove_duplicate_mods(instance_name: String) -> Result<u32, String>
 // ── Export ──────────────────────────────────────────────────────────────────
 
 #[command]
-pub async fn export_instance_as_mrpack(instance_name: String) -> Result<String, String> {
-    content::service().export_mrpack(&instance_name).await
+pub async fn export_instance_as_mrpack(app: AppHandle, instance_name: String) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let safe: String = instance_name.chars().map(|c| if c.is_alphanumeric() || c=='-' || c=='_' {c} else {'_'}).collect();
+    let selected = tokio::task::spawn_blocking(move || app.dialog().file().add_filter("Modrinth modpack", &["mrpack"]).set_file_name(format!("{safe}.mrpack")).blocking_save_file()).await.map_err(|_|"Save dialog failed")?;
+    let Some(selected)=selected else {return Ok(None)};
+    let path=selected.into_path().map_err(|_|"Invalid export path")?;
+    if !path.extension().is_some_and(|s|s.eq_ignore_ascii_case("mrpack")) {
+        return Err("Choose a filename ending in .mrpack".into());
+    }
+    if !path.is_absolute(){return Err("Invalid export path".into());}
+    let result=content::service().export_mrpack_to(&instance_name, &path).await?;
+    Ok(Some(result))
+}
+#[command]
+pub async fn get_modrinth_categories() -> Result<serde_json::Value,String> {
+    crate::core::get_json_retrying("https://api.modrinth.com/v2/tag/category").await
 }
 
 // ── Archivos locales ────────────────────────────────────────────────────────

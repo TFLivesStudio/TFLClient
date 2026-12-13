@@ -59,10 +59,10 @@ export function setVisual<K extends keyof VisualPreferences>(key: K, value: Visu
 	saveVisualPreferences();
 }
 export function instanceVisual(id: string): InstanceVisual {
-	return visual.instances[id] ?? { favorite: false, group: '', artwork: 'auto' };
+	return { ...(visual.instances[id] ?? { favorite: false, group: '' }), artwork: 'auto' };
 }
 export function setInstanceVisual(id: string, patch: Partial<InstanceVisual>) {
-	visual.instances[id] = { ...instanceVisual(id), ...patch };
+	visual.instances[id] = { ...instanceVisual(id), ...patch, artwork: 'auto' };
 	saveVisualPreferences();
 }
 export function addGroup(name: string) {
