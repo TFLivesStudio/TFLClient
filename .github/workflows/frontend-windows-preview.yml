@@ -23,6 +23,8 @@ on:
       - bun.lock
       - src-tauri/src/commands/favorite_servers.rs
       - src-tauri/src/commands/instance.rs
+      - src-tauri/src/commands/loaders.rs
+      - src-tauri/src/services/instance_manager.rs
       - src-tauri/src/commands/curseforge.rs
       - src-tauri/src/commands/content.rs
       - src-tauri/src/services/content/**

@@ -136,3 +136,5 @@ html .app-shell .reference-instance .curse-manual code{overflow-wrap:anywhere;co
 .pack-browse-layout>.results-area{min-height:0;overflow:auto;}
 .curse-browse .browse-layout{display:grid;grid-template-columns:185px minmax(0,1fr);gap:14px;align-items:start;}
 .creation-field select{width:100%;min-height:34px;}
+
+.curse-results-area{min-width:0;display:grid;gap:10px;}

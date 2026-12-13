@@ -95,7 +95,11 @@ pub async fn get_loader_versions(mc_version:String,loader:String)->Result<Vec<St
         "forge"=>{
             let xml=get_text_retrying("https://maven.minecraftforge.net/net/minecraftforge/forge/maven-metadata.xml").await?;
             let prefix=format!("{mc_version}-");
-            xml.split("<version>").skip(1).filter_map(|s|s.split("</version>").next()?.strip_prefix(&prefix).map(str::to_string)).rev().collect()
+            {
+                let mut v:Vec<String>=xml.split("<version>").skip(1).filter_map(|s|s.split("</version>").next()?.strip_prefix(&prefix).map(str::to_string)).collect();
+                v.sort_by(|a,b|version_key(b).cmp(&version_key(a)));
+                v
+            }
         },
         "neoforge"=>{
             let prefix=if mc_version.starts_with("1."){neoforge_prefix(&mc_version)}else{let mut pieces=mc_version.split('.');let a=pieces.next().unwrap_or("");let b=pieces.next().unwrap_or("");let c=pieces.next().unwrap_or("0");Some(format!("{a}.{b}.{c}."))}.ok_or("Unsupported NeoForge version")?;
