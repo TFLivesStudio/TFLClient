@@ -415,6 +415,8 @@
 	background: var(--surface-card);
 }
 
+/* Keep the two navigation actions together when the engine list needs multiple rows. */
+.creation-actions .creation-engines:has(>button:nth-child(7)){order:-1;width:100%;}
 .creation-engines{flex-wrap:wrap;overflow:visible;max-width:100%;}
 .creation-engines button{display:inline-flex;gap:6px;align-items:center;flex:0 0 auto;}
 .engine-logo{width:20px;height:20px;object-fit:contain;flex:none;}

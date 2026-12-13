@@ -83,7 +83,7 @@
 
 	.react-modrinth-packs .search-bar {
 		display: grid;
-		grid-template-columns: minmax(110px, 20%) minmax(0, 1fr) minmax(120px, 23%);
+		grid-template-columns: minmax(0, 1fr) minmax(155px, 28%);
 		gap: 12px;
 		align-items: center;
 		flex-shrink: 0;
@@ -207,7 +207,9 @@
 	.react-modrinth-packs .hit-title-row {
 		display: flex;
 		align-items: baseline;
-		gap: 8px;
+		flex-wrap: wrap;
+		overflow-wrap: anywhere;
+		gap: 3px 10px;
 	}
 
 	.react-modrinth-packs .hit-title-btn {

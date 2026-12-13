@@ -71,6 +71,16 @@ html[data-visual="pixel"] :is(#root,body) .app-shell .titlebar .deck-account::be
 html[data-visual="pixel"] :is(#root,body) .app-shell .titlebar .deck-account:is(:hover,:focus-visible,[data-open])::before {background:var(--pixel-key-hover);}
 html[data-visual="pixel"] :is(#root,body) .app-shell .titlebar .deck-account:active::before {background:var(--pixel-key-down);}
 html[data-visual="pixel"] :is(#root,body) .app-shell .titlebar .deck-account:focus-visible > span {text-decoration:underline;}
+/* These two search controls originally paint the field on the input itself.
+   Move that edge to the group so the icon and clear button share it. */
+html[data-visual="pixel"] :is(.react-modrinth-packs .input-wrap,.react-content-explorer .search-row) {
+ border:1px solid var(--pixel-neutral-edge);
+ background:var(--bg-input);
+ border-image:var(--pixel-panel-frame) 4 / 4px / 0 stretch;
+}
+html[data-visual="pixel"] [data-search-control]:focus-within {
+ background:color-mix(in srgb,var(--accent) 12%,var(--bg-input));
+}
 /* Search fields keep the existing shell without an inner frame. */
 html[data-visual="pixel"] :is(#root,body) :is([data-search-control],.library-search,.settings-search,.creation-search,.search-row,.icon-search,.input-row) {
  border-radius:0!important;clip-path:var(--pixel-cut);outline:none!important;box-shadow:none!important;border-color:var(--pixel-neutral-edge)!important;
@@ -92,12 +102,14 @@ html[data-visual="pixel"][data-pixel-type="classic"] :is(button,label,.stat-chip
 /* Shared navigation: measured 86px rail, 68x62 selected tile, no idle tiles. */
 html .app-shell .deck-rail {width:86px;padding:5px 9px 12px;gap:12px;}
 html .app-shell .deck-rail button:not(.deck-add) {
- width:100%;min-height:62px;gap:8px;box-sizing:border-box;
+ width:100%;padding-inline:0;min-height:62px;gap:8px;box-sizing:border-box;
  background:transparent!important;border:1px solid transparent!important;
  box-shadow:none!important;outline:none!important;color:var(--text-muted)!important;
  border-image:none!important;clip-path:none;
 }
-html .app-shell .deck-rail button:not(.deck-add) span {font:600 11px/1.25 Inter,sans-serif;letter-spacing:0;}
+html .app-shell .deck-rail button:not(.deck-add) span {font:600 11px/1.2 Inter,sans-serif;letter-spacing:0;
+ max-width:100%;white-space:normal;overflow-wrap:anywhere;hyphens:auto;text-wrap:balance;}
+html:lang(es) .app-shell .deck-rail button:not(.deck-add) span {font-size:10px;letter-spacing:-.35px;}
 html .app-shell .deck-rail button:not(.deck-add) svg {width:18px;height:18px;color:inherit!important;}
 html .app-shell .deck-rail button:not(.deck-add):hover {background:var(--surface-interactive)!important;color:var(--text-primary)!important;}
 html .app-shell .deck-rail button:not(.deck-add):focus-visible {color:var(--text-primary)!important;text-decoration:underline;}
@@ -128,6 +140,14 @@ html[data-visual="pixel"] :is(#root,body) :is(.favorite-btn,.detail-btn,.version
 }
 html[data-visual="pixel"] :is(#root,body) :is(.favorite-btn,.detail-btn,.version-toggle,.mini-btn,.close-btn,.icon-btn,.star-btn):not(:hover):not(:focus-visible):not([data-open]):not([aria-pressed="true"]) {box-shadow:none;}
 html[data-visual="pixel"] :is(#root,body) :is(.deck-stage,.deck-avatar,.character-figure,.react-skin-view,.react-skin-view canvas,.instance-open,.deck-launch) {border-image:none!important;}
+/* Existing bordered actions use the same asset, with a narrower inset for compact tools. */
+html[data-visual="pixel"] :is(.react-content-explorer,.react-modrinth-packs) :is(.filters-toggle,.action-btn,.close-btn,.favorite-btn,.detail-btn,.version-toggle,.install-btn,select) {
+ border-image:var(--pixel-frame) 6 / 4px / 0 stretch;
+}
+html[data-visual="pixel"] :is(.creation-segment,.react-studio-scope .switcher,.server-tabs .background-tabs) {
+ border-radius:0;
+ clip-path:var(--pixel-cut);
+}
 /* Recessed inputs and existing small frames keep the cut. Native toggles,
    sliders and progress fills retain their functional color. */
 html[data-visual="pixel"] :is(#root,body) :is(select,input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),textarea):focus-visible {border-color:var(--pixel-neutral-edge)!important;}

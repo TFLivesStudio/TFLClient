@@ -25,7 +25,15 @@ export function LanguagePicker() {
  const label=tr('Idioma del launcher','Launcher language');
  return <div className="language-picker">
   <Listbox value={s.locale} onChange={(locale:string)=>{if(locale!==s.locale)void setLocale(locale)}} disabled={s.saving}>
-   <ListboxButton className="language-select-trigger" aria-label={label} aria-busy={s.saving}>
+   <ListboxButton className="language-select-trigger" aria-label={label} aria-busy={s.saving}
+    onKeyDown={event=>{
+     // Headless UI treats Enter as form submission. This standalone picker opens like a button.
+     if(event.key==='Enter'){
+      event.preventDefault();
+      // Use its keyboard path even after a pointer press (the listbox ignores subsequent synthetic clicks).
+      if(!event.repeat)event.currentTarget.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true}));
+     }
+    }}>
     {({open})=><><span className="language-select-value">{selected?.flag?<img src={selected.flag} alt="" width={24} height={18}/>:<Globe2 size={18} aria-hidden="true"/>}<strong lang={selected?.locale} dir={selected?.direction}>{selected?.name??s.locale}</strong></span>{s.saving?<Loader2 size={16} className="language-select-spinner" aria-hidden="true"/>:<ChevronDown size={16} className={open?'language-chevron open':'language-chevron'} aria-hidden="true"/>}</>}
    </ListboxButton>
    <ListboxOptions anchor={{to:'bottom end',gap:6,padding:12}} portal modal={false} className="language-select-menu" aria-label={label}>

@@ -18,7 +18,13 @@ try {
   assert.equal(await library.locator('.library-mode').count(),0,'No Easy/Expert toggle even in simple global mode');
   assert.equal(await cards.first().locator('button').count(),2);
   assert.equal(Math.round((await cards.first().boundingBox()).height),60);
-  const a=await cards.nth(0).boundingBox(),b=await cards.nth(1).boundingBox(),c=await cards.nth(2).boundingBox();
+  // The whole page translates during entry. Read a single layout frame after it settles.
+  await library.evaluate(async el=>{
+   await document.fonts.ready;
+   await new Promise(resolve=>requestAnimationFrame(resolve));
+   await Promise.all(el.getAnimations().filter(a=>Number.isFinite(a.effect.getComputedTiming().endTime)).map(a=>a.finished));
+  });
+  const [a,b,c]=await cards.evaluateAll(rows=>rows.slice(0,3).map(row=>row.getBoundingClientRect().toJSON()));
   const geometry=await library.locator('.compact-items').evaluate(el=>({width:el.clientWidth,columns:getComputedStyle(el).gridTemplateColumns,display:getComputedStyle(el).display,scrollport:el.parentElement.clientWidth}));
   console.log(style,'library geometry',JSON.stringify(geometry),JSON.stringify([a,b,c]));
   await page.screenshot({path:output+'/'+style+'-initial.png'});

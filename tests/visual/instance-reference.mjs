@@ -27,9 +27,26 @@ try{
   assert.ok(await detail.locator('.browse-categories').count());
   await detail.getByRole('checkbox',{name:'Adventure',exact:true}).waitFor();
   await page.screenshot({path:output+'/'+style+'-modrinth.png'});
+  await page.setViewportSize({width:800,height:600});
+  const tabs=detail.locator('.detail-workspace .tabs');
+  assert.ok(await tabs.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'All tabs fit the compact workspace');
+  assert.equal(await detail.locator('.browse-categories h4').filter({hasText:/^Categories$/i}).count(),0);
+  const provider=detail.locator('.content-providers button');
+  await page.waitForFunction(()=>{
+   const [selected,idle]=document.querySelectorAll('.content-providers button');
+   return selected?.getAttribute('aria-pressed')==='true'&&getComputedStyle(selected).backgroundColor!==getComputedStyle(idle).backgroundColor;
+  });
+  assert.equal(await provider.count(),2);
+  await page.screenshot({path:output+'/'+style+'-modrinth-compact.png'});
   await detail.getByRole('button',{name:'CurseForge',exact:true}).click();
   await detail.locator('.curse-result').first().waitFor();
   await detail.getByRole('checkbox',{name:'Adventure and RPG'}).waitFor();
+  assert.ok(await detail.locator('.curse-result').first().evaluate(el=>{
+   const title=el.querySelector('strong').getBoundingClientRect();
+   return title.right<=el.querySelector('.curse-actions').getBoundingClientRect().left;
+  }),'Provider action buttons do not overlap the title');
+  await page.screenshot({path:output+'/'+style+'-curse-compact.png'});
+  await page.setViewportSize({width:1440,height:900});
   await detail.getByRole('checkbox',{name:'Adventure and RPG'}).check();
   await page.waitForFunction(()=>window.__fixtureCommands.some(v=>v.cmd==='search_curseforge_mods'&&v.args.categoryId===1));
   await detail.locator('.curse-result').first().waitFor();

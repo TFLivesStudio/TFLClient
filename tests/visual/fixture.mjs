@@ -456,7 +456,9 @@ function installFixture({
 					tunnel_address: null
 				};
 			if (cmd === 'get_playit_status') return false;
-			if (cmd === 'get_minecraft_versions')
+			if (cmd === 'detect_importable_instances') return [];
+			if (cmd === 'get_server_versions') return ['1.21.1', '1.20.6'];
+			if (cmd === 'get_available_versions' || cmd === 'get_minecraft_versions')
 				return [{ id: '1.21.1', type: 'release', release_time: '2024-08-08' }];
 			if (cmd.includes('is_maximized') || cmd.includes('is_running')) return false;
 			if (cmd.includes('icon_path') || cmd.includes('wallpaper') || cmd.includes('skin_texture'))

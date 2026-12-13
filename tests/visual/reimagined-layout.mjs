@@ -23,7 +23,7 @@ try{
   assert.equal(small.rendering,'auto');
   await page.evaluate(()=>window.__avatarCanvas=document.querySelector('.deck-avatar .react-skin-view canvas'));
   await page.setViewportSize({width:1920,height:1080});
-  await page.waitForFunction(()=>{const el=window.__avatarCanvas;return el&&el.getBoundingClientRect().height>300&&el.height>=el.getBoundingClientRect().height*1.4;},undefined,{timeout:15000,polling:100});
+  await page.waitForFunction(previousHeight=>{const el=window.__avatarCanvas;return el&&el.height>previousHeight&&el.getBoundingClientRect().height>300&&el.height>=el.getBoundingClientRect().height*1.4;},small.height,{timeout:15000,polling:100});
   const large=await inspect();console.log('avatar maximized DPR '+scale,JSON.stringify(large));
   assert.ok(large.height>small.height,'actual GPU buffer grows in maximized view');
   const bounds=await page.evaluate(()=>{const c=document.querySelector('.deck-avatar canvas'),h=document.querySelector('.deck-sky h1'),a=document.querySelector('.deck-avatar');const cr=c.getBoundingClientRect(),hr=h.getBoundingClientRect(),ar=a.getBoundingClientRect();return {top:cr.top,bottom:cr.bottom,name:hr.bottom,slot:ar.bottom};});assert.ok(bounds.top>=bounds.name-1&&bounds.bottom<=bounds.slot+1,'avatar remains below username and inside its slot: '+JSON.stringify(bounds));
@@ -104,6 +104,11 @@ try{
  await active.waitFor();
  assert.ok(await active.locator('span').isVisible());
  assert.ok(await active.locator('svg').isVisible());
+ // Sample the selected colors after the transition from the transparent idle state.
+ await active.evaluate(async el=>{
+  await new Promise(resolve=>requestAnimationFrame(resolve));
+  await Promise.all(el.getAnimations().filter(a=>a.transitionProperty).map(a=>a.finished));
+ });
  const contrast=await active.evaluate(el=>{
   const ctx=document.createElement('canvas').getContext('2d');function lum(color){ctx.clearRect(0,0,1,1);ctx.fillStyle=color;ctx.fillRect(0,0,1,1);const d=ctx.getImageData(0,0,1,1).data;return [...d].slice(0,3).map(v=>v/255).map(v=>v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4).reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0);}
   const a=lum(getComputedStyle(el).color),b=lum(getComputedStyle(el).backgroundColor);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
