@@ -199,3 +199,5 @@ html .app-shell .compact-library.library-view .library-items.compact-items:not(.
 }
 
 html .app-shell .compact-library.library-view .library-items.compact-items:not(.grid)>.vr-library-row{animation:none!important;transform:none!important;translate:none!important;}
+
+html .app-shell .compact-library .vr-library-row{transform:none!important;translate:none!important;scale:none!important;animation:none!important;transition:none!important;}

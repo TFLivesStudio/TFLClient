@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type KeyboardEvent } from 'react';
 import { UserRound, Hand, RotateCcw } from 'lucide-react';
 import { SkinViewer } from 'skinview3d';
+import {cursorPosition,getCurrentWindow} from '@tauri-apps/api/window';
+import {restoreCape} from '$lib/visual/capeCloth';
 import { subscribeFrame } from '$lib/scenes/frameClock';
 import { CharacterController, applyCharacterPose, type CharacterEvent } from '$lib/visual/character';
 import { tr } from '$lib/i18n/experience';
@@ -73,6 +75,41 @@ export function CharacterViewer({
 	const dragged = useRef(false);
 	options.current = { event, backView, zoom, onSkinError, onCapeError, active };
 
+	// Passive gaze across the window; native polling only outside it.
+	useEffect(()=>{
+	 if(!active||!interactive||(fit!=='home'&&fit!=='studio'))return;
+	 let live=true,inside=false,pending=false,nativeAvailable=true,revision=0;
+	 const host=root.current;
+	 const aim=(x:number,y:number)=>{
+	  if(!live||document.hidden||controller.dragging||options.current.backView||!host?.getClientRects().length)return;
+	  const r=host.getBoundingClientRect();
+	  if(!r.width||!r.height)return;
+	  controller.look((x-r.left-r.width*0.5)/Math.max(r.width,window.innerWidth*0.48),(y-r.top-r.height*0.22)/Math.max(r.height,window.innerHeight*0.64));
+	 };
+	 const move=(e:globalThis.PointerEvent)=>{if(e.pointerType==='touch')return;inside=true;revision++;aim(e.clientX,e.clientY);};
+	 const leave=()=>{inside=false;revision++;};
+	 const visibility=()=>{if(document.hidden){controller.releaseLook();inside=false;revision++;}};
+	 window.addEventListener('pointermove',move,{passive:true,capture:true});
+	 document.documentElement.addEventListener('pointerleave',leave);
+	 window.addEventListener('blur',leave);
+	 document.addEventListener('visibilitychange',visibility);
+	 const poll=async()=>{
+	  if(!live||inside||pending||document.hidden||!nativeAvailable||controller.dragging||options.current.backView)return;
+	  pending=true;const token=revision;
+	  try{
+	   const win=getCurrentWindow();
+	   const [cursor,origin,scale]=await Promise.all([cursorPosition(),win.innerPosition(),win.scaleFactor()]);
+	   if(live&&!inside&&revision===token&&Number.isFinite(scale)&&scale>0){
+	    const x=(cursor.x-origin.x)/scale,y=(cursor.y-origin.y)/scale;
+	    if(Number.isFinite(x)&&Number.isFinite(y))aim(x,y);
+	   }
+	  }catch{nativeAvailable=false;if(live&&!inside)controller.releaseLook();}
+	  finally{pending=false;}
+	 };
+	 const timer=window.setInterval(()=>void poll(),90);
+	 void poll();
+	 return()=>{live=false;clearInterval(timer);window.removeEventListener('pointermove',move,true);document.documentElement.removeEventListener('pointerleave',leave);window.removeEventListener('blur',leave);document.removeEventListener('visibilitychange',visibility);controller.releaseLook();};
+	},[active,interactive,fit,controller,backView]);
 	function apply(current: SkinViewer) {
 		applyCharacterPose(current, controller);
 		current.playerWrapper.rotation.y += options.current.backView ? Math.PI + 0.19 : -0.14;
@@ -138,6 +175,7 @@ export function CharacterViewer({
 			apply(current);
 			current.render();
 			element.dataset.characterFrame = String(++frames);
+			element.dataset.characterCape = current.playerObject.cape.visible&&controller.cloth?'cloth':'none';
 			element.dataset.characterPose = [controller.pose.chest, controller.pose.headY, controller.pose.rightArmX].map((v) => v.toFixed(5)).join(',');
 			const now = performance.now();
 			sampleFrames++;
@@ -222,7 +260,7 @@ export function CharacterViewer({
 			node.removeEventListener('webglcontextlost', lost);
 			node.removeEventListener('webglcontextrestored', restored);
 			if (viewer.current === current) viewer.current = null;
-			try { current?.dispose(); } catch (error) { console.warn('[CharacterViewer] Renderer disposal', error); }
+			try { if(current)restoreCape(current.playerObject.cape.cape); current?.dispose(); } catch (error) { console.warn('[CharacterViewer] Renderer disposal', error); }
 		};
 	}, [skinUrl, capeUrl, model, width, height, attempt, controller]);
 
@@ -238,6 +276,8 @@ export function CharacterViewer({
 			el.style.setProperty('--pose-chest', String(1 + p.chest / 12));
 			el.style.setProperty('--pose-head-y', (-p.chest * 8).toFixed(2) + 'px');
 			el.style.setProperty('--pose-head-r', p.headZ.toFixed(4) + 'rad');
+			el.style.setProperty('--pose-head-look', p.headY.toFixed(4)+'rad');
+			el.style.setProperty('--pose-head-pitch', p.headX.toFixed(4)+'rad');
 			el.style.setProperty('--pose-shift', (p.shift * 8).toFixed(2) + 'px');
 			el.style.setProperty('--pose-left', (p.leftArmZ + p.leftArmX * 0.65).toFixed(4) + 'rad');
 			el.style.setProperty('--pose-right', (p.rightArmZ - p.rightArmX * 0.65).toFixed(4) + 'rad');
@@ -255,7 +295,7 @@ export function CharacterViewer({
 			drag.current.x = e.clientX;
 			dragged.current ||= Math.abs(e.clientX - drag.current.start) > 4;
 			draw();
-		} else {
+		} else if(fit!=='home'&&fit!=='studio') {
 			const r = e.currentTarget.getBoundingClientRect();
 			controller.look((e.clientX - r.left) / r.width - 0.5, (e.clientY - r.top) / r.height - 0.5);
 		}
@@ -290,7 +330,7 @@ export function CharacterViewer({
 				}}
 				onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}
 				onPointerEnter={() => { if (interactive) controller.hover(); }}
-				onPointerLeave={() => controller.releaseLook()}
+				onPointerLeave={() => {if(fit!=='home'&&fit!=='studio')controller.releaseLook();}}
 				onClick={(e) => { if (interactive && (e.detail === 0 || !dragged.current)) greet(); }}
 				onKeyDown={key} />
 			{status === 'loading' && <div className="character-loading-space" style={{height:surface.height,width:surface.width}} aria-busy="true" aria-label={tr('Cargando personaje','Loading character')}/>}

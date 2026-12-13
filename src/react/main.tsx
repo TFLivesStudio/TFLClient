@@ -14,6 +14,7 @@ import './language-fonts.css';
 import './pixel-reference.css';
 import './library-reference.css';
 import './instance/reference-detail.css';
+import './soft-headings.css';
 import { App } from './App';
 
 const target = document.getElementById('root');

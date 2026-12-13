@@ -8,6 +8,7 @@ import {
 } from '../../src/lib/visual/character.ts';
 import { PlayerObject } from 'skinview3d';
 import { Group } from 'three';
+import {CapeCloth,deformCape,restoreCape,CAPE_ROWS} from '../../src/lib/visual/capeCloth.ts';
 test('idle, real events and greetings never rotate the body orientation automatically', () => {
 	const c = new CharacterController();
 	for (const event of ['idle', 'prepare', 'launch', 'success', 'error']) {
@@ -222,4 +223,29 @@ test('cape preserves the original outward-facing orientation through animated to
  c.step(0,false,true,false);
  applyCharacterPose({playerObject,playerWrapper},c);
  assert.ok(Math.abs(playerObject.cape.rotation.y-originalYaw)<1e-6);
+});
+
+test('cloth fixes shoulders, preserves centerline length and atlas, and reuses geometry',()=>{
+ const player=new PlayerObject(),mesh=player.cape.cape,original=mesh.geometry,cloth=new CapeCloth();
+ const originalUV=original.getAttribute('uv').array.slice(),out=new Float64Array(3);
+ for(const fps of [15,30,60]){
+  for(let i=0;i<fps*5;i++){
+   cloth.step(1/fps,0.19+0.45*Math.abs(Math.sin(i/fps*8)),0.2*Math.sin(i/fps*10));
+   cloth.point(-5,0,-0.5,out);assert.deepEqual([...out],[-5,8,-0.5]);
+   for(let row=1;row<=CAPE_ROWS;row++){
+    assert.ok(Math.abs(Math.hypot(cloth.y[row]-cloth.y[row-1],cloth.z[row]-cloth.z[row-1])-1)<1e-8);
+    assert.ok(cloth.z[row]>=cloth.z[row-1]);
+   }
+  }
+ }
+ deformCape(mesh,cloth);assert.notEqual(mesh.geometry,original);
+ const geometry=mesh.geometry,position=geometry.getAttribute('position'),uv=geometry.getAttribute('uv');
+ assert.ok(position.count>24);assert.ok([...position.array].every(Number.isFinite));
+ for(const group of geometry.groups){
+  const idx=geometry.getIndex(),face=group.materialIndex??0,old=original.getAttribute('uv'),u=[],v=[];
+  for(let j=0;j<4;j++){u.push(old.getX(face*4+j));v.push(old.getY(face*4+j));}
+  for(let j=group.start;j<group.start+group.count;j++){const n=idx.getX(j);assert.ok(uv.getX(n)>=Math.min(...u)-1e-6&&uv.getX(n)<=Math.max(...u)+1e-6);assert.ok(uv.getY(n)>=Math.min(...v)-1e-6&&uv.getY(n)<=Math.max(...v)+1e-6);}
+ }
+ deformCape(mesh,cloth);assert.equal(mesh.geometry,geometry);
+ restoreCape(mesh);assert.equal(mesh.geometry,original);assert.deepEqual(original.getAttribute('uv').array,originalUV);
 });

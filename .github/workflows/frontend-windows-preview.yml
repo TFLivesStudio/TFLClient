@@ -29,6 +29,7 @@ on:
       - src-tauri/src/commands/content.rs
       - src-tauri/src/services/content/**
       - src-tauri/src/lib.rs
+      - src-tauri/capabilities/main.json
       - src-tauri/tauri.conf.json
       - .github/workflows/frontend-windows-preview.yml
       - src-tauri/tauri.preview.conf.json

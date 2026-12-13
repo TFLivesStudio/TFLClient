@@ -1,5 +1,6 @@
-/** Original joint choreography and bounded rigid-cape inertia; no cloth/geometry replacement. */
+/** Joint choreography with a constrained cloth surface. */
 import type { SkinViewer } from 'skinview3d';
+import {CapeCloth,deformCape,restoreCape} from './capeCloth';
 export type CharacterEvent = 'idle' | 'prepare' | 'launch' | 'success' | 'error';
 export interface CharacterPose {
 	chest: number;
@@ -88,6 +89,7 @@ export class CharacterController {
 	state: CharacterEvent = 'idle';
 	cape: { pitch: Spring; roll: Spring } | null = null;
 	capeSteps = 0;
+	cloth: CapeCloth | null = null;
 	private previousYaw = 0;
 	private previousLift = 0;
 	private verticalSpeed = 0;
@@ -120,6 +122,8 @@ export class CharacterController {
 	}
 	resetView() {
 		this.yaw = 0;
+		this.previousYaw = 0;
+		this.cloth = null;
 		this.releaseLook();
 	}
 	setEvent(event: CharacterEvent) {
@@ -133,6 +137,7 @@ export class CharacterController {
 			this.gesture = 0;
 			this.gestureElapsed = 0;
 			this.cape = null;
+			this.cloth = null;
 			this.previousYaw = this.yaw;
 			this.previousLift = 0;
 			this.verticalSpeed = 0;
@@ -199,6 +204,10 @@ export class CharacterController {
 			this.pose[key] += (p[key] - this.pose[key]) * blend;
 		if (!hasCape) {
 			this.cape = null;
+			this.cloth = null;
+			this.previousYaw=this.yaw;
+			this.previousLift=this.pose.lift+this.pose.chest;
+			this.verticalSpeed=0;
 			return this.pose;
 		}
 		this.cape ??= { pitch: { value: 0.19, velocity: 0 }, roll: { value: 0, velocity: 0 } };
@@ -217,6 +226,8 @@ export class CharacterController {
 		const roll = clamp(-yawSpeed * 0.025 * amplitude - this.pose.bodyY * 0.4, -0.18, 0.18);
 		stepSpring(this.cape.pitch, pitch, dt, 0.13, 0.65);
 		stepSpring(this.cape.roll, roll, dt, -0.2, 0.2);
+		this.cloth ??= new CapeCloth();
+		this.cloth.step(dt,this.cape.pitch.value,this.cape.roll.value);
 		this.capeSteps++;
 		this.previousYaw = this.yaw;
 		this.previousLift = this.pose.lift + this.pose.chest;
@@ -256,6 +267,8 @@ export function applyCharacterPose(
 	current.playerWrapper.rotation.y = controller.yaw;
 	if (player.cape.visible) {
 		player.cape.rotation.x = controller.cape?.pitch.value ?? 0.19;
-		player.cape.rotation.z = controller.cape?.roll.value ?? 0;
-	}
+		player.cape.rotation.z = (controller.cape?.roll.value ?? 0)*0.65;
+		if(controller.cloth)deformCape(player.cape.cape,controller.cloth);
+		else restoreCape(player.cape.cape);
+	}else restoreCape(player.cape.cape);
 }

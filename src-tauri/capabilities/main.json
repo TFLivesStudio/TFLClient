@@ -15,6 +15,9 @@
 		"core:window:allow-internal-toggle-maximize",
 		"core:window:allow-is-maximized",
 		"core:window:allow-start-dragging",
+		"core:window:allow-cursor-position",
+		"core:window:allow-inner-position",
+		"core:window:allow-scale-factor",
 		"clipboard-manager:allow-write-text",
 		"clipboard-manager:allow-write-image",
 		"process:allow-restart"
