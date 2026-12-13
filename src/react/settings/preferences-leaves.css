@@ -49,10 +49,6 @@
 .language-error { margin-top:6px; overflow-wrap:anywhere; }
 .language-error button { display:inline-flex;align-items:center;gap:5px; }
 .language-sr-only { position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap; }
-html[data-visual="pixel"] .language-select-trigger { border-radius:0; border:2px solid var(--rim,var(--border));box-shadow:inset 0 2px #0003,inset 0 -2px #fff1; }
-html[data-visual="pixel"] .language-select-menu { border:2px solid var(--rim,var(--border));border-radius:0;box-shadow:var(--panel-relief),0 12px 24px #0006; }
-html[data-visual="pixel"] .language-select-menu .language-option { border-radius:0; }
-html[data-visual="pixel"] .language-select-menu .language-option[data-focus] { box-shadow:inset 0 2px #fff1,inset 0 -2px #0002; }
 @media(max-width:700px) {
  .app-shell .settings-refresh .preference-row.language-preference { grid-template-columns:20px minmax(0,1fr);gap:8px; }
  .language-preference .language-picker {grid-column:2/-1;justify-self:end;width:min(100%,214px);}

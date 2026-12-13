@@ -655,12 +655,6 @@
 	.backup-worlds {
 		width: 100%;
 	}
-	html[data-visual='pixel']
-		.instance-detail
-		:is(.stat-chip, .loader-badge, .tabs, .connection-section) {
-		border-radius: 0;
-		clip-path: var(--pixel-cut);
-	}
 	@media (max-width: 980px) {
 		.detail-workspace .tab-btn:not(.active) span {
 			display: none;

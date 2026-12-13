@@ -375,25 +375,6 @@
 	max-height: 86px;
 	flex: none;
 }
-html[data-visual='pixel']
-	:is(.creation-wizard, .creation-options)
-	:is(
-		button,
-		.creation-gallery article,
-		.creation-symbol,
-		.creation-summary,
-		.creation-consent,
-		.creation-segment,
-		.creation-steps li:before
-	) {
-	clip-path: var(--pixel-cut);
-	border-radius: 0;
-}
-html[data-visual='pixel'] :is(.creation-segment, .creation-options, .creation-actions) button {
-	box-shadow:
-		inset 0 1px var(--pixel-highlight),
-		inset 0 -2px var(--pixel-shade);
-}
 .creation-wizard button:focus-visible,
 .creation-options button:focus-visible {
 	outline: 2px solid var(--text-accent);
@@ -432,27 +413,4 @@ html[data-visual='pixel'] :is(.creation-segment, .creation-options, .creation-ac
 	content: '✓';
 	border: 2px solid var(--accent);
 	background: var(--surface-card);
-}
-html[data-visual='pixel'] .creation-shade .creation-wizard,
-html[data-visual='pixel'] .creation-chooser.launcher-dialog-panel {
-	background: var(--surface-workspace);
-	border: 2px solid var(--rim);
-	box-shadow: var(--panel-relief);
-	clip-path: var(--small-cut);
-}
-html[data-visual='pixel']
-	:is(
-		.creation-options button,
-		.creation-summary,
-		.creation-symbol,
-		.creation-gallery article,
-		.creation-consent,
-		.creation-actions .vr-control
-	) {
-	border: 2px solid var(--rim);
-	box-shadow: var(--panel-relief);
-}
-html[data-visual='pixel']
-	:is(.creation-gallery article:has([aria-pressed='true']), .creation-options button:hover) {
-	border-color: var(--text-accent);
 }

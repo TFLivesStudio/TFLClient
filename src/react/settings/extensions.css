@@ -7,5 +7,3 @@
 .react-extensions.integrations input.mcp-toggle:focus-visible { outline:2px solid var(--accent);outline-offset:3px; }
 .react-extensions.integrations input.mcp-toggle:disabled { opacity:.5;cursor:not-allowed; }
 .react-extensions.integrations :is(.permissions,details)>label { justify-content:space-between;flex-direction:row-reverse; }
-html[data-visual='pixel'] .react-extensions.integrations input.mcp-toggle { border-radius:0;box-shadow:inset 0 2px #fff2,inset 0 -2px #0003; }
-html[data-visual='pixel'] .react-extensions.integrations input.mcp-toggle::before { border-radius:0; }

@@ -359,14 +359,6 @@ html[data-theme='light'] .app-shell .workspace-panel .viewer-row {
 .launcher-form-scope [role='dialog'] :is(.candidate, .mrpack-btn, .secondary, .choice):hover {
 	border-color: var(--accent);
 }
-html[data-visual='pixel']
-	:is(.launcher-form-scope [role='dialog'], .launcher-dialog-panel, .launcher-dialog button) {
-	clip-path: var(--pixel-cut);
-	border-radius: 0;
-}
-html[data-visual='pixel'] .launcher-dialog .background-tabs {
-	gap: var(--pixel-gap);
-}
 
 .deck-sky:has(.deck-backdrop.is-animated) {
 	background: #101622;
@@ -383,10 +375,6 @@ html[data-visual='pixel'] .launcher-dialog .background-tabs {
 	border-radius: 50%;
 	background: color-mix(in srgb, var(--accent) 12%, var(--surface-workspace));
 	color: var(--accent);
-}
-html[data-visual='pixel'] .background-play-icon {
-	border-radius: 0;
-	clip-path: var(--pixel-cut);
 }
 .background-card:hover .background-play-icon {
 	border-color: var(--accent);

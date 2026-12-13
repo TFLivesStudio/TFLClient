@@ -195,10 +195,6 @@
 	.react-metrics .advanced .chart-card {
 		min-height: 192px;
 	}
-	html[data-visual='pixel'] .react-metrics .chart-card {
-		box-shadow: 2px 2px 0 #0003;
-		border-width: 2px;
-	}
 	@media (max-width: 700px) {
 		.react-metrics,
 		.react-metrics:not(.advanced) {

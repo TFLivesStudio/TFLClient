@@ -163,20 +163,6 @@
 	font-size: var(--text-small);
 	margin-top: 12px;
 }
-html[data-visual='pixel'] .hero {
-	border-width: 1px;
-	box-shadow: 0 4px 0 #0008;
-}
-html[data-visual='pixel'] .hero-name {
-	font-family: 'Monocraft', monospace;
-	font-size: clamp(1.8rem, 3.2vw, 3.3rem);
-	line-height: 1.35;
-	letter-spacing: -0.04em;
-}
-html[data-visual='pixel'] .character-stage {
-	border-radius: 0;
-	transform: perspective(200px) rotateX(50deg) rotateZ(10deg);
-}
 @media (max-width: 850px) {
 	.hero {
 		padding: 12px;

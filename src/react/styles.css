@@ -88,16 +88,6 @@ html[data-living-background] .app-body {
 }
 
 @supports (backdrop-filter: blur(4px)) {
-	html:not([data-no-blur], [data-quality='lite'], [data-material='matte'], [data-visual='pixel'])
-		[data-tfl-material='toolbar'] {
-		background-color: color-mix(in srgb, var(--tfl-panel) 87%, transparent);
-		backdrop-filter: blur(10px) saturate(120%);
-	}
-	html[data-quality='experience'][data-material='glass']:not([data-no-blur], [data-visual='pixel'])
-		[data-tfl-material='toolbar'] {
-		background-color: color-mix(in srgb, var(--tfl-panel) 78%, transparent);
-		backdrop-filter: blur(16px) saturate(135%);
-	}
 }
 
 .tfl-workspace-actions {
@@ -448,13 +438,6 @@ html[data-living-background] .app-body {
 
 .context-list button > span {
 	flex: 1;
-}
-
-html[data-visual='pixel'] [data-tfl-material] {
-	border-radius: 0;
-	box-shadow:
-		inset 0 1px 0 var(--tfl-inner-light),
-		0 2px 0 var(--pixel-shadow, var(--border));
 }
 
 @media (max-width: 980px) {

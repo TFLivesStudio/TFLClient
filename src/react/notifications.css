@@ -43,7 +43,6 @@
 .activity-workspace .progress-fill.indeterminate { width:40%;min-width:20px; }
 .app-shell .main-content[hidden] { display:none!important; }
 @media(max-width:900px) { .activity-columns { grid-template-columns:minmax(0,1fr); } }
-html[data-visual="pixel"] .activity-workspace :is(.activity-section,.activity-notice,.activity-server,.activity-empty,.progress-card,.update-badge) { border-radius:0;box-shadow:inset 0 1px 0 color-mix(in srgb,var(--text-primary) 8%,transparent),inset 0 -2px 0 color-mix(in srgb,var(--border) 70%,transparent); }
 
 /* Active jobs occupy the first, independently scrollable region; scrolling
  the history never pushes in-progress downloads out of view. */
@@ -76,4 +75,3 @@ html[data-visual="pixel"] .activity-workspace :is(.activity-section,.activity-no
 .notification-drawer .activity-live { max-height:54%; }
 .notification-drawer .activity-live-list .react-download-scope .progress-stack { grid-template-columns:minmax(0,1fr); }
 .notification-drawer .activity-history-list { min-height:0; }
-html[data-visual='pixel'] .app-shell .notification-drawer { border-radius:0;box-shadow:inset 0 2px #fff2,0 5px 0 #0004,0 14px 40px #0006; }
