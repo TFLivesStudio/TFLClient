@@ -47,7 +47,7 @@ export class CapeCloth {
    this.filteredYaw+=(speed-this.filteredYaw)*(1-Math.exp(-10*h));
    const angularAcceleration=clamp((this.filteredYaw-this.lastYaw)/h,-70,70);
    this.lastYaw=this.filteredYaw;
-   const lateral=-this.filteredYaw*7.8-angularAcceleration*.48+roll*13;
+   const lateral=-this.filteredYaw*11.8-angularAcceleration*.65+roll*15;
    const lift=clamp((pitch-.19)*45+Math.abs(this.filteredYaw)*1.65,0,30);
    for(let r=1;r<=CAPE_ROWS;r++)for(let col=0;col<=CAPE_COLS;col++){
     const i=(r*stride+col)*3;
