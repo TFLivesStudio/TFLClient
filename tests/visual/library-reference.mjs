@@ -36,6 +36,7 @@ try {
   await cards.first().locator('.instance-open').hover();
   assert.equal((await read()).background,hovered.background,'Both halves share card hover');
   await page.mouse.move(1,1);
+  assert.equal((await read()).background,normal.background,'Hover clears when pointer leaves');
   await page.setViewportSize({width:840,height:600});
   assert.equal(Math.round((await cards.first().boundingBox()).height),60);
   assert.ok(await library.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'No horizontal overflow in compact window');

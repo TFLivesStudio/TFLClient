@@ -71,11 +71,11 @@ html .app-shell .compact-library.library-view .library-items.compact-items:not(.
  background:var(--library-card)!important;box-shadow:inset 0 0 0 1px #ffffff0d;
  overflow:hidden;transition:none!important;
 }
-html .app-shell .compact-library .library-items.compact-items .vr-library-row:is(:hover,:focus-within) {
+html .app-shell .compact-library.library-view .library-items.compact-items:not(.grid) .vr-library-row:is(:hover,:has(:focus-visible)) {
  background:var(--library-hover)!important;
  border-color:var(--library-focus)!important;
 }
-html .app-shell .compact-library .library-items.compact-items .vr-library-row:has(button:active){
+html .app-shell .compact-library.library-view .library-items.compact-items:not(.grid) .vr-library-row:has(button:active){
  background:var(--library-press)!important;
 }
 html .app-shell .compact-library .library-items.compact-items .instance-open{
@@ -135,15 +135,15 @@ html[data-visual="pixel"] :is(#root,body) .app-shell .main-content:has(>.compact
  border-radius:0!important;clip-path:var(--pixel-cut);border-color:var(--pixel-neutral-edge)!important;
 }
 html[data-visual="pixel"] :is(#root,body) .app-shell .compact-library .library-items.compact-items:not(.grid) .vr-library-row{
- border:1px solid transparent!important;border-image:none!important;
+ border:0!important;border-image:none!important;
  border-radius:0!important;clip-path:var(--pixel-cut)!important;box-shadow:none!important;
 }
 html[data-visual="pixel"] :is(#root,body) .app-shell .compact-library .vr-library-row::after{
- content:"";position:absolute;inset:-1px;z-index:3;pointer-events:none;
+ content:"";position:absolute;inset:0;z-index:3;pointer-events:none;
  border:1px solid transparent;border-image:var(--pixel-frame) 6 / 6px / 0 stretch;
  clip-path:var(--pixel-cut);
 }
-html[data-visual="pixel"] :is(#root,body) .app-shell .compact-library .vr-library-row:is(:hover,:focus-within)::after{
+html[data-visual="pixel"] :is(#root,body) .app-shell .compact-library .vr-library-row:is(:hover,:has(:focus-visible))::after{
  border-image:var(--library-hover-frame,url("/ui/pixel-frame-hover.svg")) 6 / 6px / 0 stretch;
 }
 html[data-visual="pixel"][data-theme="light"] .app-shell .compact-library{--library-hover-frame:url("/ui/pixel-frame-hover-light.svg");}
