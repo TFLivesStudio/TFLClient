@@ -1249,6 +1249,13 @@ html[data-theme='light'] .app-shell {
 	--text-primary: #18253b;
 	--text-secondary: #40526c;
 	--text-muted: #536985;
+	/* Keep semantic text paired with the launcher shell's light surfaces. Addon
+	   themes derive root semantics for their own palettes, but this shell keeps
+	   its approved host palette in light mode. */
+	--color-error: #b42331;
+	--color-error-rgb: 180, 35, 49;
+	--color-success: #16713b;
+	--color-warning: #805500;
 	background: var(--surface-canvas);
 }
 html[data-theme='light'] .app-shell :is(.titlebar, .deck-home, .main-content:has(.deck-home)) {
