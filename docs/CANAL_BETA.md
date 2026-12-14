@@ -65,6 +65,8 @@ los del canal estable la reciben cuando es la última estable disponible.
 
 - No hay "volver a la estable" desde una beta: hay que reinstalar la estable a
   mano o esperar una estable más nueva.
-- Los instaladores de Linux (`.rpm`) con versión prerelease no se probaron antes
-  de la primera beta: si el `.rpm` de una beta fallara al empaquetar, el Release
-  beta queda incompleto, pero eso no afecta a nadie del canal estable.
+- El `.rpm` de `v0.15.5-beta.1` no tuvo una validación nativa de instalación ni
+  de metadatos. La ruta coordinada de RC comprueba el RPM antes de publicar,
+  incluida la representación `~` de prerelease que requiere RPM; hasta que
+  Actions complete `v0.16.0-rc.1`, esto describe una compuerta configurada, no un
+  resultado ya observado.

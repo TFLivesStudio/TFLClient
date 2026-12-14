@@ -5,6 +5,11 @@
 // no solo un link de salida. Agregar una entrada nueva cada vez que se
 // corta una versión — 2 a 5 líneas cortas, en criollo, sin jerga de código.
 export const RELEASE_NOTES: Record<string, string[]> = {
+	'0.16.0-rc.1': [
+		'Release Candidate: nueva interfaz con modos Modern y Pixel, ajustes de idioma y más herramientas para administrar instancias y contenido.',
+		'CurseForge se suma al catálogo; la exportación y la instalación de servidores verifican mejor los archivos y sus dependencias.',
+		'Es una versión de prueba: faltan validar perfiles completos y algunos motores; macOS sigue con firma ad-hoc, sin notarización.'
+	],
 	'0.15.5-beta.1': [
 		'El visor de capturas en tamaño completo ahora cubre toda la ventana, también con la barra lateral de instancias desplegada.',
 		'La carpeta de datos del perfil pasa a llamarse TFLClient. Tus instancias y ajustes se migran solos, sin pasos manuales.',

@@ -212,8 +212,13 @@ solo al terminar estas pruebas:
 gh release edit v0.15.4 -R TFLivesStudio/TFLClient --draft=false --latest --verify-tag
 ```
 
-Las betas conservan su flujo automático. Una prerelease puede aparecer antes de
-que todas sus plataformas hayan terminado.
+Las betas históricas conservan su flujo automático. Para tags `-rc.*`, la matriz
+construye y valida las tres plataformas sin publicar desde cada runner. Después,
+un único job de coordinación verifica los paquetes y firmas, genera `latest.json`,
+ejecuta el smoke nativo del updater, crea la prerelease como borrador y la hace
+visible solo al superar todas las compuertas. Si falla, no se promociona y el
+borrador (si ya se creó) permanece oculto. Las versiones estables conservan su
+flujo actual: quedan en borrador hasta una promoción manual.
 
 ## 8. Verificar la publicación y la web
 

@@ -136,10 +136,10 @@ jobs:
           if-no-files-found: warn
 
       - name: Build native updater probe
-        if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')
+        if: startsWith(github.ref, 'refs/tags/v') && (!contains(github.ref_name, '-') || contains(github.ref_name, '-rc.'))
         run: cargo build --locked -p tflclient --example updater_smoke
       - name: Upload native updater probe
-        if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')
+        if: startsWith(github.ref, 'refs/tags/v') && (!contains(github.ref_name, '-') || contains(github.ref_name, '-rc.'))
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: native-updater-probe
@@ -208,7 +208,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [windows-latest, macos-latest]
+        platform: [windows-latest, macos-15]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:

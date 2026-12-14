@@ -6023,7 +6023,7 @@ dependencies = [
 
 [[package]]
 name = "tflclient"
-version = "0.15.5-beta.1"
+version = "0.16.0-rc.1"
 dependencies = [
  "ablage",
  "aqua",

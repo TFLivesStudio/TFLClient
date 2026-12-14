@@ -54,7 +54,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: macos-latest
+          - platform: macos-15
             args: ''
           - platform: ubuntu-22.04
             args: ''
@@ -96,7 +96,11 @@ jobs:
             file \
             libssl-dev \
             libxdo-dev \
-            xdg-utils
+            xdg-utils \
+            xvfb \
+            xauth \
+            xdotool \
+            cpio
 
       # Rust exacto de rust-toolchain.toml (igual que el job de calidad) + cache.
       - name: Instalar Rust (versión fijada) y cache
@@ -110,12 +114,15 @@ jobs:
       - name: Instalar dependencias del frontend
         run: bun install --frozen-lockfile
 
+      - name: Bundle engine icons
+        run: bun scripts/fetch-engine-icons.mjs
+
       # Para las betas, publica docs/releases/<tag>.md cuando existe. El job
       # stable-draft prepara las notas de una estable después de toda la matriz.
       # Conserva las notas breves
       # in-app como alternativa compatible. Guía: docs/maintainers/release-notes.md.
       - name: Generar notas del Release (Markdown revisado o notas in-app)
-        if: startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-')
+        if: startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-') && !contains(github.ref_name, '-rc.')
         id: notes
         shell: bash
         run: |
@@ -136,7 +143,7 @@ jobs:
       # secrets, no exporta nada y el build macOS queda exactamente como hoy.
       # Ver "macOS: firma y notarización" en docs/RELEASE_SECURITY.md.
       - name: Configurar firma de macOS (solo si hay credenciales)
-        if: matrix.platform == 'macos-latest'
+        if: matrix.platform == 'macos-15'
         shell: bash
         env:
           IN_APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
@@ -177,29 +184,39 @@ jobs:
           # de la org) — no puede crear Releases. RELEASE_TOKEN es un PAT
           # propio (scope Contents:RW, solo este repo) guardado como secret
           # justo para esto.
-          GITHUB_TOKEN: ${{ startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-') && secrets.RELEASE_TOKEN || '' }}
+          GITHUB_TOKEN: ${{ startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-') && !contains(github.ref_name, '-rc.') && secrets.RELEASE_TOKEN || '' }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          # Las betas se publican como antes. Un tag estable construye y firma
-          # una sola vez; stable-draft reúne los paquetes verificados.
-          tagName: ${{ startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-') && github.ref_name || '' }}
-          releaseName: ${{ startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-') && format('TFL Client {0}', github.ref_name) || '' }}
+          # Ordinary betas keep the existing route. RC and stable packages
+          # are staged, validated and coordinated after the complete matrix.
+          tagName: ${{ startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-') && !contains(github.ref_name, '-rc.') && github.ref_name || '' }}
+          releaseName: ${{ startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-') && !contains(github.ref_name, '-rc.') && format('TFL Client {0}', github.ref_name) || '' }}
           # Un tag con guion (v0.11.0-beta.1) es una BETA: se publica como
           # prerelease, que GitHub NO cuenta como "latest". Eso es lo que evita
           # que quien no activó las betas en Ajustes la reciba (el updater estable
           # lee releases/latest/download/latest.json). Ver docs/CANAL_BETA.md.
           releaseBody: ${{ steps.notes.outputs.body || '' }}
           releaseDraft: false
-          prerelease: ${{ contains(github.ref_name, '-') }}
+          prerelease: ${{ contains(github.ref_name, '-') && !contains(github.ref_name, '-rc.') }}
           includeUpdaterJson: true
           args: --config src-tauri/tauri.mcp.conf.json ${{ matrix.args }}
+
+      - name: Verify local frontend assets in the release bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s build/index.html
+          test -s build/fonts/inter-400.woff2
+          test -s build/fonts/Monocraft.ttf
+          test -s build/flags/es.svg
+          test -s build/ui/pixel-frame-dark.svg
 
       # Cinturón y tirantes: si por lo que sea el Release de una beta no quedó
       # marcado como prerelease, las actualizaciones estables se la ofrecerían a
       # todos. Este paso lo fuerza (y no toca los releases estables).
       - name: Asegurar que las betas sean prerelease
-        if: startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-')
+        if: startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-') && !contains(github.ref_name, '-rc.')
         shell: bash
         run: gh release edit "$REF_NAME" --prerelease -R "$REPO"
         env:
@@ -214,11 +231,11 @@ jobs:
         # copia usa siempre el mismo nombre, así el link de "descarga
         # directa" nunca hay que tocarlo a mano. Solo corre en release
         # real (tag), no en workflow_dispatch de prueba.
-        if: startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-')
+        if: startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-') && !contains(github.ref_name, '-rc.')
         shell: bash
         run: |
           set -e
-          if [ "$PLATFORM" = "macos-latest" ]; then
+          if [ "$PLATFORM" = "macos-15" ]; then
             cp "$(find target/release/bundle/dmg -name '*.dmg' | head -1)" TFLClient-macOS.dmg
             gh release upload "$REF_NAME" TFLClient-macOS.dmg --clobber -R "$REPO"
           elif [ "$PLATFORM" = "windows-latest" ]; then
@@ -240,7 +257,7 @@ jobs:
           REPO: ${{ github.repository }}
 
       - name: Subir instaladores como artifact
-        if: ${{ !startsWith(github.ref, 'refs/tags/v') || contains(github.ref_name, '-') }}
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') || (contains(github.ref_name, '-') && !contains(github.ref_name, '-rc.')) }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: tflclient-${{ matrix.platform }}
@@ -255,7 +272,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Verify Windows installer in an isolated directory
-        if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-') && runner.os == 'Windows'
+        if: startsWith(github.ref, 'refs/tags/v') && (!contains(github.ref_name, '-') || contains(github.ref_name, '-rc.')) && runner.os == 'Windows'
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -265,72 +282,164 @@ jobs:
           $install = Start-Process -FilePath $files[0].FullName -ArgumentList "/S /D=$destination" -WindowStyle Hidden -PassThru -Wait
           if ($install.ExitCode -ne 0) { throw "NSIS exited with $($install.ExitCode)" }
           $installed = Get-Item (Join-Path $destination 'tflclient.exe')
+          if (-not (Get-ChildItem -Path $destination -Recurse -File | Where-Object { $_.Name -match '^tflclient-mcp(?:-.+)?\.exe$' })) { throw 'Packaged MCP helper is missing' }
+          if (-not (Get-ChildItem -Path $destination -Recurse -Directory -Filter 'mcp-licenses')) { throw 'Packaged MCP licenses are missing' }
           $installed | Format-List Name, Length, VersionInfo
           $expected = $env:GITHUB_REF_NAME.TrimStart('v')
           if ($installed.VersionInfo.ProductVersion -ne $expected) {
             throw "Installed product version differs from $expected"
           }
           Get-AuthenticodeSignature -FilePath $files[0].FullName | Format-List Status, StatusMessage
+          $profile = Join-Path $env:RUNNER_TEMP 'tfl-rc-profile'
+          New-Item -ItemType Directory -Path $profile -Force | Out-Null
+          Set-Content -Path (Join-Path $profile 'TEST_PROFILE') -Value 'isolated'
+          $env:TFL_DATA_DIR = $profile
+          $process = Start-Process -FilePath $installed.FullName -PassThru
+          try {
+            $deadline = (Get-Date).AddSeconds(45)
+            do {
+              Start-Sleep -Milliseconds 500
+              $process.Refresh()
+              if ($process.HasExited) { throw "Launcher exited with $($process.ExitCode)" }
+            } while (($process.MainWindowHandle -eq 0 -or $process.MainWindowTitle -notmatch '^TFL Client') -and (Get-Date) -lt $deadline)
+            if ($process.MainWindowHandle -eq 0 -or $process.MainWindowTitle -notmatch '^TFL Client') { throw 'Launcher window did not open (WebView2 native smoke)' }
+            if (-not (Get-Process -Name msedgewebview2 -ErrorAction SilentlyContinue)) { throw 'WebView2 runtime process was not observed' }
+            $process.CloseMainWindow() | Out-Null
+            if (-not $process.WaitForExit(15000)) { Stop-Process -Id $process.Id -Force; throw 'Launcher did not close cleanly' }
+          } finally {
+            if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force }
+          }
 
       - name: Verify macOS disk image and app code signature
-        if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-') && runner.os == 'macOS'
+        if: startsWith(github.ref, 'refs/tags/v') && (!contains(github.ref_name, '-') || contains(github.ref_name, '-rc.')) && runner.os == 'macOS'
         shell: bash
         run: |
           set -euo pipefail
+          test "$(uname -m)" = arm64
           images=(target/release/bundle/dmg/*.dmg)
           test "${#images[@]}" -eq 1 && test -s "${images[0]}"
           mount="$RUNNER_TEMP/tfl-dmg-smoke"
+          mkdir -p "$mount"
           hdiutil attach -readonly -nobrowse -mountpoint "$mount" "${images[0]}"
           trap 'hdiutil detach "$mount"' EXIT
           apps=("$mount"/*.app)
           test "${#apps[@]}" -eq 1 && test -d "${apps[0]}"
           codesign --verify --deep --strict --verbose=2 "${apps[0]}"
           test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "${apps[0]}/Contents/Info.plist")" = "${GITHUB_REF_NAME#v}"
+          archive="$(find target/release/bundle -type f -name '*.app.tar.gz' -print -quit)"
+          test -n "$archive" && test -s "$archive"
+          mkdir "$RUNNER_TEMP/tfl-app-archive"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/tfl-app-archive"
+          archived_app="$(find "$RUNNER_TEMP/tfl-app-archive" -maxdepth 2 -type d -name '*.app' -print -quit)"
+          test -n "$archived_app"
+          find "$archived_app/Contents" -type f \( -name 'tflclient-mcp' -o -name 'tflclient-mcp-*' \) -print -quit | grep -q .
+          find "$archived_app/Contents" -type d -name 'mcp-licenses' -print -quit | grep -q .
+          codesign --verify --deep --strict --verbose=2 "$archived_app"
+          /usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$archived_app/Contents/Info.plist" | grep -Fx "${GITHUB_REF_NAME#v}"
+          profile="$RUNNER_TEMP/tfl-mac-profile"
+          mkdir -p "$profile"
+          touch "$profile/TEST_PROFILE"
+          export TFL_DATA_DIR="$profile"
+          app_name="$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "${apps[0]}/Contents/Info.plist")"
+          "${apps[0]}/Contents/MacOS/$app_name" > "$RUNNER_TEMP/tfl-mac-launcher.log" 2>&1 &
+          launcher=$!
+          trap 'kill "$launcher" 2>/dev/null || true; hdiutil detach "$mount"' EXIT
+          for attempt in {1..45}; do
+            kill -0 "$launcher"
+            if osascript -e 'tell application "System Events" to count windows of application process "tflclient"' 2>/dev/null | grep -Eq '^[1-9][0-9]*$'; then break; fi
+            sleep 1
+          done
+          osascript -e 'tell application "System Events" to count windows of application process "tflclient"' | grep -Eq '^[1-9][0-9]*$'
+          osascript -e 'tell application id "com.tflives.tflclient" to quit'
+          for attempt in {1..15}; do kill -0 "$launcher" 2>/dev/null || break; sleep 1; done
+          if kill -0 "$launcher" 2>/dev/null; then echo 'Launcher did not close'; exit 1; fi
+          wait "$launcher"
 
       - name: Verify Linux packages
-        if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-') && runner.os == 'Linux'
+        if: startsWith(github.ref, 'refs/tags/v') && (!contains(github.ref_name, '-') || contains(github.ref_name, '-rc.')) && runner.os == 'Linux'
         shell: bash
         run: |
           set -euo pipefail
           appimage=("$PWD"/target/release/bundle/appimage/*.AppImage)
           deb=(target/release/bundle/deb/*.deb)
-          rpm=(target/release/bundle/rpm/*.rpm)
+          rpm=("$PWD"/target/release/bundle/rpm/*.rpm)
           version="${GITHUB_REF_NAME#v}"
           test "${#appimage[@]}" -eq 1 && test -s "${appimage[0]}"
           test "${#deb[@]}" -eq 1 && test -s "${deb[0]}"
           test "${#rpm[@]}" -eq 1 && test -s "${rpm[0]}"
           test "$(dpkg-deb --field "${deb[0]}" Version)" = "$version"
           dpkg-deb --contents "${deb[0]}" > "$RUNNER_TEMP/tfl-deb-files.txt"
+          dpkg-deb --field "${deb[0]}" Depends > "$RUNNER_TEMP/tfl-deb-deps.txt"
+          grep -q 'libayatana-appindicator3-1' "$RUNNER_TEMP/tfl-deb-deps.txt"
+          grep -q 'librsvg2-2' "$RUNNER_TEMP/tfl-deb-deps.txt"
+          grep -q 'libxdo3' "$RUNNER_TEMP/tfl-deb-deps.txt"
           grep -E '/usr/bin/tflclient$' "$RUNNER_TEMP/tfl-deb-files.txt"
+          mkdir "$RUNNER_TEMP/tfl-deb-root"
+          dpkg-deb --extract "${deb[0]}" "$RUNNER_TEMP/tfl-deb-root"
+          sudo apt-get install -y "./${deb[0]}"
+          deb_package="$(dpkg-deb --field "${deb[0]}" Package)"
+          dpkg-query -W -f='${Status}' "$deb_package" | grep -Fx 'install ok installed'
           sudo apt-get install -y rpm
-          test "$(rpm -qp --queryformat '%{VERSION}' "${rpm[0]}")" = "$version"
+          rpm_version="$version"
+          if [[ "$rpm_version" == *-* ]]; then rpm_version="${rpm_version/-/~}"; fi
+          test "$(rpm -qp --queryformat '%{VERSION}' "${rpm[0]}")" = "$rpm_version"
           rpm -qpl "${rpm[0]}" > "$RUNNER_TEMP/tfl-rpm-files.txt"
+          rpm -qp --requires "${rpm[0]}" > "$RUNNER_TEMP/tfl-rpm-deps.txt"
+          grep -q 'libayatana-appindicator-gtk3' "$RUNNER_TEMP/tfl-rpm-deps.txt"
+          grep -q 'librsvg2' "$RUNNER_TEMP/tfl-rpm-deps.txt"
+          grep -q 'libxdo' "$RUNNER_TEMP/tfl-rpm-deps.txt"
           grep -Fx '/usr/bin/tflclient' "$RUNNER_TEMP/tfl-rpm-files.txt"
+          mkdir "$RUNNER_TEMP/tfl-rpm-root"
+          (cd "$RUNNER_TEMP/tfl-rpm-root" && rpm2cpio "${rpm[0]}" | cpio -idm --quiet)
           mkdir "$RUNNER_TEMP/tfl-appimage-smoke"
           cd "$RUNNER_TEMP/tfl-appimage-smoke"
           "${appimage[0]}" --appimage-extract > extract.log
           test -x squashfs-root/AppRun
+          find squashfs-root -type f \( -name 'tflclient-mcp' -o -name 'tflclient-mcp-*' \) -print -quit | grep -q .
+          find squashfs-root -type d -name 'mcp-licenses' -print -quit | grep -q .
+          profile="$RUNNER_TEMP/tfl-appimage-smoke/profile"
+          mkdir -p "$profile"
+          touch "$profile/TEST_PROFILE"
+          export TFL_DATA_DIR="$profile"
+          xvfb-run -a bash -c '
+            set -euo pipefail
+            export APPIMAGE_EXTRACT_AND_RUN=1
+            "$1" > "$2/launcher.log" 2>&1 &
+            launcher=$!
+            trap "kill $launcher 2>/dev/null || true" EXIT
+            for attempt in {1..45}; do
+              xdotool search --onlyvisible --name "^TFL Client$" >/dev/null 2>&1 && break
+              kill -0 "$launcher"
+              sleep 1
+            done
+            window="$(xdotool search --onlyvisible --name "^TFL Client$" | head -n 1)"
+            test -n "$window"
+            xdotool windowclose "$window"
+            for attempt in {1..15}; do kill -0 "$launcher" 2>/dev/null || break; sleep 1; done
+            if kill -0 "$launcher" 2>/dev/null; then echo "Launcher did not close after WM_DELETE"; exit 1; fi
+            wait "$launcher"
+          ' _ "${appimage[0]}" "$RUNNER_TEMP/tfl-appimage-smoke"
 
-      - name: Stage signed stable packages
-        if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')
+      - name: Stage signed candidate packages
+        if: startsWith(github.ref, 'refs/tags/v') && (!contains(github.ref_name, '-') || contains(github.ref_name, '-rc.'))
         shell: bash
         run: |
           set -euo pipefail
-          mkdir stable-packages
+          mkdir candidate-packages
           find target/release/bundle -type f \( -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' \
             -o -name '*.app.tar.gz' -o -name '*.dmg' -o -name '*-setup.exe' -o -name '*.sig' \) \
-            -exec sh -c 'cp "$@" stable-packages/' sh '{}' +
-      - name: Upload signed stable packages
-        if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')
+            -exec sh -c 'cp "$@" candidate-packages/' sh '{}' +
+      - name: Upload signed candidate packages
+        if: startsWith(github.ref, 'refs/tags/v') && (!contains(github.ref_name, '-') || contains(github.ref_name, '-rc.'))
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: stable-${{ matrix.platform }}
-          path: stable-packages/
+          name: candidate-${{ matrix.platform }}
+          path: candidate-packages/
           if-no-files-found: error
 
-  stable-draft:
-    name: Verify and stage stable release
-    if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')
+  coordinated-release:
+    name: Verify and stage coordinated release
+    if: startsWith(github.ref, 'refs/tags/v') && (!contains(github.ref_name, '-') || contains(github.ref_name, '-rc.'))
     needs: build
     runs-on: ubuntu-24.04
     environment: release
@@ -341,7 +450,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          pattern: stable-*
+          pattern: candidate-*
           path: stable-matrix
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
@@ -366,7 +475,7 @@ jobs:
           import shutil
           import subprocess
           from pathlib import Path
-          from urllib.parse import quote
+          from urllib.parse import quote, unquote, urlsplit
 
           matrix = Path("stable-matrix")
           assets = Path("release-assets")
@@ -378,7 +487,7 @@ jobs:
           platforms = {}
 
           def unique(platform, pattern):
-              candidates = list((matrix / ("stable-" + platform)).glob(pattern))
+              candidates = list((matrix / ("candidate-" + platform)).glob(pattern))
               if len(candidates) != 1 or candidates[0].stat().st_size == 0:
                   raise ValueError(f"{platform} must contain exactly one nonempty {pattern}")
               return candidates[0]
@@ -390,9 +499,9 @@ jobs:
               shutil.copyfile(source, destination)
 
           windows = unique("windows-latest", "*-setup.exe")
-          macos = unique("macos-latest", "*.app.tar.gz")
+          macos = unique("macos-15", "*.app.tar.gz")
           linux = unique("ubuntu-22.04", "*.AppImage")
-          dmg = unique("macos-latest", "*.dmg")
+          dmg = unique("macos-15", "*.dmg")
           deb = unique("ubuntu-22.04", "*.deb")
           rpm = unique("ubuntu-22.04", "*.rpm")
 
@@ -434,7 +543,25 @@ jobs:
               "pub_date": datetime.datetime.now(datetime.timezone.utc).isoformat(),
               "platforms": platforms,
           }
+          expected_platforms = {
+              "windows-x86_64", "windows-x86_64-nsis", "darwin-aarch64", "darwin-aarch64-app",
+              "linux-x86_64", "linux-x86_64-appimage", "linux-x86_64-deb", "linux-x86_64-rpm",
+          }
+          if set(platforms) != expected_platforms:
+              raise ValueError(f"Incomplete updater platforms: {sorted(platforms)}")
+          for name, entry in platforms.items():
+              url = entry["url"]
+              parsed = urlsplit(url)
+              if parsed.scheme != "https" or parsed.netloc != "github.com" or not parsed.path.startswith(f"/{repository}/releases/download/{tag}/"):
+                  raise ValueError(f"Unexpected updater URL for {name}: {url}")
+              if unquote(Path(parsed.path).name) not in {entry.name for entry in assets.iterdir()}:
+                  raise ValueError(f"Updater URL points to an unstaged asset for {name}: {url}")
+              if not entry.get("signature"):
+                  raise ValueError(f"Missing updater signature for {name}")
           Path("release-assets/latest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+          parsed_manifest = json.loads(Path("release-assets/latest.json").read_text(encoding="utf-8"))
+          if parsed_manifest["version"] != tag.removeprefix("v") or not parsed_manifest["notes"].strip():
+              raise ValueError("Updater manifest version/notes validation failed")
           PY
           (cd release-assets && sha256sum -- * > SHA256SUMS)
       - name: Upgrade a published AppImage with the native Tauri updater
@@ -458,6 +585,7 @@ jobs:
             "$baseline_url" -o "$SMOKE_ROOT/mirror/baseline.AppImage"
           cp "$SMOKE_ROOT/mirror/baseline.AppImage" "$SMOKE_ROOT/profile/installed.AppImage"
           chmod +x "$SMOKE_ROOT/profile/installed.AppImage"
+          printf 'preserve-this-profile-data\n' > "$SMOKE_ROOT/profile/user-data-sentinel"
           xvfb-run -a python3 -u - <<'PY' | tee release-evidence/updater.txt
           from functools import partial
           from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -508,10 +636,13 @@ jobs:
               try:
                   probe("verify", current, "baseline.AppImage", "0.0.0")
                   baseline = digest(installed)
+                  sentinel = digest(profile / "user-data-sentinel")
                   probe("reject", candidate, "tampered.AppImage", current["version"])
                   assert digest(installed) == baseline, "Failed update touched the previous installation"
+                  assert digest(profile / "user-data-sentinel") == sentinel, "Rejected update changed profile data"
                   probe("install", candidate, "candidate.AppImage", current["version"])
                   assert digest(installed) == digest(assets / asset), "Installed bytes differ from the candidate"
+                  assert digest(profile / "user-data-sentinel") == sentinel, "Successful update changed profile data"
                   print(f"Installed SHA-256: {digest(installed)}")
               finally:
                   server.shutdown()
@@ -547,10 +678,10 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: stable-updater-evidence
+          name: release-updater-evidence
           path: release-evidence/
           if-no-files-found: warn
-      - name: Upload and verify the draft without publishing
+      - name: Upload and verify draft; publish RC after all gates
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
@@ -563,12 +694,18 @@ jobs:
           }
           id="$(release_id)"
           if [[ -z "$id" ]]; then
-            gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
+            release_flags=()
+            if [[ "$GITHUB_REF_NAME" == *-rc.* ]]; then release_flags+=(--prerelease); fi
+            gh release create "$GITHUB_REF_NAME" --draft --verify-tag "${release_flags[@]}" \
               --title "TFL Client $GITHUB_REF_NAME" --notes-file release-notes.md -R "$REPO"
             id="$(release_id)"
           fi
           [[ "$id" =~ ^[0-9]+$ ]]
           test "$(gh api "repos/$REPO/releases/$id" --jq '.draft')" = true
+          if [[ "$GITHUB_REF_NAME" == *-rc.* ]]; then
+            gh api --method PATCH "repos/$REPO/releases/$id" -F prerelease=true >/dev/null
+            test "$(gh api "repos/$REPO/releases/$id" --jq '.prerelease')" = true
+          fi
           gh release upload "$GITHUB_REF_NAME" release-assets/* --clobber -R "$REPO"
           test "$(gh api "repos/$REPO/releases/$id" --jq '.draft')" = true
           gh api "repos/$REPO/releases/$id/assets?per_page=100" > draft-assets.json
@@ -586,7 +723,24 @@ jobs:
           if expected != uploaded:
               raise ValueError("Draft assets differ from the verified packages")
           PY
-          {
-            echo "Stable draft staged and verified against the GitHub asset digests."
-            echo "Linux signed upgrade and tamper rejection passed. Review the remaining acceptance evidence before promotion."
-          } >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$GITHUB_REF_NAME" == *-rc.* ]]; then
+            stable_before="$(gh api "repos/$REPO/releases/latest" --jq '.tag_name')"
+            restore_draft() {
+              gh release edit "$GITHUB_REF_NAME" --prerelease --draft -R "$REPO"
+            }
+            if ! gh release edit "$GITHUB_REF_NAME" --prerelease --draft=false --latest=false -R "$REPO"; then
+              restore_draft || echo 'Warning: could not restore RC draft after a failed publish request.' >&2
+              exit 1
+            fi
+            draft_state="$(gh api "repos/$REPO/releases/$id" --jq '.draft' || true)"
+            prerelease_state="$(gh api "repos/$REPO/releases/$id" --jq '.prerelease' || true)"
+            stable_after="$(gh api "repos/$REPO/releases/latest" --jq '.tag_name' || true)"
+            if [[ "$draft_state" != false || "$prerelease_state" != true || "$stable_before" != "$stable_after" ]]; then
+              restore_draft
+              echo 'RC promotion state failed verification; release returned to draft.' >&2
+              exit 1
+            fi
+            echo "RC is published as prerelease after all gates; latest stable remains $stable_after." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Stable draft staged and verified; promotion remains a separate owner action." >> "$GITHUB_STEP_SUMMARY"
+          fi
