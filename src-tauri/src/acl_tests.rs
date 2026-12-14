@@ -261,8 +261,8 @@ fn read_all_ts(dir: &Path, out: &mut String) {
 /// (`invoke('x')`) como a través de funciones de `src/lib/api`.
 fn commands_used_by_log_window() -> Vec<String> {
     let src = repo_root().join("src");
-    let component = find_file(&src, "InstanceLogWindow.svelte")
-        .expect("no se encontró InstanceLogWindow.svelte");
+    let component =
+        find_file(&src, "InstanceLogWindow.tsx").expect("no se encontró InstanceLogWindow.tsx");
     let text = std::fs::read_to_string(component).unwrap();
 
     let mut commands = Vec::new();
@@ -318,12 +318,12 @@ fn log_window_capability_covers_exactly_what_its_screen_uses() {
 
     let used = commands_used_by_log_window();
     assert!(
-        used.len() >= 5,
-        "el escáner de InstanceLogWindow.svelte encontró muy pocos comandos: {used:?}"
+        used.len() >= 6,
+        "el escáner de InstanceLogWindow.tsx encontró muy pocos comandos: {used:?}"
     );
     assert_eq!(
         used, granted,
-        "InstanceLogWindow.svelte usa comandos distintos a los de capabilities/log-window.json \
+        "InstanceLogWindow.tsx usa comandos distintos a los de capabilities/log-window.json \
          (y a LOG_WINDOW_COMMANDS en build.rs): si cambió la pantalla, actualizá ambas listas"
     );
 }

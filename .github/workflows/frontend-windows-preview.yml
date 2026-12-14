@@ -30,10 +30,12 @@ on:
       - src-tauri/src/services/server_process.rs
       - scripts/fetch-engine-icons.mjs
       - src-tauri/src/commands/curseforge.rs
+      - src-tauri/src/commands/curseforge_store.rs
+      - src-tauri/src/acl_tests.rs
       - src-tauri/src/commands/content.rs
       - src-tauri/src/services/content/**
       - src-tauri/src/lib.rs
-      - src-tauri/capabilities/main.json
+      - src-tauri/capabilities/*.json
       - src-tauri/tauri.conf.json
       - .github/workflows/frontend-windows-preview.yml
       - src-tauri/tauri.preview.conf.json
@@ -101,6 +103,33 @@ jobs:
           $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222 --remote-debugging-address=127.0.0.1 --force-prefers-reduced-motion'
           $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $env:RUNNER_TEMP 'tfl-preview-webview-test'
           New-Item -ItemType Directory -Path $env:TFL_DATA_DIR | Out-Null
+          # MainWindowHandle can refer to the single-instance helper (-siw).
+          Add-Type -TypeDefinition @'
+          using System;
+          using System.Runtime.InteropServices;
+          using System.Text;
+          public static class PreviewWindow {
+            private delegate bool Callback(IntPtr hwnd, IntPtr data);
+            [DllImport("user32.dll")] private static extern bool EnumWindows(Callback callback, IntPtr data);
+            [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hwnd);
+            [DllImport("user32.dll")] private static extern bool IsHungAppWindow(IntPtr hwnd);
+            [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint process);
+            [DllImport("user32.dll", CharSet=CharSet.Unicode)] private static extern int GetWindowText(IntPtr hwnd, StringBuilder text, int count);
+            public static bool Ready(uint pid) {
+              bool found = false;
+              EnumWindows((hwnd, data) => {
+                uint owner;
+                GetWindowThreadProcessId(hwnd, out owner);
+                if (owner != pid || !IsWindowVisible(hwnd) || IsHungAppWindow(hwnd)) return true;
+                var title = new StringBuilder(256);
+                GetWindowText(hwnd, title, title.Capacity);
+                found = title.ToString() == "TFL Client Preview" || title.ToString() == "TFL Client";
+                return !found;
+              }, IntPtr.Zero);
+              return found;
+            }
+          }
+          '@
           $app = Start-Process -FilePath './TFLClient-Preview/tflclient.exe' -WorkingDirectory './TFLClient-Preview' -PassThru
           try {
             $deadline = (Get-Date).AddSeconds(60)
@@ -108,10 +137,10 @@ jobs:
               Start-Sleep -Milliseconds 500
               $app.Refresh()
               if ($app.HasExited) { throw "Launcher exited with code $($app.ExitCode)" }
-              if ($app.MainWindowHandle -ne 0 -and $app.Responding) { break }
+              if ([PreviewWindow]::Ready($app.Id) -and $app.Responding) { break }
             } while ((Get-Date) -lt $deadline)
-            if ($app.MainWindowHandle -eq 0 -or !$app.Responding) { throw 'Launcher window did not respond' }
-            Write-Output "Preview process created a responding window: $($app.MainWindowTitle)"
+            if (![PreviewWindow]::Ready($app.Id) -or !$app.Responding) { throw 'Launcher window did not respond' }
+            Write-Output "Preview process created a responding window for the launcher"
             node tests/visual/native-motion.mjs
             if ($LASTEXITCODE -eq 77) {
               Write-Output '::warning::WebView2 CDP unavailable on runner; native animation verification inconclusive. Portable package is available for manual testing.'

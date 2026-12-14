@@ -12,14 +12,16 @@ Rama `feat/frontend-reimagined`, base visual `795c43a`. La comparación inicial 
 
 ## Disponibilidad por motor
 
-| Motor                    | Gestión de contenido                  | Evidencia y límites                                                        |
-| ------------------------ | ------------------------------------- | -------------------------------------------------------------------------- |
-| Vanilla                  | Sin mods ni plugins                   | Arranque aislado del JAR oficial 1.21.1 con Java 21 hasta EULA sin aceptar |
-| Paper                    | Plugins                               | Pendiente de integración nativa en CI                                      |
-| Purpur, DivineMC y Leaf  | Plugins                               | Validación de reglas, falta arranque por motor                             |
-| Folia                    | Plugins con compatibilidad explícita  | Falta prueba real por plugin                                               |
-| Fabric, Forge y NeoForge | Mods de servidor filtrados por loader | Falta instalación y arranque por versión                                   |
-| Mohist y Arclight        | Gestión de mods y plugins bloqueada   | Falta acreditar capacidades por distribución y versión                     |
+| Motor             | Gestión de contenido                  | Evidencia y límites                                                        |
+| ----------------- | ------------------------------------- | -------------------------------------------------------------------------- |
+| Vanilla           | Sin mods ni plugins                   | Arranque aislado del JAR oficial 1.21.1 con Java 21 hasta EULA sin aceptar |
+| Paper             | Plugins                               | Arranque directo 1.21.4 build 232 hasta EULA                               |
+| Purpur            | Plugins                               | Arranque directo 1.21.4 build 2416 hasta EULA                              |
+| DivineMC y Leaf   | Plugins                               | Validación de reglas, falta arranque por motor                             |
+| Folia             | Plugins con compatibilidad explícita  | Falta prueba real por plugin                                               |
+| Fabric            | Mods de servidor                      | Arranque directo 1.21.1 hasta EULA                                         |
+| Forge y NeoForge  | Mods de servidor filtrados por loader | Falta instalación y arranque por versión                                   |
+| Mohist y Arclight | Gestión de mods y plugins bloqueada   | Falta acreditar capacidades por distribución y versión                     |
 
 Vanilla se ejecutó directamente fuera del launcher. El JAR de 51 627 615 bytes coincidió con el SHA-1 oficial `59353fb40c36d304f2035d51e7d6e6baa98dc05c`. La parada por EULA delimita la prueba.
 
@@ -28,6 +30,10 @@ Vanilla se ejecutó directamente fuera del launcher. El JAR de 51 627 615 bytes 
 Se consultaron el catálogo y el plan latest de MCJars para Fabric, Forge, NeoForge, Arclight, Leaf y DivineMC 1.21.1, Mohist 1.20.2 y Folia 26.3. En los ocho casos coincidieron tipo, versión, UUID del catálogo y tamaño descargado. Se verificaron CRC y Main-Class, también en el JAR interno de los ZIP de Forge y NeoForge. Estas comprobaciones se hicieron fuera del launcher. Los ocho planes solo incluían tamaño junto a la ruta y URL.
 
 Folia coincidió con el SHA-256 del objeto Paper. El JAR de Fabric coincidió byte por byte con la descarga oficial por SHA-256. Con Java 21 cargó Fabric Loader 0.20.1 y llegó al aviso de EULA sin aceptarla. No se ejecutaron los otros seis JAR de MCJars. Se añadió verificación del SHA-1 de Mojang y del SHA-256 de objetos Paper, además de restricciones en redirecciones de servidores directos. El primer Clippy detectó incompatibilidad de LowerHex con los resultados de digest. Se corrigió mediante hex::encode.
+
+Se comprobaron también Paper y Purpur en directorios aislados con Java 21 y EULA desactivada. Se comprobó SHA-256 en Paper y MD5 en Purpur. El MD5 de Purpur solo sirve como control básico de corrupción.
+
+En la segunda ejecución, la prueba de permisos del log intentó abrir el componente Svelte eliminado. Ahora inspecciona InstanceLogWindow.tsx y exige al menos seis comandos, manteniendo la igualdad exacta con los permisos concedidos. La prueba aislada pasó. También pasaron las seis suites de regresión en Chromium y las pruebas Rust del exportador, incluida la reapertura del ZIP y la limpieza tras un fallo de sustitución.
 
 ## Validación antes del envío
 
