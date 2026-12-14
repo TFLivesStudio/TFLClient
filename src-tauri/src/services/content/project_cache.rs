@@ -83,6 +83,7 @@ mod tests {
 
     fn sample(id: &str) -> ContentProjectDetail {
         ContentProjectDetail {
+            server_supported: false,
             project_id: id.to_string(),
             title: "T".to_string(),
             icon_url: None,

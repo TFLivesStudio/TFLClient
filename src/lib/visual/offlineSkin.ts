@@ -79,26 +79,54 @@ export function fallbackSkin(name: string): PlayerSkin {
 	return result;
 }
 const profiles = new Map<string, { expires: number; request: Promise<MojangProfile> }>();
-const resolvedProfiles = new Map<string,MojangProfile>();
-const decodedTextures = new Map<string,HTMLImageElement>();
-export function characterTexture(url:string):HTMLImageElement {
- const cached=decodedTextures.get(url);if(cached)return cached;
- const image=new Image();
- if(/^https?:\/\//i.test(url))image.crossOrigin='anonymous';
- image.addEventListener('error',()=>{if(decodedTextures.get(url)===image)decodedTextures.delete(url);},{once:true});
- image.src=url;
- if(decodedTextures.size>=24)decodedTextures.delete(decodedTextures.keys().next().value!);
- decodedTextures.set(url,image);return image;
+const resolvedProfiles = new Map<string, MojangProfile>();
+const decodedTextures = new Map<string, HTMLImageElement>();
+export function characterTexture(url: string): HTMLImageElement {
+	const cached = decodedTextures.get(url);
+	if (cached) return cached;
+	const image = new Image();
+	if (/^https?:\/\//i.test(url)) image.crossOrigin = 'anonymous';
+	image.addEventListener(
+		'error',
+		() => {
+			if (decodedTextures.get(url) === image) decodedTextures.delete(url);
+		},
+		{ once: true }
+	);
+	image.src = url;
+	if (decodedTextures.size >= 24) decodedTextures.delete(decodedTextures.keys().next().value!);
+	decodedTextures.set(url, image);
+	return image;
 }
-export function peekCharacterProfile(uuid:string) { return resolvedProfiles.get(uuid) ?? null; }
-export function localCharacterProfile(username:string):MojangProfile {
- const skin=fallbackSkin(username);
- return {skins:[{id:'local',state:'ACTIVE',variant:skin.model==='slim'?'SLIM':'CLASSIC',url:skin.url}],capes:[]} as MojangProfile;
+export function peekCharacterProfile(uuid: string) {
+	return resolvedProfiles.get(uuid) ?? null;
 }
-export function prefetchCharacter(username:string,uuid:string) {
- void characterProfile(username,uuid).then(profile=>{
-  for(const texture of [...profile.skins,...profile.capes]) if(texture.state==='ACTIVE'&&texture.url){const image=characterTexture(texture.url);void image.decode().catch(()=>{decodedTextures.delete(texture.url);});}
- }).catch(()=>{});
+export function localCharacterProfile(username: string): MojangProfile {
+	const skin = fallbackSkin(username);
+	return {
+		skins: [
+			{
+				id: 'local',
+				state: 'ACTIVE',
+				variant: skin.model === 'slim' ? 'SLIM' : 'CLASSIC',
+				url: skin.url
+			}
+		],
+		capes: []
+	} as MojangProfile;
+}
+export function prefetchCharacter(username: string, uuid: string) {
+	void characterProfile(username, uuid)
+		.then((profile) => {
+			for (const texture of [...profile.skins, ...profile.capes])
+				if (texture.state === 'ACTIVE' && texture.url) {
+					const image = characterTexture(texture.url);
+					void image.decode().catch(() => {
+						decodedTextures.delete(texture.url);
+					});
+				}
+		})
+		.catch(() => {});
 }
 
 export function invalidateCharacter(uuid: string) {
@@ -134,7 +162,15 @@ export function characterProfile(username: string, uuid: string): Promise<Mojang
 		});
 	if (profiles.size >= 12) profiles.delete(profiles.keys().next().value!);
 	profiles.set(uuid, { request, expires: Date.now() + 60_000 });
-	void request.then(profile=>{if(profiles.get(uuid)?.request===request){if(resolvedProfiles.size>=12)resolvedProfiles.delete(resolvedProfiles.keys().next().value!);resolvedProfiles.set(uuid,profile);}}).catch(()=>{});
+	void request
+		.then((profile) => {
+			if (profiles.get(uuid)?.request === request) {
+				if (resolvedProfiles.size >= 12)
+					resolvedProfiles.delete(resolvedProfiles.keys().next().value!);
+				resolvedProfiles.set(uuid, profile);
+			}
+		})
+		.catch(() => {});
 	return request;
 }
 export async function resolveOfflineSkin(

@@ -15,18 +15,20 @@ let initialized = false;
 export function initDragDropListener() {
 	if (initialized) return;
 	initialized = true;
-	void getCurrentWebview().onDragDropEvent((event) => {
-		const { type } = event.payload;
-		if (type === 'enter' || type === 'over') {
-			dragDropStore.setState({ over: true });
-			return;
-		}
-		dragDropStore.setState({ over: false });
-		if (type !== 'drop') return;
-		const mrpack = event.payload.paths.find((p) => p.toLowerCase().endsWith('.mrpack'));
-		if (mrpack) openMrpackDrop(mrpack);
-	}).catch((error) => {
-		initialized = false;
-		console.error('[DragDrop] Native listener failed', error);
-	});
+	void getCurrentWebview()
+		.onDragDropEvent((event) => {
+			const { type } = event.payload;
+			if (type === 'enter' || type === 'over') {
+				dragDropStore.setState({ over: true });
+				return;
+			}
+			dragDropStore.setState({ over: false });
+			if (type !== 'drop') return;
+			const mrpack = event.payload.paths.find((p) => p.toLowerCase().endsWith('.mrpack'));
+			if (mrpack) openMrpackDrop(mrpack);
+		})
+		.catch((error) => {
+			initialized = false;
+			console.error('[DragDrop] Native listener failed', error);
+		});
 }

@@ -118,11 +118,17 @@ pub async fn launch_server(instance_name: String) -> Result<(), String> {
 
     info!("Lanzando servidor \"{instance_name}\" ({server_type:?}, Java {java_major})");
 
-    let mut command=tokio::process::Command::new(&java_path);
-    command.arg(format!("-Xms{min_mem}M")).arg(format!("-Xmx{max_mem}M"));
-    if let Some(args)=forge_args(&instance_dir,server_type)? { command.arg(format!("@{}",args.to_string_lossy())); }
-    else {command.arg("-jar").arg(&jar_path);}
-    let mut child = command.arg("nogui")
+    let mut command = tokio::process::Command::new(&java_path);
+    command
+        .arg(format!("-Xms{min_mem}M"))
+        .arg(format!("-Xmx{max_mem}M"));
+    if let Some(args) = forge_args(&instance_dir, server_type)? {
+        command.arg(format!("@{}", args.to_string_lossy()));
+    } else {
+        command.arg("-jar").arg(&jar_path);
+    }
+    let mut child = command
+        .arg("nogui")
         .current_dir(&instance_dir)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -268,15 +274,37 @@ pub async fn stop_server(instance_name: String) -> Result<(), String> {
     Ok(())
 }
 
-fn forge_args(root:&std::path::Path,kind:instance_manager::ServerType)->Result<Option<std::path::PathBuf>,String>{
- use instance_manager::ServerType;
- let base=match kind{ServerType::Forge=>root.join("libraries/net/minecraftforge/forge"),ServerType::Neoforge=>root.join("libraries/net/neoforged/neoforge"),_=>return Ok(None)};
- let file=if cfg!(windows){"win_args.txt"}else{"unix_args.txt"};
- if !base.exists(){return Ok(None);}
- let mut found=Vec::new();
- for entry in std::fs::read_dir(base).map_err(|e|e.to_string())?{
-  let entry=entry.map_err(|e|e.to_string())?;
-  if entry.file_type().map_err(|e|e.to_string())?.is_dir(){let path=entry.path().join(file);if path.is_file(){found.push(path);}}
- }
- match found.len(){0=>Ok(None),1=>Ok(found.pop()),_=>Err("Hay varias versiones de argumentos del loader; revisa la instalación".into())}
+fn forge_args(
+    root: &std::path::Path,
+    kind: instance_manager::ServerType,
+) -> Result<Option<std::path::PathBuf>, String> {
+    use instance_manager::ServerType;
+    let base = match kind {
+        ServerType::Forge => root.join("libraries/net/minecraftforge/forge"),
+        ServerType::Neoforge => root.join("libraries/net/neoforged/neoforge"),
+        _ => return Ok(None),
+    };
+    let file = if cfg!(windows) {
+        "win_args.txt"
+    } else {
+        "unix_args.txt"
+    };
+    if !base.exists() {
+        return Ok(None);
+    }
+    let mut found = Vec::new();
+    for entry in std::fs::read_dir(base).map_err(|e| e.to_string())? {
+        let entry = entry.map_err(|e| e.to_string())?;
+        if entry.file_type().map_err(|e| e.to_string())?.is_dir() {
+            let path = entry.path().join(file);
+            if path.is_file() {
+                found.push(path);
+            }
+        }
+    }
+    match found.len() {
+        0 => Ok(None),
+        1 => Ok(found.pop()),
+        _ => Err("Hay varias versiones de argumentos del loader; revisa la instalación".into()),
+    }
 }

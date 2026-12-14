@@ -1,485 +1,515 @@
-.react-settings-host{display:contents}
+.react-settings-host {
+	display: contents;
+}
 
-	.react-settings-host .settings-search {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		padding: 8px;
-		margin-bottom: 10px;
-		border: 1px solid var(--border);
-		border-radius: var(--border-radius-sm);
-		color: var(--text-muted);
-	}
-	.react-settings-host .settings-search input {
-		background: transparent;
-		border: 0;
-		color: var(--text-primary);
-		width: 100%;
-		min-width: 0;
-		font-size: 12px;
-		outline-offset: 4px;
-	}
-	.react-settings-host .settings-page-heading {
-		border-bottom: 1px solid var(--border);
-		padding-bottom: 20px;
-	}
-	.react-settings-host .settings-page-heading h3 {
-		font-size: 22px;
-		margin: 0 0 8px;
-		letter-spacing: -0.03em;
-	}
-	.react-settings-host .settings-page-heading p {
-		color: var(--text-secondary);
-		font-size: 13px;
-		line-height: 1.7;
-		max-width: 66ch;
-		margin: 0;
-	}
+.react-settings-host .settings-search {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 8px;
+	margin-bottom: 10px;
+	border: 1px solid var(--border);
+	border-radius: var(--border-radius-sm);
+	color: var(--text-muted);
+}
+.react-settings-host .settings-search input {
+	background: transparent;
+	border: 0;
+	color: var(--text-primary);
+	width: 100%;
+	min-width: 0;
+	font-size: 12px;
+	outline-offset: 4px;
+}
+.react-settings-host .settings-page-heading {
+	border-bottom: 1px solid var(--border);
+	padding-bottom: 20px;
+}
+.react-settings-host .settings-page-heading h3 {
+	font-size: 22px;
+	margin: 0 0 8px;
+	letter-spacing: -0.03em;
+}
+.react-settings-host .settings-page-heading p {
+	color: var(--text-secondary);
+	font-size: 13px;
+	line-height: 1.7;
+	max-width: 66ch;
+	margin: 0;
+}
 
-	.react-settings-host .overlay {
-		position: fixed;
-		inset: 0;
-		background: var(--bg-overlay);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		z-index: 100;
-	}
+.react-settings-host .overlay {
+	position: fixed;
+	inset: 0;
+	background: var(--bg-overlay);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	z-index: 100;
+}
 
-	.react-settings-host .panel {
-		width: min(620px, calc(100vw - 32px));
-		max-height: 80vh;
-		background: var(--bg-card);
-		border: 1px solid var(--border);
-		border-radius: var(--border-radius-lg);
-		padding: 22px;
-		box-shadow: var(--shadow-lg);
-		display: flex;
-		flex-direction: column;
-		gap: 14px;
-	}
+.react-settings-host .panel {
+	width: min(620px, calc(100vw - 32px));
+	max-height: 80vh;
+	background: var(--bg-card);
+	border: 1px solid var(--border);
+	border-radius: var(--border-radius-lg);
+	padding: 22px;
+	box-shadow: var(--shadow-lg);
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+}
 
-	.react-settings-host .panel-header {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-	}
+.react-settings-host .panel-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
 
-	.react-settings-host .panel-header h2 {
-		font-size: var(--text-lg);
-	}
+.react-settings-host .panel-header h2 {
+	font-size: var(--text-lg);
+}
 
-	.react-settings-host .close-btn {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 26px;
-		height: 26px;
-		border-radius: var(--border-radius-sm);
-		border: none;
-		background: transparent;
-		color: var(--text-muted);
-		cursor: pointer;
-	}
+.react-settings-host .close-btn {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 26px;
+	height: 26px;
+	border-radius: var(--border-radius-sm);
+	border: none;
+	background: transparent;
+	color: var(--text-muted);
+	cursor: pointer;
+}
 
-	.react-settings-host .panel-tabs {
-		display: flex;
-		gap: 4px;
-		border-bottom: 1px solid var(--border);
-	}
+.react-settings-host .panel-tabs {
+	display: flex;
+	gap: 4px;
+	border-bottom: 1px solid var(--border);
+}
 
-	.react-settings-host .ptab {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		padding: 6px 4px;
-		margin-right: 18px;
-		background: transparent;
-		border: none;
-		border-bottom: 2px solid transparent;
-		color: var(--text-secondary);
-		font-size: 0.8rem;
-		font-weight: 600;
-		cursor: pointer;
-		transition: color 0.15s;
-	}
+.react-settings-host .ptab {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 6px 4px;
+	margin-right: 18px;
+	background: transparent;
+	border: none;
+	border-bottom: 2px solid transparent;
+	color: var(--text-secondary);
+	font-size: 0.8rem;
+	font-weight: 600;
+	cursor: pointer;
+	transition: color 0.15s;
+}
 
-	.react-settings-host .ptab:hover {
-		color: var(--text-primary);
-	}
+.react-settings-host .ptab:hover {
+	color: var(--text-primary);
+}
 
-	.react-settings-host .ptab.active {
-		color: var(--accent);
-		border-bottom-color: var(--accent);
-	}
+.react-settings-host .ptab.active {
+	color: var(--accent);
+	border-bottom-color: var(--accent);
+}
 
-	.react-settings-host .panel-body {
-		display: flex;
-		flex-direction: column;
-		gap: 18px;
-		overflow-y: auto;
-		overflow-x: hidden;
-		/* Sin este padding lateral, el anillo del swatch de color activo
+.react-settings-host .panel-body {
+	display: flex;
+	flex-direction: column;
+	gap: 18px;
+	overflow-y: auto;
+	overflow-x: hidden;
+	/* Sin este padding lateral, el anillo del swatch de color activo
 		   (box-shadow que sobresale ~6px del círculo) queda pegado al
 		   borde de este contenedor y overflow-y:auto recorta también el
 		   eje horizontal (comportamiento real de la spec: si un eje no es
 		   "visible", el otro se computa como "auto" aunque no se haya
 		   puesto explícito) — se veía cortado/"saliendo" del panel. */
-		padding: 0 4px;
-	}
+	padding: 0 4px;
+}
 
-	.react-settings-host .section-label {
-		display: flex;
-		align-items: center;
-		gap: 5px;
-		font-size: 0.68rem;
-		font-weight: 700;
-		letter-spacing: 0.5px;
-		text-transform: uppercase;
-		color: var(--text-muted);
-		margin-bottom: 8px;
-	}
+.react-settings-host .section-label {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	font-size: 0.68rem;
+	font-weight: 700;
+	letter-spacing: 0.5px;
+	text-transform: uppercase;
+	color: var(--text-muted);
+	margin-bottom: 8px;
+}
 
-	.react-settings-host .section-label svg {
-		vertical-align: -2px;
-		margin-right: 4px;
-		color: var(--accent);
-	}
+.react-settings-host .section-label svg {
+	vertical-align: -2px;
+	margin-right: 4px;
+	color: var(--accent);
+}
 
-	.react-settings-host .ram-total {
-		text-transform: none;
-		font-weight: 400;
-		color: var(--text-muted);
-		letter-spacing: 0;
-	}
+.react-settings-host .ram-total {
+	text-transform: none;
+	font-weight: 400;
+	color: var(--text-muted);
+	letter-spacing: 0;
+}
 
-	.react-settings-host .choice {
-		flex: 1;
-		padding: 8px;
-		border-radius: var(--border-radius-sm);
-		border: 1px solid var(--border);
-		background: var(--bg-input);
-		color: var(--text-secondary);
-		font-size: 0.78rem;
-		font-weight: 600;
-		cursor: pointer;
-	}
+.react-settings-host .choice {
+	flex: 1;
+	padding: 8px;
+	border-radius: var(--border-radius-sm);
+	border: 1px solid var(--border);
+	background: var(--bg-input);
+	color: var(--text-secondary);
+	font-size: 0.78rem;
+	font-weight: 600;
+	cursor: pointer;
+}
 
-	.react-settings-host .choice.active {
-		background: var(--accent);
-		border-color: var(--accent);
-		color: var(--accent-text);
-	}
+.react-settings-host .choice.active {
+	background: var(--accent);
+	border-color: var(--accent);
+	color: var(--accent-text);
+}
 
-	.react-settings-host .choice:disabled {
-		opacity: 0.42;
-		cursor: not-allowed;
-	}
+.react-settings-host .choice:disabled {
+	opacity: 0.42;
+	cursor: not-allowed;
+}
 
-	.react-settings-host .ram-row {
-		display: flex;
-		gap: 10px;
-		margin-bottom: 10px;
-	}
+.react-settings-host .ram-row {
+	display: flex;
+	gap: 10px;
+	margin-bottom: 10px;
+}
 
-	.react-settings-host .ram-row label {
-		flex: 1;
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-		font-size: 0.72rem;
-		color: var(--text-secondary);
-	}
+.react-settings-host .ram-row label {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	font-size: 0.72rem;
+	color: var(--text-secondary);
+}
 
-	.react-settings-host .ram-row input {
-		padding: 8px 10px;
-		border-radius: var(--border-radius-sm);
-		border: 1px solid var(--border);
-		background: var(--bg-input);
-		color: var(--text-primary);
-		font-size: 0.85rem;
-	}
+.react-settings-host .ram-row input {
+	padding: 8px 10px;
+	border-radius: var(--border-radius-sm);
+	border: 1px solid var(--border);
+	background: var(--bg-input);
+	color: var(--text-primary);
+	font-size: 0.85rem;
+}
 
-	.react-settings-host .save-btn {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		padding: 7px 14px;
-		border-radius: var(--border-radius-sm);
-		border: 1px solid var(--accent);
-		background: var(--accent);
-		color: var(--accent-text);
-		font-size: 0.75rem;
-		font-weight: 700;
-		cursor: pointer;
-	}
+.react-settings-host .save-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 7px 14px;
+	border-radius: var(--border-radius-sm);
+	border: 1px solid var(--accent);
+	background: var(--accent);
+	color: var(--accent-text);
+	font-size: 0.75rem;
+	font-weight: 700;
+	cursor: pointer;
+}
 
-	.react-settings-host .save-btn:disabled {
-		opacity: 0.6;
-		cursor: not-allowed;
-	}
+.react-settings-host .save-btn:disabled {
+	opacity: 0.6;
+	cursor: not-allowed;
+}
 
-	.react-settings-host .accounts-list {
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-	}
+.react-settings-host .accounts-list {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
 
-	.react-settings-host .account-row {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		padding: 8px 10px;
-		border-radius: var(--border-radius-sm);
-		border: 1px solid var(--border);
-		background: var(--bg-input);
-	}
+.react-settings-host .account-row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 10px;
+	border-radius: var(--border-radius-sm);
+	border: 1px solid var(--border);
+	background: var(--bg-input);
+}
 
-	.react-settings-host .account-row.active {
-		border-color: var(--accent);
-	}
+.react-settings-host .account-row.active {
+	border-color: var(--accent);
+}
 
-	.react-settings-host .account-info {
-		flex: 1;
-		min-width: 0;
-		display: flex;
-		flex-direction: column;
-	}
+.react-settings-host .account-info {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+}
 
-	.react-settings-host .account-name {
-		font-size: 0.8rem;
-		font-weight: 600;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
+.react-settings-host .account-name {
+	font-size: 0.8rem;
+	font-weight: 600;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
 
-	.react-settings-host .account-type {
-		font-size: 0.62rem;
-		color: var(--text-muted);
-	}
+.react-settings-host .account-type {
+	font-size: 0.62rem;
+	color: var(--text-muted);
+}
 
-	.react-settings-host .active-tag {
-		font-size: 0.62rem;
-		font-weight: 700;
-		color: var(--accent);
-		text-transform: uppercase;
-	}
+.react-settings-host .active-tag {
+	font-size: 0.62rem;
+	font-weight: 700;
+	color: var(--accent);
+	text-transform: uppercase;
+}
 
-	.react-settings-host .mini-btn {
-		padding: 5px 10px;
-		border-radius: var(--border-radius-sm);
-		border: 1px solid var(--border);
-		background: transparent;
-		color: var(--text-secondary);
-		font-size: 0.7rem;
-		font-weight: 600;
-		cursor: pointer;
-		white-space: nowrap;
-	}
+.react-settings-host .mini-btn {
+	padding: 5px 10px;
+	border-radius: var(--border-radius-sm);
+	border: 1px solid var(--border);
+	background: transparent;
+	color: var(--text-secondary);
+	font-size: 0.7rem;
+	font-weight: 600;
+	cursor: pointer;
+	white-space: nowrap;
+}
 
-	.react-settings-host .mini-icon-btn {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 24px;
-		height: 24px;
-		border-radius: var(--border-radius-sm);
-		border: none;
-		background: transparent;
-		color: var(--text-muted);
-		cursor: pointer;
-	}
+.react-settings-host .mini-icon-btn {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 24px;
+	height: 24px;
+	border-radius: var(--border-radius-sm);
+	border: none;
+	background: transparent;
+	color: var(--text-muted);
+	cursor: pointer;
+}
 
-	.react-settings-host .mini-icon-btn:hover {
-		color: var(--color-error);
-	}
+.react-settings-host .mini-icon-btn:hover {
+	color: var(--color-error);
+}
 
-	.react-settings-host .add-account-row {
-		display: flex;
-		gap: 8px;
-	}
+.react-settings-host .add-account-row {
+	display: flex;
+	gap: 8px;
+}
 
-	.react-settings-host .add-account-row input {
-		flex: 1;
-		padding: 8px 10px;
-		border-radius: var(--border-radius-sm);
-		border: 1px solid var(--border);
-		background: var(--bg-input);
-		color: var(--text-primary);
-		font-size: 0.82rem;
-	}
+.react-settings-host .add-account-row input {
+	flex: 1;
+	padding: 8px 10px;
+	border-radius: var(--border-radius-sm);
+	border: 1px solid var(--border);
+	background: var(--bg-input);
+	color: var(--text-primary);
+	font-size: 0.82rem;
+}
 
-	.react-settings-host .hint {
-		font-size: 0.7rem;
-		color: var(--text-muted);
-		margin-top: 6px;
-	}
+.react-settings-host .hint {
+	font-size: 0.7rem;
+	color: var(--text-muted);
+	margin-top: 6px;
+}
 
-	.react-settings-host .auto-update-toggle {
-		flex: none;
-		width: fit-content;
-	}
+.react-settings-host .auto-update-toggle {
+	flex: none;
+	width: fit-content;
+}
 
-	.react-settings-host .error {
-		font-size: 0.72rem;
-		color: var(--color-error);
-		margin-top: 6px;
-	}
+.react-settings-host .error {
+	font-size: 0.72rem;
+	color: var(--color-error);
+	margin-top: 6px;
+}
 
-	.react-settings-host .ms-btn {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		width: 100%;
-		justify-content: center;
-		padding: 8px;
-	}
+.react-settings-host .ms-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	width: 100%;
+	justify-content: center;
+	padding: 8px;
+}
 
-	.react-settings-host .spin {
-		animation: tfl-spin 0.8s linear infinite;
-	}
+.react-settings-host .spin {
+	animation: tfl-spin 0.8s linear infinite;
+}
 
-	@keyframes tfl-spin {
-		from {
-			transform: rotate(0deg);
-		}
-		to {
-			transform: rotate(360deg);
-		}
+@keyframes tfl-spin {
+	from {
+		transform: rotate(0deg);
 	}
+	to {
+		transform: rotate(360deg);
+	}
+}
 
+.react-settings-host .settings-refresh {
+	width: min(1180px, calc(100vw - 40px));
+	height: calc(100vh - 76px);
+	max-height: none;
+	display: grid;
+	grid-template-columns: 215px minmax(0, 1fr);
+	grid-template-rows: auto minmax(0, 1fr);
+	gap: 0;
+	padding: 0;
+	overflow: hidden;
+	background: var(--surface-elevated);
+}
+.react-settings-host .settings-refresh .panel-header {
+	grid-column: 1/-1;
+	padding: 22px 28px;
+	border-bottom: 1px solid var(--border);
+}
+.react-settings-host .settings-refresh .panel-tabs {
+	flex-direction: column;
+	border-bottom: 0;
+	border-right: 1px solid var(--border);
+	padding: 22px 12px;
+	gap: 6px;
+	overflow: auto;
+	background: var(--surface-workspace);
+}
+.react-settings-host .settings-refresh .ptab {
+	padding: 13px 14px;
+	margin: 0;
+	border: 1px solid transparent;
+	border-radius: var(--border-radius-sm);
+	font-size: var(--text-small);
+	gap: 12px;
+	text-align: left;
+}
+.react-settings-host .settings-refresh .ptab.active {
+	background: color-mix(in srgb, var(--accent) 12%, transparent);
+	border-color: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+.react-settings-host .settings-refresh .panel-body {
+	padding: 28px;
+	min-height: 0;
+	gap: 26px;
+}
+.react-settings-host .settings-refresh .section-label {
+	font-size: var(--text-small);
+	line-height: 1.5;
+	margin-bottom: 10px;
+}
+.react-settings-host .overlay {
+	backdrop-filter: blur(10px);
+}
+@media (max-width: 850px) {
 	.react-settings-host .settings-refresh {
-		width: min(1180px, calc(100vw - 40px));
-		height: calc(100vh - 76px);
-		max-height: none;
-		display: grid;
-		grid-template-columns: 215px minmax(0, 1fr);
-		grid-template-rows: auto minmax(0, 1fr);
-		gap: 0;
-		padding: 0;
-		overflow: hidden;
-		background: var(--surface-elevated);
-	}
-	.react-settings-host .settings-refresh .panel-header {
-		grid-column: 1/-1;
-		padding: 22px 28px;
-		border-bottom: 1px solid var(--border);
-	}
-	.react-settings-host .settings-refresh .panel-tabs {
-		flex-direction: column;
-		border-bottom: 0;
-		border-right: 1px solid var(--border);
-		padding: 22px 12px;
-		gap: 6px;
-		overflow: auto;
-		background: var(--surface-workspace);
-	}
-	.react-settings-host .settings-refresh .ptab {
-		padding: 13px 14px;
-		margin: 0;
-		border: 1px solid transparent;
-		border-radius: var(--border-radius-sm);
-		font-size: var(--text-small);
-		gap: 12px;
-		text-align: left;
-	}
-	.react-settings-host .settings-refresh .ptab.active {
-		background: color-mix(in srgb, var(--accent) 12%, transparent);
-		border-color: color-mix(in srgb, var(--accent) 20%, transparent);
+		grid-template-columns: 155px minmax(0, 1fr);
+		width: calc(100vw - 24px);
+		height: calc(100vh - 60px);
 	}
 	.react-settings-host .settings-refresh .panel-body {
-		padding: 28px;
-		min-height: 0;
-		gap: 26px;
+		padding: 20px;
 	}
-	.react-settings-host .settings-refresh .section-label {
-		font-size: var(--text-small);
-		line-height: 1.5;
-		margin-bottom: 10px;
-	}
-	.react-settings-host .overlay {
-		backdrop-filter: blur(10px);
-	}
-	@media (max-width: 850px) {
-		.react-settings-host .settings-refresh {
-			grid-template-columns: 155px minmax(0, 1fr);
-			width: calc(100vw - 24px);
-			height: calc(100vh - 60px);
-		}
-		.react-settings-host .settings-refresh .panel-body {
-			padding: 20px;
-		}
-		.react-settings-host .settings-refresh .ptab {
-			padding: 12px 8px;
-			font-size: 12px;
-		}
-	}
-	.react-settings-host .settings-results {
-		display: grid;
-		gap: 10px;
-	}
-	.react-settings-host .settings-result {
-		display: flex;
-		flex-direction: column;
-		gap: 7px;
-		text-align: left;
-		padding: 14px 16px;
-		background: var(--surface-card);
-		border: 1px solid var(--border);
-		border-radius: var(--border-radius);
-		color: var(--text-primary);
-		cursor: pointer;
-	}
-	.react-settings-host .settings-result:hover {
-		border-color: var(--accent);
-	}
-	.react-settings-host .settings-result small,
-	.react-settings-host .settings-result span {
-		font-size: 11px;
-		color: var(--text-secondary);
-	}
-	.react-settings-host .settings-result strong {
-		font-size: 14px;
-	}
-	.react-settings-host .return-search {
-		border: 0;
-		background: none;
-		color: var(--accent);
+	.react-settings-host .settings-refresh .ptab {
+		padding: 12px 8px;
 		font-size: 12px;
-		cursor: pointer;
-		padding: 0 0 16px;
 	}
+}
+.react-settings-host .settings-results {
+	display: grid;
+	gap: 10px;
+}
+.react-settings-host .settings-result {
+	display: flex;
+	flex-direction: column;
+	gap: 7px;
+	text-align: left;
+	padding: 14px 16px;
+	background: var(--surface-card);
+	border: 1px solid var(--border);
+	border-radius: var(--border-radius);
+	color: var(--text-primary);
+	cursor: pointer;
+}
+.react-settings-host .settings-result:hover {
+	border-color: var(--accent);
+}
+.react-settings-host .settings-result small,
+.react-settings-host .settings-result span {
+	font-size: 11px;
+	color: var(--text-secondary);
+}
+.react-settings-host .settings-result strong {
+	font-size: 14px;
+}
+.react-settings-host .return-search {
+	border: 0;
+	background: none;
+	color: var(--accent);
+	font-size: 12px;
+	cursor: pointer;
+	padding: 0 0 16px;
+}
 
-	.react-settings-host .panel-body > .setting-group {
-		margin-bottom: 26px;
-	}
+.react-settings-host .panel-body > .setting-group {
+	margin-bottom: 26px;
+}
 
-	.react-settings-host .panel.workspace-panel {
-		width: auto;
-		max-width: none;
-		min-width: 0;
-		box-shadow: none;
-		background: var(--surface-elevated);
-		border-color: var(--border);
-	}
+.react-settings-host .panel.workspace-panel {
+	width: auto;
+	max-width: none;
+	min-width: 0;
+	box-shadow: none;
+	background: var(--surface-elevated);
+	border-color: var(--border);
+}
 
-	.react-settings-host .settings-refresh.workspace-panel {
-		margin: 16px;
-		height: calc(100dvh - var(--titlebar-height) - 32px);
-		grid-template-columns: clamp(154px, 19vw, 204px) minmax(0, 1fr);
-	}
-	.react-settings-host .workspace-panel .panel-header {
-		padding: 14px 20px;
-	}
-	.react-settings-host .workspace-panel .panel-tabs {
-		padding: 12px;
-	}
-	.react-settings-host .workspace-panel .ptab {
-		padding: 9px;
-	}
-	.react-settings-host .workspace-panel .panel-body {
-		padding: clamp(14px, 2.2vw, 27px);
-	}
+.react-settings-host .settings-refresh.workspace-panel {
+	margin: 16px;
+	height: calc(100dvh - var(--titlebar-height) - 32px);
+	grid-template-columns: clamp(154px, 19vw, 204px) minmax(0, 1fr);
+}
+.react-settings-host .workspace-panel .panel-header {
+	padding: 14px 20px;
+}
+.react-settings-host .workspace-panel .panel-tabs {
+	padding: 12px;
+}
+.react-settings-host .workspace-panel .ptab {
+	padding: 9px;
+}
+.react-settings-host .workspace-panel .panel-body {
+	padding: clamp(14px, 2.2vw, 27px);
+}
 
-.react-settings-host .ram-wake{margin-block:12px}.react-settings-confirm{position:fixed;inset:0;background:var(--bg-overlay);display:grid;place-items:center;z-index:300}.react-settings-confirm-card{display:grid;gap:16px;width:min(420px,calc(100vw - 36px));padding:24px;background:var(--surface-elevated);border:1px solid var(--border);border-radius:var(--border-radius-lg);box-shadow:var(--shadow-lg)}.react-settings-confirm-card>svg{color:var(--color-error)}.react-settings-confirm-card p{color:var(--text-secondary);line-height:1.6;font-size:13px}
+.react-settings-host .ram-wake {
+	margin-block: 12px;
+}
+.react-settings-confirm {
+	position: fixed;
+	inset: 0;
+	background: var(--bg-overlay);
+	display: grid;
+	place-items: center;
+	z-index: 300;
+}
+.react-settings-confirm-card {
+	display: grid;
+	gap: 16px;
+	width: min(420px, calc(100vw - 36px));
+	padding: 24px;
+	background: var(--surface-elevated);
+	border: 1px solid var(--border);
+	border-radius: var(--border-radius-lg);
+	box-shadow: var(--shadow-lg);
+}
+.react-settings-confirm-card > svg {
+	color: var(--color-error);
+}
+.react-settings-confirm-card p {
+	color: var(--text-secondary);
+	line-height: 1.6;
+	font-size: 13px;
+}

@@ -33,10 +33,7 @@ export function startVisualRuntime() {
 		runtime.focused = document.hasFocus();
 		runtime.systemReducedMotion = media.matches;
 		document.documentElement.toggleAttribute('data-system-reduce-motion', media.matches);
-		document.documentElement.toggleAttribute(
-			'data-visual-paused',
-			!runtime.visible
-		);
+		document.documentElement.toggleAttribute('data-visual-paused', !runtime.visible);
 	};
 	sync();
 	media.addEventListener('change', sync);

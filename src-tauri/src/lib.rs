@@ -109,7 +109,9 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .plugin(
             tauri_plugin_window_state::Builder::new()
-                .with_filter(|label| !label.starts_with("microsoft-auth-") && !label.starts_with("log-"))
+                .with_filter(|label| {
+                    !label.starts_with("microsoft-auth-") && !label.starts_with("log-")
+                })
                 .build(),
         )
         .setup(|app| {

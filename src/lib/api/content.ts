@@ -22,9 +22,11 @@ export const searchMods = (
 	categories: string[] = [],
 	offset = 0,
 	limit = DEFAULT_PAGE_SIZE,
-	index: SortIndex = 'relevance'
+	index: SortIndex = 'relevance',
+	server = false
 ) =>
 	invoke<ContentSearchPage>('search_mods', {
+		server,
 		query,
 		mcVersion,
 		loader,

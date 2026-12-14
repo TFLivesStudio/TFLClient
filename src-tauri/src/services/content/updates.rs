@@ -10,6 +10,9 @@ use crate::services::instance_manager;
 use crate::services::world_backup::backup_world_dir;
 
 fn instance_loader_str(instance: &instance_manager::InstanceData) -> String {
+    if let Some(engine) = instance.server_type {
+        return engine.as_str().to_owned();
+    }
     serde_json::to_value(instance.loader)
         .ok()
         .and_then(|v| v.as_str().map(String::from))
@@ -53,8 +56,7 @@ impl<P: ContentProvider> ContentService<P> {
         let latest = self
             .provider
             .latest_versions_from_hashes(&hashes, &loader_str, &instance.mc_version)
-            .await
-            .unwrap_or_default();
+            .await?;
 
         let mut out = Vec::new();
         for (filename, hash) in hashed {
@@ -79,7 +81,7 @@ impl<P: ContentProvider> ContentService<P> {
     pub async fn update_all(&self, instance_name: &str) -> Result<u32, String> {
         let _maintenance = crate::services::maintenance::operation()?;
         let _mutation = super::mutation_lock(instance_name).await;
-        super::ensure_mutable(instance_name, super::types::ContentKind::Mod).await?;
+        super::ensure_content_mutable(instance_name, super::types::ContentKind::Mod).await?;
         let updates = self.check_updates(instance_name).await?;
         if updates.is_empty() {
             return Ok(0);
@@ -96,7 +98,18 @@ impl<P: ContentProvider> ContentService<P> {
         let mods_dir = instance.dir().join("mods");
         let mut count = 0u32;
         for update in updates {
-            let Ok(version) = self.provider.get_version(&update.new_version_id).await else {
+            let result = if let Some(engine) = instance.server_type {
+                self.server_build(
+                    &update.project_id,
+                    Some(&update.new_version_id),
+                    &instance.mc_version,
+                    engine.as_str(),
+                )
+                .await
+            } else {
+                self.provider.get_version(&update.new_version_id).await
+            };
+            let Ok(version) = result else {
                 continue;
             };
             let Ok(new_files) =

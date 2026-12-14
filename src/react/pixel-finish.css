@@ -84,6 +84,15 @@
 	}
 }
 
-.deck-account .player-portrait { image-rendering:auto; }
+.deck-account .player-portrait {
+	image-rendering: auto;
+}
 
-.app-shell .titlebar .deck-account .player-portrait { width:30px;height:43px;left:5px;bottom:0;image-rendering:auto;filter:drop-shadow(0 1px 1px #0009) drop-shadow(0 0 2px #9fc5ff30); }
+.app-shell .titlebar .deck-account .player-portrait {
+	width: 30px;
+	height: 43px;
+	left: 5px;
+	bottom: 0;
+	image-rendering: auto;
+	filter: drop-shadow(0 1px 1px #0009) drop-shadow(0 0 2px #9fc5ff30);
+}

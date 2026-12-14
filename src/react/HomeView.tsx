@@ -18,7 +18,13 @@ const prefs = projectState(() => ({
 	locale: i18nState.locale,
 	joining: modals.joinServer
 }));
-export function HomeView({ preview = false, active = true }: { preview?: boolean; active?: boolean }) {
+export function HomeView({
+	preview = false,
+	active = true
+}: {
+	preview?: boolean;
+	active?: boolean;
+}) {
 	const prefsValue = useStore(prefs, (s) => s.value);
 	const showFeed = prefsValue.servers || prefsValue.activity || prefsValue.system;
 	const [servers, setServers] = useState<FavoriteServer[]>([]);
@@ -27,7 +33,7 @@ export function HomeView({ preview = false, active = true }: { preview?: boolean
 	const [fetching, loading] = useState(true);
 	const [attempt, retry] = useState(0);
 	useEffect(() => {
-		if (!active || prefsValue.joining) return;
+		if (!active || prefsValue.joining || (!prefsValue.servers && !prefsValue.recent)) return;
 		let current = true;
 		void getFavoriteServers()
 			.then((v) => {
@@ -37,10 +43,10 @@ export function HomeView({ preview = false, active = true }: { preview?: boolean
 		return () => {
 			current = false;
 		};
-	}, [prefsValue.joining,active]);
+	}, [prefsValue.joining, active, prefsValue.servers, prefsValue.recent]);
 	useEffect(() => {
 		let current = true;
-		if (active&&prefsValue.activity)
+		if (active && prefsValue.activity)
 			void getRecentActivity(3)
 				.then((v) => {
 					if (current) setHistory(v);
@@ -49,10 +55,10 @@ export function HomeView({ preview = false, active = true }: { preview?: boolean
 		return () => {
 			current = false;
 		};
-	}, [prefsValue.activity,active]);
+	}, [prefsValue.activity, active]);
 	useEffect(() => {
 		let current = true;
-		if (active&&prefsValue.system) {
+		if (active && prefsValue.system) {
 			loading(true);
 			void getSystemStatus()
 				.catch(() => null)
@@ -66,7 +72,7 @@ export function HomeView({ preview = false, active = true }: { preview?: boolean
 		return () => {
 			current = false;
 		};
-	}, [attempt, prefsValue.system,active]);
+	}, [attempt, prefsValue.system, active]);
 	return (
 		<div className="deck-home">
 			<HomeHero servers={servers} quickPlay={prefsValue.recent} preview={preview} active={active} />
@@ -140,7 +146,12 @@ export function HomeView({ preview = false, active = true }: { preview?: boolean
 								<Cpu />
 								{tr('Información del equipo', 'Computer information')}
 							</header>
-							<SystemStatusPanel status={system} loading={fetching} onRetry={() => retry((n) => n + 1)} compact />
+							<SystemStatusPanel
+								status={system}
+								loading={fetching}
+								onRetry={() => retry((n) => n + 1)}
+								compact
+							/>
 						</section>
 					)}
 					<button className="deck-config" onClick={() => openSettingsAt('home')}>

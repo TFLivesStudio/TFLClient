@@ -11,22 +11,11 @@
 		"forceConsistentCasingInFileNames": true,
 		"resolveJsonModule": true,
 		"skipLibCheck": true,
-		"types": [
-			"vite/client",
-			"node"
-		],
+		"types": ["vite/client", "node"],
 		"paths": {
-			"$lib/*": [
-				"./src/lib/*"
-			],
-			"@static/*": [
-				"./static/*"
-			]
+			"$lib/*": ["./src/lib/*"],
+			"@static/*": ["./static/*"]
 		}
 	},
-	"include": [
-		"src/**/*.ts",
-		"src/**/*.tsx",
-		"vite.config.ts"
-	]
+	"include": ["src/**/*.ts", "src/**/*.tsx", "vite.config.ts"]
 }

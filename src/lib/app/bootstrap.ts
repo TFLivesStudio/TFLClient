@@ -50,12 +50,23 @@ async function bootApp() {
 			const value = localStorage.getItem(`tfl-${key}`);
 			if (value) document.documentElement.setAttribute(`data-${key}`, value);
 		}
-		const syncLogSettings=async()=>{
-		 try{appState.settings=await getSettings();document.documentElement.lang=i18nState.locale;document.documentElement.dataset.mode=appState.settings.ui_mode??'simple';}catch{/* keep local fallback */}
-		 try{syncAddonLanguages(await invoke<AddonCatalog>('addons_list'));document.documentElement.lang=i18nState.locale;}catch{/* built-in fallback */}
+		const syncLogSettings = async () => {
+			try {
+				appState.settings = await getSettings();
+				document.documentElement.lang = i18nState.locale;
+				document.documentElement.dataset.mode = appState.settings.ui_mode ?? 'simple';
+			} catch {
+				/* keep local fallback */
+			}
+			try {
+				syncAddonLanguages(await invoke<AddonCatalog>('addons_list'));
+				document.documentElement.lang = i18nState.locale;
+			} catch {
+				/* built-in fallback */
+			}
 		};
 		void syncLogSettings();
-		void listen('settings-changed',()=>void syncLogSettings());
+		void listen('settings-changed', () => void syncLogSettings());
 		ui.loading = false;
 		return;
 	}
@@ -92,7 +103,7 @@ async function bootApp() {
 			const wasOnboarded = appState.settings?.onboarded;
 			const [user, settings] = await Promise.all([getCurrentUser(), getSettings()]);
 			appState.currentUser = user;
-		if (user?.uuid && user.username) prefetchCharacter(user.username,user.uuid);
+			if (user?.uuid && user.username) prefetchCharacter(user.username, user.uuid);
 			appState.settings = settings;
 			document.documentElement.dataset.mode = settings.ui_mode ?? 'simple';
 			if (!wasOnboarded && settings.onboarded) ui.justOnboarded = true;
@@ -122,7 +133,7 @@ async function bootApp() {
 			Promise.all([getCurrentUser(), getSettings()])
 		);
 		appState.currentUser = user;
-		if (user?.uuid && user.username) prefetchCharacter(user.username,user.uuid);
+		if (user?.uuid && user.username) prefetchCharacter(user.username, user.uuid);
 		appState.settings = settings;
 		if (settings.theme === 'light' || settings.theme === 'dark') {
 			document.documentElement.setAttribute('data-theme', settings.theme);

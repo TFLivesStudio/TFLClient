@@ -3,36 +3,44 @@
 	flex-direction: column;
 	align-items: center;
 	max-width: 100%;
-}.react-skin-view canvas {
+}
+.react-skin-view canvas {
 	max-width: 100%;
 	object-fit: contain;
 	cursor: grab;
 	touch-action: none;
-}.react-skin-view canvas:active {
+}
+.react-skin-view canvas:active {
 	cursor: grabbing;
-}.react-skin-view canvas:focus-visible {
+}
+.react-skin-view canvas:focus-visible {
 	outline: 2px solid var(--accent);
 	outline-offset: -3px;
-}.react-skin-view .character-actions {
+}
+.react-skin-view .character-actions {
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	gap: 6px;
 	width: 100%;
-}.react-skin-view .character-actions span {
+}
+.react-skin-view .character-actions span {
 	font-size: 10px;
 	color: var(--text-muted);
 	text-align: center;
-}.react-skin-view .character-actions button {
+}
+.react-skin-view .character-actions button {
 	min-width: 28px;
 	min-height: 28px;
 	padding: 4px;
-}.react-skin-view .static-view {
+}
+.react-skin-view .static-view {
 	display: grid;
 	place-items: center;
 	width: 100%;
 	color: var(--text-muted);
-}.react-skin-view .viewer-toggle {
+}
+.react-skin-view .viewer-toggle {
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -43,97 +51,134 @@
 	border: 1px solid var(--border);
 	border-radius: var(--border-radius-sm);
 	font-size: var(--text-caption);
-}.react-skin-view .pixel-person {
+}
+.react-skin-view .pixel-person {
 	position: relative;
 	width: 128px;
 	height: 256px;
 	image-rendering: pixelated;
-}.react-skin-view .pixel-person span {
+}
+.react-skin-view .pixel-person span {
 	position: absolute;
 	background-image: var(--skin);
 	background-size: 512px auto;
 	image-rendering: pixelated;
-}.react-skin-view .head {
+}
+.react-skin-view .head {
 	width: 64px;
 	height: 64px;
 	left: 32px;
 	top: 0;
 	background-position: -64px -64px;
-}.react-skin-view .head.outer {
+}
+.react-skin-view .head.outer {
 	background-position: -320px -64px;
-}.react-skin-view .body {
+}
+.react-skin-view .body {
 	width: 64px;
 	height: 96px;
 	left: 32px;
 	top: 64px;
 	background-position: -160px -160px;
-}.react-skin-view .body.outer {
+}
+.react-skin-view .body.outer {
 	background-position: -160px -288px;
-}.react-skin-view .arm {
+}
+.react-skin-view .arm {
 	width: 32px;
 	height: 96px;
 	top: 64px;
 	background-position: -352px -160px;
-}.react-skin-view .arm.left {
+}
+.react-skin-view .arm.left {
 	left: 0;
-}.react-skin-view .arm.left.outer {
+}
+.react-skin-view .arm.left.outer {
 	background-position: -352px -288px;
-}.react-skin-view .arm.right {
+}
+.react-skin-view .arm.right {
 	right: 0;
 	background-position: -288px -416px;
-}.react-skin-view .arm.right.outer {
+}
+.react-skin-view .arm.right.outer {
 	background-position: -416px -416px;
-}.react-skin-view .pixel-person.slim .arm.left {
+}
+.react-skin-view .pixel-person.slim .arm.left {
 	left: 8px;
-}.react-skin-view .pixel-person.slim .arm.right {
+}
+.react-skin-view .pixel-person.slim .arm.right {
 	right: 8px;
-}.react-skin-view .pixel-person.slim .arm {
+}
+.react-skin-view .pixel-person.slim .arm {
 	width: 24px;
-}.react-skin-view .leg {
+}
+.react-skin-view .leg {
 	width: 32px;
 	height: 96px;
 	top: 160px;
 	background-position: -32px -160px;
-}.react-skin-view .leg.left {
+}
+.react-skin-view .leg.left {
 	left: 32px;
-}.react-skin-view .leg.left.outer {
+}
+.react-skin-view .leg.left.outer {
 	background-position: -32px -288px;
-}.react-skin-view .leg.right {
+}
+.react-skin-view .leg.right {
 	left: 64px;
 	background-position: -160px -416px;
-}.react-skin-view .leg.right.outer {
+}
+.react-skin-view .leg.right.outer {
 	background-position: -32px -416px;
-}.react-skin-view .legacy .body.outer,
+}
+.react-skin-view .legacy .body.outer,
 .react-skin-view .legacy .arm.outer,
 .react-skin-view .legacy .leg.outer {
 	display: none;
-}.react-skin-view .legacy .arm.right {
+}
+.react-skin-view .legacy .arm.right {
 	background-position: -352px -160px;
 	transform: scaleX(-1);
-}.react-skin-view .legacy .leg.right {
+}
+.react-skin-view .legacy .leg.right {
 	background-position: -32px -160px;
 	transform: scaleX(-1);
-}.react-skin-view .animated-fallback .pixel-person {
- transform: translateX(var(--pose-shift, 0px));
+}
+.react-skin-view .animated-fallback .pixel-person {
+	transform: translateX(var(--pose-shift, 0px));
 }
 .react-skin-view .animated-fallback .body {
- transform-origin: bottom;
- transform: scaleY(var(--pose-chest, 1));
+	transform-origin: bottom;
+	transform: scaleY(var(--pose-chest, 1));
 }
 .react-skin-view .animated-fallback .head {
- transform-origin: bottom center;
- transform: translateY(var(--pose-head-y, 0px)) rotate(var(--pose-head-r, 0rad));
+	transform-origin: bottom center;
+	transform: translateY(var(--pose-head-y, 0px)) rotate(var(--pose-head-r, 0rad));
 }
 .react-skin-view .animated-fallback .arm {
- transform-origin: top center;
+	transform-origin: top center;
 }
-.react-skin-view .animated-fallback .arm.left { transform: translateY(var(--pose-head-y, 0px)) rotate(var(--pose-left, 0rad)); }
-.react-skin-view .animated-fallback .arm.right { transform: translateY(var(--pose-head-y, 0px)) rotate(var(--pose-right, 0rad)); }
-.react-skin-view .animated-fallback .leg { transform-origin: top center; }
-.react-skin-view .animated-fallback .leg.left { transform: rotate(var(--pose-left-leg, 0rad)); }
-.react-skin-view .animated-fallback .leg.right { transform: rotate(var(--pose-right-leg, 0rad)); }
-.react-skin-view .animated-fallback .legacy .arm.right { transform: translateY(var(--pose-head-y, 0px)) rotate(var(--pose-right, 0rad)) scaleX(-1); }
-.react-skin-view .animated-fallback .legacy .leg.right { transform: rotate(var(--pose-right-leg, 0rad)) scaleX(-1); }
+.react-skin-view .animated-fallback .arm.left {
+	transform: translateY(var(--pose-head-y, 0px)) rotate(var(--pose-left, 0rad));
+}
+.react-skin-view .animated-fallback .arm.right {
+	transform: translateY(var(--pose-head-y, 0px)) rotate(var(--pose-right, 0rad));
+}
+.react-skin-view .animated-fallback .leg {
+	transform-origin: top center;
+}
+.react-skin-view .animated-fallback .leg.left {
+	transform: rotate(var(--pose-left-leg, 0rad));
+}
+.react-skin-view .animated-fallback .leg.right {
+	transform: rotate(var(--pose-right-leg, 0rad));
+}
+.react-skin-view .animated-fallback .legacy .arm.right {
+	transform: translateY(var(--pose-head-y, 0px)) rotate(var(--pose-right, 0rad)) scaleX(-1);
+}
+.react-skin-view .animated-fallback .legacy .leg.right {
+	transform: rotate(var(--pose-right-leg, 0rad)) scaleX(-1);
+}
 
 .character-figure {
 	display: flex;
@@ -166,45 +211,112 @@
 	color: #ffb4b4;
 }
 
-.react-skin-view .animated-fallback > svg { transform: translateX(var(--pose-shift, 0px)) translateY(var(--pose-head-y, 0px)); }
+.react-skin-view .animated-fallback > svg {
+	transform: translateX(var(--pose-shift, 0px)) translateY(var(--pose-head-y, 0px));
+}
 
 /* Match the 3D contact cues in software mode without modifying the atlas. */
-.react-skin-view .animated-fallback .body:not(.outer) { box-shadow: inset 0 9px 9px -5px rgb(0 0 0 / 32%), inset 5px 0 7px -5px rgb(0 0 0 / 26%), inset -5px 0 7px -5px rgb(0 0 0 / 26%); }
-.react-skin-view .animated-fallback .head:not(.outer) { box-shadow: inset 0 -5px 6px -3px rgb(0 0 0 / 24%); }
-.react-skin-view .animated-fallback .arm:not(.outer), .react-skin-view .animated-fallback .leg:not(.outer) { box-shadow: inset 0 7px 8px -5px rgb(0 0 0 / 22%); }
+.react-skin-view .animated-fallback .body:not(.outer) {
+	box-shadow:
+		inset 0 9px 9px -5px rgb(0 0 0 / 32%),
+		inset 5px 0 7px -5px rgb(0 0 0 / 26%),
+		inset -5px 0 7px -5px rgb(0 0 0 / 26%);
+}
+.react-skin-view .animated-fallback .head:not(.outer) {
+	box-shadow: inset 0 -5px 6px -3px rgb(0 0 0 / 24%);
+}
+.react-skin-view .animated-fallback .arm:not(.outer),
+.react-skin-view .animated-fallback .leg:not(.outer) {
+	box-shadow: inset 0 7px 8px -5px rgb(0 0 0 / 22%);
+}
 
 /* Keep the final avatar slot reserved during cold load; no fake character flash. */
-.character-loading-space { display:block; flex:none; max-width:100%; pointer-events:none; }
+.character-loading-space {
+	display: block;
+	flex: none;
+	max-width: 100%;
+	pointer-events: none;
+}
 
 /* WebGL pixels are supersampled independently from the pixel-art environment. */
-.react-skin-view canvas { image-rendering:auto!important; max-height:none; flex:none; }
-.react-skin-view .animated-fallback .pixel-person { transform:translateX(var(--pose-shift,0px)) scale(var(--fallback-scale,1));transform-origin:center; }
+.react-skin-view canvas {
+	image-rendering: auto !important;
+	max-height: none;
+	flex: none;
+}
+.react-skin-view .animated-fallback .pixel-person {
+	transform: translateX(var(--pose-shift, 0px)) scale(var(--fallback-scale, 1));
+	transform-origin: center;
+}
 
 /* SkinViewer writes its physical render size into inline width/height. Keep
    the CSS display size independent of those backing-buffer dimensions. */
-.react-skin-view canvas { width:var(--character-width)!important;height:var(--character-height)!important;max-width:100%;max-height:none!important; }
+.react-skin-view canvas {
+	width: var(--character-width) !important;
+	height: var(--character-height) !important;
+	max-width: 100%;
+	max-height: none !important;
+}
 
 /* A soft neutral key/fill halo is behind the model, never baked into a skin. */
-.react-skin-view { position:relative;isolation:isolate; }
-.react-skin-view[data-character-state="ready"]::before { content:'';position:absolute;inset:8% 0 5%;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 50% 48%,#b9d8ff24,transparent 66%); }
-.deck-stage .deck-avatar .skin-view { scale:none!important;transform:none!important;translate:none!important; }
-.deck-stage .deck-avatar .character-figure canvas { filter:drop-shadow(0 1px 1px #0c152b85) drop-shadow(0 8px 11px #0b132e55) drop-shadow(0 0 5px #d4e5ff20)!important; }
+.react-skin-view {
+	position: relative;
+	isolation: isolate;
+}
+.react-skin-view[data-character-state='ready']::before {
+	content: '';
+	position: absolute;
+	inset: 8% 0 5%;
+	z-index: -1;
+	pointer-events: none;
+	background: radial-gradient(ellipse at 50% 48%, #b9d8ff24, transparent 66%);
+}
+.deck-stage .deck-avatar .skin-view {
+	scale: none !important;
+	transform: none !important;
+	translate: none !important;
+}
+.deck-stage .deck-avatar .character-figure canvas {
+	filter: drop-shadow(0 1px 1px #0c152b85) drop-shadow(0 8px 11px #0b132e55)
+		drop-shadow(0 0 5px #d4e5ff20) !important;
+}
 
 /* Home is a living portrait, not an interactive control. Studio retains drag. */
-.react-skin-view[data-character-interactive="false"] canvas{pointer-events:none;cursor:default;touch-action:auto;}
-.react-skin-view[data-character-profile="home"] .animated-fallback .pixel-person{transform:scale(var(--fallback-scale,1));}
+.react-skin-view[data-character-interactive='false'] canvas {
+	pointer-events: none;
+	cursor: default;
+	touch-action: auto;
+}
+.react-skin-view[data-character-profile='home'] .animated-fallback .pixel-person {
+	transform: scale(var(--fallback-scale, 1));
+}
 
 /* Fill the real portrait slot between the name tag and Play, not a fixed
    viewport-sized illustration. Let the feet overlap the CTA in both themes. */
-html :is(#root,body) .app-shell .deck-stage .deck-avatar,
-html[data-visual="pixel"] :is(#root,body) .app-shell .deck-stage .deck-avatar {
- align-self:start;height:calc(100% + clamp(14px,3vh,24px));overflow:visible!important;
+html :is(#root, body) .app-shell .deck-stage .deck-avatar,
+html[data-visual='pixel'] :is(#root, body) .app-shell .deck-stage .deck-avatar {
+	align-self: start;
+	height: calc(100% + clamp(14px, 3vh, 24px));
+	overflow: visible !important;
 }
-html :is(#root,body) .app-shell .deck-stage .deck-avatar .character-figure,
-html[data-visual="pixel"] :is(#root,body) .app-shell .deck-stage .deck-avatar .character-figure {
- position:absolute;inset:3px 0 0; height:auto; overflow:visible!important;
- display:grid;grid-template-rows:minmax(0,1fr);place-items:center;
+html :is(#root, body) .app-shell .deck-stage .deck-avatar .character-figure,
+html[data-visual='pixel'] :is(#root, body) .app-shell .deck-stage .deck-avatar .character-figure {
+	position: absolute;
+	inset: 3px 0 0;
+	height: auto;
+	overflow: visible !important;
+	display: grid;
+	grid-template-rows: minmax(0, 1fr);
+	place-items: center;
 }
-html :is(#root,body) .app-shell .deck-stage .deck-avatar .react-skin-view[data-character-profile="home"] {
- align-self:center;justify-self:center;pointer-events:none;max-height:none;
+html
+	:is(#root, body)
+	.app-shell
+	.deck-stage
+	.deck-avatar
+	.react-skin-view[data-character-profile='home'] {
+	align-self: center;
+	justify-self: center;
+	pointer-events: none;
+	max-height: none;
 }

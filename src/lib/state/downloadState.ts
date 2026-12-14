@@ -51,8 +51,13 @@ export function initDownloadListener() {
 			delete downloadTasks[d.task];
 		} else if (payload.type === 'DownloadFailed') {
 			const d = payload.data as { task: string; error: string };
-			const task=downloadTasks[d.task];
-			if(task){task.failed=d.error;setTimeout(()=>{if(downloadTasks[d.task]===task&&task.failed)delete downloadTasks[d.task];},5000);}
+			const task = downloadTasks[d.task];
+			if (task) {
+				task.failed = d.error;
+				setTimeout(() => {
+					if (downloadTasks[d.task] === task && task.failed) delete downloadTasks[d.task];
+				}, 5000);
+			}
 		}
 	});
 }

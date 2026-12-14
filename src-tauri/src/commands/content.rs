@@ -38,18 +38,22 @@ pub async fn search_mods(
     offset: u32,
     limit: u32,
     index: String,
+    server: Option<bool>,
 ) -> Result<ContentSearchPage, String> {
     content::service()
-        .search(SearchRequest {
-            query: &query,
-            mc_version: &mc_version,
-            loader: &loader,
-            categories: &categories,
-            project_type: ProjectType::Mod,
-            offset,
-            limit,
-            index: parse_index(&index)?,
-        })
+        .search_for_side(
+            server.unwrap_or(false),
+            SearchRequest {
+                query: &query,
+                mc_version: &mc_version,
+                loader: &loader,
+                categories: &categories,
+                project_type: ProjectType::Mod,
+                offset,
+                limit,
+                index: parse_index(&index)?,
+            },
+        )
         .await
 }
 
@@ -453,21 +457,50 @@ pub async fn remove_duplicate_mods(instance_name: String) -> Result<u32, String>
 // ── Export ──────────────────────────────────────────────────────────────────
 
 #[command]
-pub async fn export_instance_as_mrpack(app: AppHandle, instance_name: String) -> Result<Option<String>, String> {
+pub async fn export_instance_as_mrpack(
+    app: AppHandle,
+    instance_name: String,
+) -> Result<Option<String>, String> {
     use tauri_plugin_dialog::DialogExt;
-    let safe: String = instance_name.chars().map(|c| if c.is_alphanumeric() || c=='-' || c=='_' {c} else {'_'}).collect();
-    let selected = tokio::task::spawn_blocking(move || app.dialog().file().add_filter("Modrinth modpack", &["mrpack"]).set_file_name(format!("{safe}.mrpack")).blocking_save_file()).await.map_err(|_|"Save dialog failed")?;
-    let Some(selected)=selected else {return Ok(None)};
-    let path=selected.into_path().map_err(|_|"Invalid export path")?;
-    if !path.extension().is_some_and(|s|s.eq_ignore_ascii_case("mrpack")) {
+    let safe: String = instance_name
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let selected = tokio::task::spawn_blocking(move || {
+        app.dialog()
+            .file()
+            .add_filter("Modrinth modpack", &["mrpack"])
+            .set_file_name(format!("{safe}.mrpack"))
+            .blocking_save_file()
+    })
+    .await
+    .map_err(|_| "Save dialog failed")?;
+    let Some(selected) = selected else {
+        return Ok(None);
+    };
+    let path = selected.into_path().map_err(|_| "Invalid export path")?;
+    if !path
+        .extension()
+        .is_some_and(|s| s.eq_ignore_ascii_case("mrpack"))
+    {
         return Err("Choose a filename ending in .mrpack".into());
     }
-    if !path.is_absolute(){return Err("Invalid export path".into());}
-    let result=content::service().export_mrpack_to(&instance_name, &path).await?;
+    if !path.is_absolute() {
+        return Err("Invalid export path".into());
+    }
+    let result = content::service()
+        .export_mrpack_to(&instance_name, &path)
+        .await?;
     Ok(Some(result))
 }
 #[command]
-pub async fn get_modrinth_categories() -> Result<serde_json::Value,String> {
+pub async fn get_modrinth_categories() -> Result<serde_json::Value, String> {
     crate::core::get_json_retrying("https://api.modrinth.com/v2/tag/category").await
 }
 
@@ -518,13 +551,33 @@ pub async fn add_local_plugin_files(
 pub mod curseforge;
 
 #[command]
-pub async fn open_content_folder(app: AppHandle, instance_name: String, kind: String) -> Result<(), String> {
+pub async fn open_content_folder(
+    app: AppHandle,
+    instance_name: String,
+    kind: String,
+) -> Result<(), String> {
     let instance = crate::services::instance_manager::get_instance(&instance_name).await?;
-    let subdir = match kind.as_str() {
-        "mod" => "mods", "shader" => "shaderpacks", "resourcepack" => "resourcepacks",
-        "plugin" => "plugins", _ => return Err("Unsupported content folder".into()),
+    let content_kind = match kind.as_str() {
+        "mod" => ContentKind::Mod,
+        "shader" => ContentKind::Shader,
+        "resourcepack" => ContentKind::ResourcePack,
+        "plugin" => ContentKind::Plugin,
+        _ => return Err("Unsupported content folder".into()),
     };
-    let dir = instance.dir().join(subdir);
-    tokio::fs::create_dir_all(&dir).await.map_err(|e| e.to_string())?;
-    app.opener().open_path(dir.to_string_lossy().to_string(), None::<&str>).map_err(|e| e.to_string())
+    if instance
+        .server_type
+        .is_some_and(|engine| !content::server_supports(engine, content_kind))
+    {
+        return Err("Unsupported server content folder".into());
+    }
+    let dir = instance.dir().join(content_kind.subdir());
+    if dir.is_symlink() {
+        return Err("Unsafe content folder".into());
+    }
+    tokio::fs::create_dir_all(&dir)
+        .await
+        .map_err(|e| e.to_string())?;
+    app.opener()
+        .open_path(dir.to_string_lossy().to_string(), None::<&str>)
+        .map_err(|e| e.to_string())
 }

@@ -645,7 +645,10 @@ html .app-shell {
 	place-items: center;
 	grid-template-rows: minmax(0, 1fr);
 }
-.deck-stage .deck-avatar .skin-view { scale: none; transform: none; }
+.deck-stage .deck-avatar .skin-view {
+	scale: none;
+	transform: none;
+}
 .deck-stage .deck-launch {
 	width: min(388px, 89%);
 	min-height: clamp(59px, 10vh, 80px);

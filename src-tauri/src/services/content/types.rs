@@ -253,6 +253,8 @@ pub struct ContentGalleryImage {
 /// que se abrió esta ficha.
 #[derive(Debug, Clone, Serialize)]
 pub struct ContentProjectDetail {
+    #[serde(default)]
+    pub server_supported: bool,
     pub project_id: String,
     pub title: String,
     pub icon_url: Option<String>,

@@ -35,7 +35,9 @@ pub async fn create_instance(
     loader: String,
     loader_version: Option<String>,
 ) -> Result<InstanceData, String> {
-    let data = instance_manager::create_with_loader_version(name, mc_version, loader, loader_version).await?;
+    let data =
+        instance_manager::create_with_loader_version(name, mc_version, loader, loader_version)
+            .await?;
     assign_random_icon(&app, &data).await;
     Ok(data)
 }
@@ -147,16 +149,20 @@ fn open_log_window(app: &AppHandle, instance_name: &str) -> Result<(), String> {
 
     // The console always starts at the left of the current monitor's usable
     // area, not at the previously persisted geometry of a log window.
-    let monitor = app.get_webview_window("main")
+    let monitor = app
+        .get_webview_window("main")
         .and_then(|window| window.current_monitor().ok().flatten())
         .or_else(|| app.primary_monitor().ok().flatten());
-    let (width, height) = monitor.as_ref().map(|m| {
-        let scale = m.scale_factor();
-        let area = m.work_area();
-        let sw = f64::from(area.size.width) / scale;
-        let sh = f64::from(area.size.height) / scale;
-        ((sw / 3.0).max(480.0).min(sw), (sh - 40.0).max(360.0))
-    }).unwrap_or((640.0, 900.0));
+    let (width, height) = monitor
+        .as_ref()
+        .map(|m| {
+            let scale = m.scale_factor();
+            let area = m.work_area();
+            let sw = f64::from(area.size.width) / scale;
+            let sh = f64::from(area.size.height) / scale;
+            ((sw / 3.0).max(480.0).min(sw), (sh - 40.0).max(360.0))
+        })
+        .unwrap_or((640.0, 900.0));
     let window = WebviewWindowBuilder::new(app, &label, WebviewUrl::App("index.html".into()))
         .title(format!("Console — {instance_name}"))
         .inner_size(width, height)
@@ -172,11 +178,20 @@ fn open_log_window(app: &AppHandle, instance_name: &str) -> Result<(), String> {
         let inner = window.inner_size().map_err(|e| e.to_string())?;
         let frame_w = outer.width.saturating_sub(inner.width);
         let frame_h = outer.height.saturating_sub(inner.height);
-        let target_w = (area.size.width / 3).max((480.0 * monitor.scale_factor()) as u32).min(area.size.width);
-        window.set_position(tauri::PhysicalPosition::new(area.position.x, area.position.y))
+        let target_w = (area.size.width / 3)
+            .max((480.0 * monitor.scale_factor()) as u32)
+            .min(area.size.width);
+        window
+            .set_position(tauri::PhysicalPosition::new(
+                area.position.x,
+                area.position.y,
+            ))
             .map_err(|e| e.to_string())?;
-        window.set_size(tauri::PhysicalSize::new(target_w.saturating_sub(frame_w).max(1),
-            area.size.height.saturating_sub(frame_h).max(1)))
+        window
+            .set_size(tauri::PhysicalSize::new(
+                target_w.saturating_sub(frame_w).max(1),
+                area.size.height.saturating_sub(frame_h).max(1),
+            ))
             .map_err(|e| e.to_string())?;
     }
     window.show().map_err(|e| e.to_string())?;

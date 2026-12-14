@@ -14,34 +14,86 @@ type Props = {
 };
 
 /** Home is a passive living portrait, independent of pointer and download activity. */
-export function CharacterPanel({ accountUuid, username = '', isPremium, profile, active = true }: Props) {
+export function CharacterPanel({
+	accountUuid,
+	username = '',
+	isPremium,
+	profile,
+	active = true
+}: Props) {
 	const activeSkin = profile?.skins.find((skin) => skin.state === 'ACTIVE');
 	const activeCape = profile?.capes.find((cape) => cape.state === 'ACTIVE');
 	const [brokenUrl, setBrokenUrl] = useState<string | null>(null);
 	const failed = !!activeSkin?.url && activeSkin.url === brokenUrl;
-	const texture = !failed && activeSkin?.url
-		? { url: activeSkin.url, model: activeSkin.variant === 'SLIM' ? 'slim' as const : 'default' as const }
-		: accountUuid && profile ? fallbackSkin(username) : null;
+	const texture =
+		!failed && activeSkin?.url
+			? {
+					url: activeSkin.url,
+					model: activeSkin.variant === 'SLIM' ? ('slim' as const) : ('default' as const)
+				}
+			: accountUuid && profile
+				? fallbackSkin(username)
+				: null;
 	return (
 		<>
 			<div className="character-figure">
 				{accountUuid && texture ? (
-					<CharacterViewer key={accountUuid} skinUrl={texture.url} model={texture.model}
-						capeUrl={activeCape?.url ?? null} width={220} height={320} zoom={0.98} active={active} fit="home"
-						event="idle" interactive={false}
-						onSkinError={() => { if (activeSkin?.url) setBrokenUrl(activeSkin.url); }} />
-				) : accountUuid ? <div className="character-loading-space" style={{width:220,height:320}} aria-busy="true" aria-label={tr('Cargando personaje','Loading character')}/> : (
+					<CharacterViewer
+						key={accountUuid}
+						skinUrl={texture.url}
+						model={texture.model}
+						capeUrl={activeCape?.url ?? null}
+						width={220}
+						height={320}
+						zoom={0.98}
+						active={active}
+						fit="home"
+						event="idle"
+						interactive={false}
+						onSkinError={() => {
+							if (activeSkin?.url) setBrokenUrl(activeSkin.url);
+						}}
+					/>
+				) : accountUuid ? (
+					<div
+						className="character-loading-space"
+						style={{ width: 220, height: 320 }}
+						aria-busy="true"
+						aria-label={tr('Cargando personaje', 'Loading character')}
+					/>
+				) : (
 					<div className="no-account-orb" aria-hidden="true">
 						<svg viewBox="0 0 64 64" width={36} height={36}>
-							{[[18.5,32],[45.5,32],[32,18.5],[32,45.5]].map(([x,y]) =>
-								<rect key={x + ':' + y} x={x - 7.8} y={y - 7.8} width={15.6} height={15.6} rx={2} fill="currentColor" transform={`rotate(45 ${x} ${y})`} />)}
+							{[
+								[18.5, 32],
+								[45.5, 32],
+								[32, 18.5],
+								[32, 45.5]
+							].map(([x, y]) => (
+								<rect
+									key={x + ':' + y}
+									x={x - 7.8}
+									y={y - 7.8}
+									width={15.6}
+									height={15.6}
+									rx={2}
+									fill="currentColor"
+									transform={`rotate(45 ${x} ${y})`}
+								/>
+							))}
 						</svg>
 					</div>
 				)}
 			</div>
-			{accountUuid && !isPremium && <p className="account-caption">{tr('Cuenta offline', 'Offline account')}</p>}
+			{accountUuid && !isPremium && (
+				<p className="account-caption">{tr('Cuenta offline', 'Offline account')}</p>
+			)}
 			{!accountUuid && <p className="account-caption">{t('home.noAccountCaption')}</p>}
-			{failed && <p className="skin-error" role="status">{tr('Se muestra la apariencia local.', 'Showing a local outfit.')}</p>}
+			{failed && (
+				<p className="skin-error" role="status">
+					{tr('Se muestra la apariencia local.', 'Showing a local outfit.')}
+				</p>
+			)}
 		</>
 	);
 }

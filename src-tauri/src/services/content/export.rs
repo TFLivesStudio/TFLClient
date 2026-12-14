@@ -1,18 +1,21 @@
-//! Exportar una instancia a `.mrpack`.
-//!
-//! Los mods que resuelven contra el proveedor se referencian por URL (igual
-//! que hace cualquier .mrpack real) — el export sale liviano, no va un jar de
-//! 20MB adentro por cada mod. Todo lo que NO resuelve (jars de otro lado,
-//! config, resourcepacks, shaderpacks) se empaqueta de verdad adentro del
-//! zip, en overrides/ — así es como el formato .mrpack espera ese contenido.
+//! Exportación sin redistribución implícita de binarios. El índice enlaza
+//! archivos verificados. Los overrides solo contienen configuración de texto.
 
 use super::ContentService;
-use super::filesystem::hash_installed_files;
+use crate::services::worlds::{archive_rel, atomic_replace_file, no_link};
+use sha1::{Digest, Sha1};
+use sha2::Sha512;
+use std::{
+    fs,
+    io::{Read, Write},
+    path::Path,
+};
+
 use super::providers::ContentProvider;
 use super::types::ContentVersion;
 use crate::core::PathManager;
 use crate::services::instance_manager;
-use crate::services::zip_util::walkdir_files;
+
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
 
@@ -51,7 +54,7 @@ fn loader_dependency_key(loader: instance_manager::LoaderKind) -> Option<&'stati
 }
 
 /// Entrada del índice para un mod que resolvió contra el proveedor. `None`
-/// si no se puede referenciar por URL con su hash (va embebido en overrides).
+/// si no se puede referenciar por URL con su hash.
 fn index_entry(filename: &str, sha1: &str, version: &ContentVersion) -> Option<MrpackIndexFile> {
     let file = version.files.iter().find(|f| f.has_sha1(sha1))?;
     let sha1 = file.sha1.clone()?;
@@ -85,72 +88,192 @@ fn safe_export_name(name: &str) -> String {
         .collect()
 }
 
-/// Agrega una carpeta entera al zip bajo `overrides/<nombre de la carpeta>`
-/// — sync, corre dentro de spawn_blocking. Si la carpeta no existe (ej. la
-/// instancia no tiene shaderpacks), no hace nada, no es un error.
-fn add_override_dir(
-    zip: &mut zip::ZipWriter<std::fs::File>,
-    source: &std::path::Path,
-    zip_prefix: &str,
-) -> std::io::Result<()> {
-    if !source.is_dir() {
-        return Ok(());
+struct Asset {
+    path: String,
+    sha1: String,
+    sha512: String,
+    size: u64,
+}
+#[derive(Default)]
+struct Plan {
+    assets: Vec<Asset>,
+    config: Vec<(String, String)>,
+    names: HashSet<String>,
+    bytes: u64,
+}
+
+fn io(e: std::io::Error) -> String {
+    e.to_string()
+}
+fn scan(root: &Path, folder: &str, plan: &mut Plan) -> Result<(), String> {
+    let dir = root.join(folder);
+    match fs::symlink_metadata(&dir) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound && !folder.contains('/') => {
+            return Ok(());
+        }
+        Err(e) => return Err(io(e)),
+        Ok(_) => no_link(&dir)?,
     }
-    for entry in walkdir_files(source) {
-        let rel = entry.strip_prefix(source).unwrap_or(&entry);
-        let zip_path = format!("{zip_prefix}/{}", rel.to_string_lossy().replace('\\', "/"));
-        let bytes = std::fs::read(&entry)?;
-        zip.start_file(zip_path, zip::write::SimpleFileOptions::default())?;
-        std::io::Write::write_all(zip, &bytes)?;
+    for item in fs::read_dir(dir).map_err(io)? {
+        let item = item.map_err(io)?;
+        let name = item
+            .file_name()
+            .into_string()
+            .map_err(|_| "Nombre no UTF-8")?;
+        let rel = format!("{folder}/{name}");
+        let path = root.join(archive_rel(&rel)?);
+        no_link(&path)?;
+        if !plan.names.insert(rel.to_lowercase())
+            || plan.names.len() > 10000
+            || rel.matches('/').count() > 32
+        {
+            return Err(format!("Ruta duplicada o límite excedido: {rel}"));
+        }
+        let meta = fs::symlink_metadata(&path).map_err(io)?;
+        if meta.is_dir() && rel.starts_with("config/") {
+            scan(root, &rel, plan)?;
+            continue;
+        }
+        if !meta.is_file() {
+            return Err(format!(
+                "No se puede exportar {rel}: se requiere un archivo regular identificado."
+            ));
+        }
+        let mut file = fs::File::open(&path).map_err(io)?;
+        if rel.starts_with("config/") {
+            let ext = path
+                .extension()
+                .and_then(|v| v.to_str())
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            if !matches!(
+                ext.as_str(),
+                "json"
+                    | "json5"
+                    | "toml"
+                    | "cfg"
+                    | "conf"
+                    | "properties"
+                    | "txt"
+                    | "yaml"
+                    | "yml"
+                    | "ini"
+                    | "xml"
+                    | "snbt"
+                    | "hocon"
+            ) {
+                return Err(format!(
+                    "Contenido sin autorización en {rel}. Solo se admite configuración de texto."
+                ));
+            }
+            let mut value = String::new();
+            file.take(32 * 1024 * 1024 - plan.bytes + 1)
+                .read_to_string(&mut value)
+                .map_err(|_| format!("Configuración no textual: {rel}"))?;
+            plan.bytes += value.len() as u64;
+            if plan.bytes > 32 * 1024 * 1024
+                || value.contains(char::from(0))
+                || value.starts_with("PK") && value.as_bytes().get(2) == Some(&3)
+            {
+                return Err(format!("Configuración binaria o excesiva: {rel}"));
+            }
+            plan.config.push((rel, value));
+        } else {
+            let mut a = Sha1::new();
+            let mut b = Sha512::new();
+            let mut buf = [0u8; 65536];
+            let mut size = 0u64;
+            loop {
+                let n = file.read(&mut buf).map_err(io)?;
+                if n == 0 {
+                    break;
+                }
+                size += n as u64;
+                if size > 1024 * 1024 * 1024 {
+                    return Err(format!("Archivo demasiado grande: {rel}"));
+                }
+                a.update(&buf[..n]);
+                b.update(&buf[..n]);
+            }
+            plan.assets.push(Asset {
+                path: rel,
+                sha1: format!("{:x}", a.finalize()),
+                sha512: format!("{:x}", b.finalize()),
+                size,
+            });
+        }
     }
     Ok(())
 }
 
+fn inventory(root: &Path) -> Result<Plan, String> {
+    no_link(root)?;
+    let mut plan = Plan::default();
+    for folder in ["mods", "resourcepacks", "shaderpacks", "config"] {
+        scan(root, folder, &mut plan)?;
+    }
+    let provenance = root.join(".tfl-curseforge.json");
+    if provenance.try_exists().map_err(io)? {
+        no_link(&provenance)?;
+        #[derive(serde::Deserialize)]
+        struct Record {
+            sha1: String,
+        }
+        let records: Vec<Record> = serde_json::from_reader(
+            fs::File::open(provenance)
+                .map_err(io)?
+                .take(4 * 1024 * 1024),
+        )
+        .map_err(|_| "Metadatos de CurseForge no válidos")?;
+        let blocked: Vec<_> = plan
+            .assets
+            .iter()
+            .filter(|a| records.iter().any(|r| r.sha1.eq_ignore_ascii_case(&a.sha1)))
+            .map(|a| a.path.as_str())
+            .collect();
+        if !blocked.is_empty() {
+            return Err(format!(
+                "CurseForge: sin permiso de redistribución para {}",
+                blocked.join(", ")
+            ));
+        }
+    }
+    Ok(plan)
+}
+
+fn verified_entry(asset: &Asset, v: &ContentVersion) -> Option<MrpackIndexFile> {
+    let mut entry = index_entry(&asset.path, &asset.sha1, v)?;
+    let url = url::Url::parse(entry.downloads.first()?).ok()?;
+    if url.scheme() != "https"
+        || url.host_str() != Some("cdn.modrinth.com")
+        || url.port().is_some()
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || entry.file_size != asset.size
+        || !entry
+            .hashes
+            .get("sha512")?
+            .eq_ignore_ascii_case(&asset.sha512)
+    {
+        return None;
+    }
+    entry.path = asset.path.clone();
+    Some(entry)
+}
+
 fn build_mrpack_zip(
-    instance_dir: &std::path::Path,
-    mods_dir: &std::path::Path,
-    unresolved_mod_filenames: &HashSet<String>,
     index: &MrpackIndex,
-    export_path: &std::path::Path,
-) -> std::io::Result<()> {
-    if let Some(parent) = export_path.parent() {
-        std::fs::create_dir_all(parent)?;
+    config: Vec<(String, String)>,
+) -> std::io::Result<Vec<u8>> {
+    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    let options = zip::write::SimpleFileOptions::default();
+    zip.start_file("modrinth.index.json", options)?;
+    serde_json::to_writer_pretty(&mut zip, index).map_err(std::io::Error::other)?;
+    for (path, data) in config {
+        zip.start_file(format!("overrides/{path}"), options)?;
+        zip.write_all(data.as_bytes())?;
     }
-    let file = std::fs::File::create(export_path)?;
-    let mut zip = zip::ZipWriter::new(file);
-
-    let index_json =
-        serde_json::to_vec_pretty(index).map_err(|e| std::io::Error::other(e.to_string()))?;
-    zip.start_file(
-        "modrinth.index.json",
-        zip::write::SimpleFileOptions::default(),
-    )?;
-    std::io::Write::write_all(&mut zip, &index_json)?;
-
-    // Mods que no resolvieron contra el proveedor — van embebidos de verdad,
-    // no hay URL pública de donde bajarlos después.
-    for filename in unresolved_mod_filenames {
-        let path = mods_dir.join(filename);
-        let Ok(bytes) = std::fs::read(&path) else {
-            continue;
-        };
-        zip.start_file(
-            format!("overrides/mods/{filename}"),
-            zip::write::SimpleFileOptions::default(),
-        )?;
-        std::io::Write::write_all(&mut zip, &bytes)?;
-    }
-
-    for subdir in ["config", "resourcepacks", "shaderpacks"] {
-        add_override_dir(
-            &mut zip,
-            &instance_dir.join(subdir),
-            &format!("overrides/{subdir}"),
-        )?;
-    }
-
-    zip.finish()?;
-    Ok(())
+    Ok(zip.finish()?.into_inner())
 }
 
 impl<P: ContentProvider> ContentService<P> {
@@ -158,45 +281,50 @@ impl<P: ContentProvider> ContentService<P> {
     /// launcher compatible con el formato (incluido este) puede instalarlo.
     /// Devuelve la ruta del archivo generado.
     pub async fn export_mrpack(&self, instance_name: &str) -> Result<String, String> {
-        let name=safe_export_name(instance_name);
-        let path=PathManager::get().get_shared_dir().join("exports").join(format!("{name}-{}.mrpack",uuid::Uuid::new_v4()));
-        self.export_mrpack_to(instance_name,&path).await
+        let name = safe_export_name(instance_name);
+        let path = PathManager::get()
+            .get_shared_dir()
+            .join("exports")
+            .join(format!("{name}-{}.mrpack", uuid::Uuid::new_v4()));
+        self.export_mrpack_to(instance_name, &path).await
     }
-    pub async fn export_mrpack_to(&self, instance_name: &str, export_path: &std::path::Path) -> Result<String, String> {
+    pub async fn export_mrpack_to(
+        &self,
+        instance_name: &str,
+        export_path: &std::path::Path,
+    ) -> Result<String, String> {
+        let _guard = super::mutation_lock(instance_name).await;
         super::ensure_mutable(instance_name, super::types::ContentKind::Mod).await?;
         let instance = instance_manager::get_instance(instance_name).await?;
         if instance.server_type.is_some() {
             return Err("Exporta el servidor con el formato de servidor de TFL Client".into());
         }
         let instance_dir = instance.dir();
-        let mods_dir = instance_dir.join("mods");
 
-        let hashed = hash_installed_files(&mods_dir, "jar").await;
-        let resolved: HashMap<String, ContentVersion> = if hashed.is_empty() {
-            Default::default()
-        } else {
-            let hashes: Vec<String> = hashed.iter().map(|(_, h)| h.clone()).collect();
-            self.provider
-                .versions_from_hashes(&hashes)
-                .await
-                .unwrap_or_default()
-        };
-
+        let plan = tokio::task::spawn_blocking(move || inventory(&instance_dir))
+            .await
+            .map_err(|e| e.to_string())??;
         let mut index_files = Vec::new();
-        let mut unresolved = HashSet::new();
-
-        for (filename, hash) in &hashed {
-            let entry = resolved
-                .get(hash)
-                .and_then(|version| index_entry(filename, hash, version));
-            match entry {
-                Some(entry) => index_files.push(entry),
-                None => {
-                    unresolved.insert(filename.clone());
+        let mut blocked = Vec::new();
+        for chunk in plan.assets.chunks(100) {
+            let hashes: Vec<_> = chunk.iter().map(|a| a.sha1.clone()).collect();
+            let resolved = self.provider.versions_from_hashes(&hashes).await?;
+            for asset in chunk {
+                match resolved
+                    .get(&asset.sha1)
+                    .and_then(|v| verified_entry(asset, v))
+                {
+                    Some(entry) => index_files.push(entry),
+                    None => blocked.push(asset.path.as_str()),
                 }
             }
         }
-
+        if !blocked.is_empty() {
+            return Err(format!(
+                "No se exportó el paquete. Sin referencia verificada de Modrinth ni permiso de redistribución: {}",
+                blocked.join(", ")
+            ));
+        }
         let mut dependencies = HashMap::new();
         dependencies.insert("minecraft".to_string(), instance.mc_version.clone());
         if let (Some(loader_version), Some(key)) = (
@@ -220,24 +348,19 @@ impl<P: ContentProvider> ContentService<P> {
             dependencies,
         };
 
-        let export_path=export_path.to_path_buf();
-        let staged=export_path.with_file_name(format!(".tfl-export-{}.tmp",uuid::Uuid::new_v4()));
-        let instance_dir_clone = instance_dir.clone();
-        let mods_dir_clone = mods_dir.clone();
-        let export_path_clone = staged.clone();
-        let result=tokio::task::spawn_blocking(move || {
-            build_mrpack_zip(
-                &instance_dir_clone,
-                &mods_dir_clone,
-                &unresolved,
-                &index,
-                &export_path_clone,
-            )
+        let dest = export_path.to_owned();
+        let bytes = tokio::task::spawn_blocking(move || build_mrpack_zip(&index, plan.config))
+            .await
+            .map_err(|e| e.to_string())?
+            .map_err(io)?;
+        tokio::task::spawn_blocking(move || {
+            if let Some(parent) = dest.parent() {
+                fs::create_dir_all(parent).map_err(io)?;
+            }
+            atomic_replace_file(&dest, &bytes)
         })
         .await
-        .map_err(|e| e.to_string()).and_then(|r|r.map_err(|e|e.to_string()));
-        if let Err(error)=result {let _=tokio::fs::remove_file(&staged).await;return Err(error);}
-        if let Err(error)=tokio::fs::rename(&staged,&export_path).await {let _=tokio::fs::remove_file(&staged).await;return Err(error.to_string());}
+        .map_err(|e| e.to_string())??;
         Ok(export_path.to_string_lossy().to_string())
     }
 }
@@ -283,7 +406,7 @@ mod tests {
     }
 
     #[test]
-    fn mod_whose_hash_is_not_in_the_version_is_embedded_instead() {
+    fn mismatched_hash_has_no_index_entry() {
         let v = version_with(file(Some("aaa"), None));
         assert!(index_entry("a.jar", "otro", &v).is_none());
     }
@@ -292,5 +415,34 @@ mod tests {
     fn export_name_keeps_only_safe_characters() {
         assert_eq!(safe_export_name("Mi Pack: v1/2"), "Mi_Pack__v1_2");
         assert_eq!(safe_export_name("ok-name_1"), "ok-name_1");
+    }
+
+    #[test]
+    fn refuse_unverified_assets_and_disguised_archives() {
+        let root = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        fs::create_dir_all(root.join("mods")).unwrap();
+        fs::write(root.join("mods/unknown.JAR"), b"unknown").unwrap();
+        let plan = inventory(&root).unwrap();
+        assert_eq!(plan.assets.len(), 1);
+        assert!(plan.config.is_empty());
+        let a = &plan.assets[0];
+        let mut f = file(Some(&a.sha1), Some(&a.sha512));
+        f.size = Some(a.size);
+        assert!(verified_entry(a, &version_with(f.clone())).is_none());
+        f.url = "https://cdn.modrinth.com/data/example.jar".into();
+        assert!(verified_entry(a, &version_with(f.clone())).is_some());
+        f.sha512 = Some("wrong".into());
+        assert!(verified_entry(a, &version_with(f)).is_none());
+        fs::write(
+            root.join(".tfl-curseforge.json"),
+            format!(r#"[{{"sha1":"{}"}}]"#, a.sha1),
+        )
+        .unwrap();
+        assert!(inventory(&root).err().unwrap().contains("CurseForge"));
+        fs::remove_file(root.join(".tfl-curseforge.json")).unwrap();
+        fs::create_dir(root.join("config")).unwrap();
+        fs::write(root.join("config/file.txt"), b"PK\x03\x04").unwrap();
+        assert!(inventory(&root).is_err());
+        fs::remove_dir_all(root).unwrap();
     }
 }

@@ -24,7 +24,12 @@ pub(crate) fn is_auxiliary_jar(filename: &str) -> bool {
 /// Un nombre de archivo que viene de afuera (frontend, API del proveedor) y
 /// termina en una ruta: no puede traer separadores ni `..`.
 pub(crate) fn is_unsafe_filename(filename: &str) -> bool {
-    filename.contains('/') || filename.contains('\\') || filename.contains("..")
+    filename.is_empty()
+        || filename.contains([':', '\0'])
+        || filename.ends_with(['.', ' '])
+        || filename.contains('/')
+        || filename.contains('\\')
+        || filename.contains("..")
 }
 
 pub(crate) fn sha1_hex(bytes: &[u8]) -> String {
@@ -39,6 +44,9 @@ pub async fn list_files(instance_name: &str, kind: ContentKind) -> Result<Vec<St
     let instance = instance_manager::get_instance(instance_name).await?;
     let dir = instance.dir().join(kind.subdir());
     let mut out = Vec::new();
+    if dir.is_symlink() {
+        return Ok(out);
+    }
     let Ok(mut entries) = tokio::fs::read_dir(&dir).await else {
         return Ok(out);
     };
@@ -57,7 +65,7 @@ pub async fn remove_file(
 ) -> Result<(), String> {
     let _maintenance = crate::services::maintenance::operation()?;
     let _mutation = super::mutation_lock(instance_name).await;
-    super::ensure_mutable(instance_name, kind).await?;
+    super::ensure_content_mutable(instance_name, kind).await?;
     remove_file_unlocked(instance_name, kind, filename).await
 }
 
@@ -66,7 +74,7 @@ pub(crate) async fn remove_file_unlocked(
     kind: ContentKind,
     filename: &str,
 ) -> Result<(), String> {
-    super::ensure_mutable(instance_name, kind).await?;
+    super::ensure_content_mutable(instance_name, kind).await?;
     if is_unsafe_filename(filename) {
         return Err("Nombre de archivo inválido".into());
     }
@@ -107,7 +115,7 @@ pub async fn set_enabled(
 ) -> Result<String, String> {
     let _maintenance = crate::services::maintenance::operation()?;
     let _mutation = super::mutation_lock(instance_name).await;
-    super::ensure_mutable(instance_name, kind).await?;
+    super::ensure_content_mutable(instance_name, kind).await?;
     if is_unsafe_filename(filename) {
         return Err("Nombre de archivo inválido".into());
     }
@@ -116,6 +124,12 @@ pub async fn set_enabled(
     let new_name = toggled_name(filename, enabled);
     if new_name == filename {
         return Ok(new_name);
+    }
+    if dir.join(filename).is_symlink() || !dir.join(filename).is_file() {
+        return Err("Archivo no válido".into());
+    }
+    if enabled && let Some(engine) = instance.server_type {
+        super::local_files::validate_server_jar(dir.join(filename), engine).await?;
     }
     if dir.join(&new_name).exists() {
         return Err(format!("Ya existe un archivo llamado \"{new_name}\""));
@@ -143,6 +157,9 @@ pub(crate) async fn hash_installed_files(
     ext: &str,
 ) -> Vec<(String, String)> {
     let mut out = Vec::new();
+    if dir.is_symlink() {
+        return out;
+    }
     let Ok(mut entries) = tokio::fs::read_dir(dir).await else {
         return out;
     };
@@ -155,7 +172,10 @@ pub(crate) async fn hash_installed_files(
         };
         // También los desactivados ("x.jar.disabled") — siguen siendo parte
         // de lo instalado, el usuario tiene que poder verlos y reactivarlos.
-        if !filename.ends_with(&enabled_suffix) && !filename.ends_with(&disabled_suffix) {
+        let lower = filename.to_ascii_lowercase();
+        if path.is_symlink()
+            || (!lower.ends_with(&enabled_suffix) && !lower.ends_with(&disabled_suffix))
+        {
             continue;
         }
         let Ok(bytes) = tokio::fs::read(&path).await else {

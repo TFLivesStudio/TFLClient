@@ -89,6 +89,15 @@ export interface ContentExplorerContext {
 }
 type GetContext = () => ContentExplorerContext;
 
+export function serverModLoader(instance: InstanceData) {
+	const engine = instance.server_type;
+	return engine === 'fabric' || engine === 'forge' || engine === 'neoforge' ? engine : null;
+}
+
+export function supportsServerPlugins(instance: InstanceData) {
+	return ['paper', 'purpur', 'folia', 'divinemc', 'leaf'].includes(instance.server_type ?? '');
+}
+
 function serverTypeFor(instance: InstanceData) {
 	return instance.server_type ?? 'paper';
 }
@@ -106,11 +115,12 @@ function dispatchSearch(
 			return searchMods(
 				query,
 				instance.mc_version,
-				instance.loader,
+				serverModLoader(instance) ?? instance.loader,
 				categories,
 				offset,
 				DEFAULT_PAGE_SIZE,
-				index
+				index,
+				!!instance.server_type
 			);
 		case 'shader':
 			return searchShaders(
@@ -161,7 +171,13 @@ function dispatchInstall(
 	const { instance, kind } = ctx;
 	switch (kind) {
 		case 'mod':
-			return installMod(instance.name, projectId, instance.mc_version, instance.loader, versionId);
+			return installMod(
+				instance.name,
+				projectId,
+				instance.mc_version,
+				serverModLoader(instance) ?? instance.loader,
+				versionId
+			);
 		case 'shader':
 			return installShader(instance.name, projectId, instance.mc_version, versionId);
 		case 'resourcepack':
@@ -189,7 +205,11 @@ function dispatchVersions(
 	const { instance, kind } = ctx;
 	switch (kind) {
 		case 'mod':
-			return getModVersions(projectId, instance.mc_version, instance.loader);
+			return getModVersions(
+				projectId,
+				instance.mc_version,
+				serverModLoader(instance) ?? instance.loader
+			);
 		case 'shader':
 			return getShaderVersions(projectId, instance.mc_version);
 		case 'resourcepack':
@@ -266,7 +286,7 @@ export class ContentExplorer {
 		detailHit: null,
 		detail: null,
 		detailLoading: false,
-		detailError: null,
+		detailError: null
 	}));
 	private disposed = false;
 	dispose() {
@@ -280,55 +300,135 @@ export class ContentExplorer {
 	private getCtx: GetContext;
 
 	// ── Búsqueda / paginación / orden ──────────────────────────────────
-	get query() { return this.store.getState().query; }
-	set query(value: ExplorerSnapshot['query']) { this.store.setState({ query: value }); }
-	get selectedCategories() { return this.store.getState().selectedCategories; }
-	set selectedCategories(value: ExplorerSnapshot['selectedCategories']) { this.store.setState({ selectedCategories: value }); }
+	get query() {
+		return this.store.getState().query;
+	}
+	set query(value: ExplorerSnapshot['query']) {
+		this.store.setState({ query: value });
+	}
+	get selectedCategories() {
+		return this.store.getState().selectedCategories;
+	}
+	set selectedCategories(value: ExplorerSnapshot['selectedCategories']) {
+		this.store.setState({ selectedCategories: value });
+	}
 	/** Sin búsqueda de texto, Relevancia no significa nada — se arranca en
 	 * "más descargados" (pedido del cliente) y se corrige sola si el
 	 * usuario tipea algo (ver `setQuery`). */
-	get sortIndex() { return this.store.getState().sortIndex; }
-	set sortIndex(value: ExplorerSnapshot['sortIndex']) { this.store.setState({ sortIndex: value }); }
-	get offset() { return this.store.getState().offset; }
-	set offset(value: ExplorerSnapshot['offset']) { this.store.setState({ offset: value }); }
+	get sortIndex() {
+		return this.store.getState().sortIndex;
+	}
+	set sortIndex(value: ExplorerSnapshot['sortIndex']) {
+		this.store.setState({ sortIndex: value });
+	}
+	get offset() {
+		return this.store.getState().offset;
+	}
+	set offset(value: ExplorerSnapshot['offset']) {
+		this.store.setState({ offset: value });
+	}
 	readonly limit = DEFAULT_PAGE_SIZE;
-	get results() { return this.store.getState().results; }
-	set results(value: ExplorerSnapshot['results']) { this.store.setState({ results: value }); }
-	get totalHits() { return this.store.getState().totalHits; }
-	set totalHits(value: ExplorerSnapshot['totalHits']) { this.store.setState({ totalHits: value }); }
-	get loading() { return this.store.getState().loading; }
-	set loading(value: ExplorerSnapshot['loading']) { this.store.setState({ loading: value }); }
-	get errorKind() { return this.store.getState().errorKind; }
-	set errorKind(value: ExplorerSnapshot['errorKind']) { this.store.setState({ errorKind: value }); }
-	get errorMessage() { return this.store.getState().errorMessage; }
-	set errorMessage(value: ExplorerSnapshot['errorMessage']) { this.store.setState({ errorMessage: value }); }
+	get results() {
+		return this.store.getState().results;
+	}
+	set results(value: ExplorerSnapshot['results']) {
+		this.store.setState({ results: value });
+	}
+	get totalHits() {
+		return this.store.getState().totalHits;
+	}
+	set totalHits(value: ExplorerSnapshot['totalHits']) {
+		this.store.setState({ totalHits: value });
+	}
+	get loading() {
+		return this.store.getState().loading;
+	}
+	set loading(value: ExplorerSnapshot['loading']) {
+		this.store.setState({ loading: value });
+	}
+	get errorKind() {
+		return this.store.getState().errorKind;
+	}
+	set errorKind(value: ExplorerSnapshot['errorKind']) {
+		this.store.setState({ errorKind: value });
+	}
+	get errorMessage() {
+		return this.store.getState().errorMessage;
+	}
+	set errorMessage(value: ExplorerSnapshot['errorMessage']) {
+		this.store.setState({ errorMessage: value });
+	}
 
 	// ── Instalación / versiones ────────────────────────────────────────
-	get installingId() { return this.store.getState().installingId; }
-	set installingId(value: ExplorerSnapshot['installingId']) { this.store.setState({ installingId: value }); }
-	get pendingIds() { return this.store.getState().pendingIds; }
-	set pendingIds(value: ExplorerSnapshot['pendingIds']) { this.store.setState({ pendingIds: value }); }
-	get installError() { return this.store.getState().installError; }
-	set installError(value: ExplorerSnapshot['installError']) { this.store.setState({ installError: value }); }
-	get openVersionsFor() { return this.store.getState().openVersionsFor; }
-	set openVersionsFor(value: ExplorerSnapshot['openVersionsFor']) { this.store.setState({ openVersionsFor: value }); }
-	get versionOptions() { return this.store.getState().versionOptions; }
-	set versionOptions(value: ExplorerSnapshot['versionOptions']) { this.store.setState({ versionOptions: value }); }
-	get loadingVersions() { return this.store.getState().loadingVersions; }
-	set loadingVersions(value: ExplorerSnapshot['loadingVersions']) { this.store.setState({ loadingVersions: value }); }
+	get installingId() {
+		return this.store.getState().installingId;
+	}
+	set installingId(value: ExplorerSnapshot['installingId']) {
+		this.store.setState({ installingId: value });
+	}
+	get pendingIds() {
+		return this.store.getState().pendingIds;
+	}
+	set pendingIds(value: ExplorerSnapshot['pendingIds']) {
+		this.store.setState({ pendingIds: value });
+	}
+	get installError() {
+		return this.store.getState().installError;
+	}
+	set installError(value: ExplorerSnapshot['installError']) {
+		this.store.setState({ installError: value });
+	}
+	get openVersionsFor() {
+		return this.store.getState().openVersionsFor;
+	}
+	set openVersionsFor(value: ExplorerSnapshot['openVersionsFor']) {
+		this.store.setState({ openVersionsFor: value });
+	}
+	get versionOptions() {
+		return this.store.getState().versionOptions;
+	}
+	set versionOptions(value: ExplorerSnapshot['versionOptions']) {
+		this.store.setState({ versionOptions: value });
+	}
+	get loadingVersions() {
+		return this.store.getState().loadingVersions;
+	}
+	set loadingVersions(value: ExplorerSnapshot['loadingVersions']) {
+		this.store.setState({ loadingVersions: value });
+	}
 
 	// ── Ficha de proyecto (sub-vista de detalle) ───────────────────────
-	get detailProjectId() { return this.store.getState().detailProjectId; }
-	set detailProjectId(value: ExplorerSnapshot['detailProjectId']) { this.store.setState({ detailProjectId: value }); }
+	get detailProjectId() {
+		return this.store.getState().detailProjectId;
+	}
+	set detailProjectId(value: ExplorerSnapshot['detailProjectId']) {
+		this.store.setState({ detailProjectId: value });
+	}
 	/** Snapshot del `ModSearchHit` desde el que se abrió — ver `openDetail`. */
-	get detailHit() { return this.store.getState().detailHit; }
-	set detailHit(value: ExplorerSnapshot['detailHit']) { this.store.setState({ detailHit: value }); }
-	get detail() { return this.store.getState().detail; }
-	set detail(value: ExplorerSnapshot['detail']) { this.store.setState({ detail: value }); }
-	get detailLoading() { return this.store.getState().detailLoading; }
-	set detailLoading(value: ExplorerSnapshot['detailLoading']) { this.store.setState({ detailLoading: value }); }
-	get detailError() { return this.store.getState().detailError; }
-	set detailError(value: ExplorerSnapshot['detailError']) { this.store.setState({ detailError: value }); }
+	get detailHit() {
+		return this.store.getState().detailHit;
+	}
+	set detailHit(value: ExplorerSnapshot['detailHit']) {
+		this.store.setState({ detailHit: value });
+	}
+	get detail() {
+		return this.store.getState().detail;
+	}
+	set detail(value: ExplorerSnapshot['detail']) {
+		this.store.setState({ detail: value });
+	}
+	get detailLoading() {
+		return this.store.getState().detailLoading;
+	}
+	set detailLoading(value: ExplorerSnapshot['detailLoading']) {
+		this.store.setState({ detailLoading: value });
+	}
+	get detailError() {
+		return this.store.getState().detailError;
+	}
+	set detailError(value: ExplorerSnapshot['detailError']) {
+		this.store.setState({ detailError: value });
+	}
 	private detailCache = new Map<string, { fetchedAt: number; detail: ContentProjectDetail }>();
 
 	private searchToken = 0;

@@ -25,9 +25,18 @@ pub struct SearchRequest<'a> {
 
 impl<P: ContentProvider> ContentService<P> {
     pub async fn search(&self, req: SearchRequest<'_>) -> Result<ContentSearchPage, String> {
+        self.search_for_side(false, req).await
+    }
+
+    pub async fn search_for_side(
+        &self,
+        server: bool,
+        req: SearchRequest<'_>,
+    ) -> Result<ContentSearchPage, String> {
         let _perf = crate::core::perf::span("content.search");
         self.provider
             .search(&SearchQuery {
+                server,
                 query: req.query,
                 mc_version: req.mc_version,
                 loader: req.project_type.filters_by_loader().then_some(req.loader),

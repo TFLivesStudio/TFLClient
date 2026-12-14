@@ -25,13 +25,16 @@ function loadServerIcon(address: string): Promise<string | null> {
 	if (cached) return Promise.resolve(cached);
 	const pending = pendingIcons.get(address);
 	if (pending) return pending;
-	const request = pingServer(address).then(({ favicon }) => {
-		if (favicon?.startsWith('data:image/png;base64,')) {
-			serverIcons.set(address, favicon);
-			return favicon;
-		}
-		return null;
-	}).catch(() => null).finally(() => pendingIcons.delete(address));
+	const request = pingServer(address)
+		.then(({ favicon }) => {
+			if (favicon?.startsWith('data:image/png;base64,')) {
+				serverIcons.set(address, favicon);
+				return favicon;
+			}
+			return null;
+		})
+		.catch(() => null)
+		.finally(() => pendingIcons.delete(address));
 	pendingIcons.set(address, request);
 	return request;
 }
@@ -40,10 +43,18 @@ function QuickServerIcon({ address, active }: { address: string; active: boolean
 	useEffect(() => {
 		if (!active) return;
 		let current = true;
-		void loadServerIcon(address).then(value => { if (current) setIcon(value); });
-		return () => { current = false; };
+		void loadServerIcon(address).then((value) => {
+			if (current) setIcon(value);
+		});
+		return () => {
+			current = false;
+		};
 	}, [address, active]);
-	return icon ? <img className="deck-server-icon" src={icon} alt="" draggable={false} /> : <span className="deck-server-icon" aria-hidden="true" />;
+	return icon ? (
+		<img className="deck-server-icon" src={icon} alt="" draggable={false} />
+	) : (
+		<span className="deck-server-icon" aria-hidden="true" />
+	);
 }
 
 const lobby = projectState(() => ({
@@ -56,7 +67,8 @@ const lobby = projectState(() => ({
 export function HomeHero({
 	servers,
 	quickPlay,
-	preview, active = true
+	preview,
+	active = true
 }: {
 	servers: FavoriteServer[];
 	quickPlay: boolean;
@@ -83,7 +95,8 @@ export function HomeHero({
 						accountUuid={user?.uuid ?? null}
 						username={user?.username}
 						isPremium={user?.user_type !== 'Cracked' && !!user}
-						profile={profile} active={active}
+						profile={profile}
+						active={active}
 					/>
 				</div>
 				<div className="deck-launch" data-has-game={!!game}>
@@ -106,10 +119,7 @@ export function HomeHero({
 			</div>
 			{quickPlay && (
 				<footer className="deck-quick">
-					<span>
-						
-						{tr('Acceso rápido', 'Quick play')}
-					</span>
+					<span>{tr('Acceso rápido', 'Quick play')}</span>
 					{quick.map(({ address, name }) => (
 						<button key={address} title={address} onClick={() => openSavedServer(address)}>
 							<QuickServerIcon address={address} active={active && !preview} />

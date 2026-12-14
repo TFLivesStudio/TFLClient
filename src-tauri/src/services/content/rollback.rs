@@ -36,8 +36,20 @@ pub(crate) fn rollback_dir(instance_dir: &Path) -> PathBuf {
 }
 
 async fn read_rollback_manifest(dir: &Path) -> Option<RollbackManifest> {
+    if dir.is_symlink() {
+        return None;
+    }
     let raw = tokio::fs::read(dir.join("manifest.json")).await.ok()?;
-    serde_json::from_slice(&raw).ok()
+    let manifest: RollbackManifest = serde_json::from_slice(&raw).ok()?;
+    if manifest.entries.iter().any(|entry| {
+        std::iter::once(&entry.old).chain(&entry.new).any(|name| {
+            super::filesystem::is_unsafe_filename(name)
+                || !name.to_ascii_lowercase().ends_with(".jar")
+        })
+    }) {
+        return None;
+    }
+    Some(manifest)
 }
 
 /// Arma el rollback mientras `update_all` va reemplazando mods.
@@ -109,7 +121,7 @@ pub async fn rollback_info(instance_name: &str) -> Result<Option<ModRollbackInfo
 pub async fn rollback_update(instance_name: &str) -> Result<u32, String> {
     let _maintenance = crate::services::maintenance::operation()?;
     let _mutation = super::mutation_lock(instance_name).await;
-    super::ensure_mutable(instance_name, super::types::ContentKind::Mod).await?;
+    super::ensure_content_mutable(instance_name, super::types::ContentKind::Mod).await?;
     let instance = instance_manager::get_instance(instance_name).await?;
     let instance_dir = instance.dir();
     restore_rollback(&rollback_dir(&instance_dir), &instance_dir.join("mods")).await
@@ -140,7 +152,7 @@ async fn restore_rollback(rb_dir: &Path, mods_dir: &Path) -> Result<u32, String>
 pub async fn discard_rollback(instance_name: &str) -> Result<(), String> {
     let _maintenance = crate::services::maintenance::operation()?;
     let _mutation = super::mutation_lock(instance_name).await;
-    super::ensure_mutable(instance_name, super::types::ContentKind::Mod).await?;
+    super::ensure_content_mutable(instance_name, super::types::ContentKind::Mod).await?;
     let instance = instance_manager::get_instance(instance_name).await?;
     let _ = tokio::fs::remove_dir_all(rollback_dir(&instance.dir())).await;
     Ok(())

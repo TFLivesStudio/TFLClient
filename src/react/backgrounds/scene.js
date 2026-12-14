@@ -15,10 +15,6 @@ const rgb = (s) => [
 	parseInt(s.slice(3, 5), 16),
 	parseInt(s.slice(5, 7), 16)
 ];
-const mix = (a, b, t) =>
-	`rgb(${rgb(a)
-		.map((v, i) => Math.round(lerp(v, rgb(b)[i], t)))
-		.join(',')})`;
 const mod = (x, m) => ((x % m) + m) % m;
 const palette = {
 	// Each entry: night, twilight, daylight. Colors are selected as clusters, not noise.
@@ -80,8 +76,7 @@ const palette = {
 	boat: ['#684d48', '#9b6c55', '#a17348'],
 	sail: ['#d7b6ac', '#f6c7a2', '#f0e1be']
 };
-const keys = Object.keys(palette),
-	palRGB = keys.map((k) => palette[k].map(rgb));
+const keys = Object.keys(palette);
 const colors = new Map(keys.map((k, i) => [k, `rgb(${i + 1},0,0)`]));
 function canvas(w = W, h = H) {
 	let c = document.createElement('canvas');
@@ -2566,75 +2561,82 @@ function render(world, t) {
 	return world.frame.c;
 }
 // Fixed 80-second cycle; real-time, even when the compositor throttles RAF.
-export function mountEldervale(canvasElement, isActive=()=>true) {
- const status = (state, reason = '') => {
-  canvasElement.dataset.sceneState = state;
-  canvasElement.dataset.sceneReason = reason;
- };
- let active = true, world = null, g = null, frames = 0, cost = 0;
- let nextRetry = 0, failures = 0, nextDraw = 0, lost = false;
- const start = performance.now();
- canvasElement.width = W;
- canvasElement.height = H;
- status('loading');
- function paint(_delta, now) {
-  if (!active || !isActive() || lost || now < nextRetry || now < nextDraw) return;
-  const began = performance.now();
-  try {
-   // Draw at the original logical pixel grid, not the monitor's DPR.
-   // CSS scales the completed frame; this also works on software Canvas2D.
-   g ??= canvasElement.getContext('2d', { alpha: false, willReadFrequently: true });
-   if (!g) throw new Error('Canvas 2D unavailable');
-   world ??= build();
-   const elapsed = (now - start) / 1000;
-   const rendered = render(world, elapsed);
-   g.imageSmoothingEnabled = false;
-   g.drawImage(rendered, 0, 0);
-   canvasElement.dataset.sceneFrame = String(++frames);
-   canvasElement.dataset.sceneTime = elapsed.toFixed(3);
-   status('running');
-   failures = 0;
-   nextRetry = 0;
-   cost = cost * 0.9 + (performance.now() - began) * 0.1;
-   const fps = cost > 36 ? 20 : cost > 20 ? 24 : cost > 10 ? 30 : 60;
-   canvasElement.dataset.sceneTargetFps = String(fps);
-   nextDraw = now + 1000 / fps - 2;
-  } catch (error) {
-   failures++;
-   status('recovering', 'render-error');
-   canvasElement.dataset.sceneError = String(error);
-   // Rebuild CPU resources after a transient failure instead of freezing forever.
-   world = null;
-   g = null;
-   nextRetry = now + Math.min(2000, 200 * 2 ** Math.min(failures, 4));
-   if (failures === 1) console.error('[Eldervale] Recovering renderer', error);
-  }
- }
- const onLost = () => {
-  lost = true;
-  status('recovering', 'context-lost');
- };
- const onRestored = () => {
-  lost = false;
-  g = null;
-  world = null;
-  nextRetry = 0;
-  nextDraw = 0;
-  paint(0, performance.now());
- };
- canvasElement.addEventListener('contextlost', onLost);
- canvasElement.addEventListener('contextrestored', onRestored);
- // Never depend on focus, IntersectionObserver, document.hidden or reduced motion.
- // Only explicit navigation away from Home skips drawing; its timeline continues.
- // Switching to a static background unmounts it.
- paint(0, start);
- const stop = subscribeFrame(paint, 60);
- return () => {
-  active = false;
-  stop();
-  canvasElement.removeEventListener('contextlost', onLost);
-  canvasElement.removeEventListener('contextrestored', onRestored);
-  world = null;
-  g = null;
- };
+export function mountEldervale(canvasElement, isActive = () => true) {
+	const status = (state, reason = '') => {
+		canvasElement.dataset.sceneState = state;
+		canvasElement.dataset.sceneReason = reason;
+	};
+	let active = true,
+		world = null,
+		g = null,
+		frames = 0,
+		cost = 0;
+	let nextRetry = 0,
+		failures = 0,
+		nextDraw = 0,
+		lost = false;
+	const start = performance.now();
+	canvasElement.width = W;
+	canvasElement.height = H;
+	status('loading');
+	function paint(_delta, now) {
+		if (!active || !isActive() || lost || now < nextRetry || now < nextDraw) return;
+		const began = performance.now();
+		try {
+			// Draw at the original logical pixel grid, not the monitor's DPR.
+			// CSS scales the completed frame; this also works on software Canvas2D.
+			g ??= canvasElement.getContext('2d', { alpha: false, willReadFrequently: true });
+			if (!g) throw new Error('Canvas 2D unavailable');
+			world ??= build();
+			const elapsed = (now - start) / 1000;
+			const rendered = render(world, elapsed);
+			g.imageSmoothingEnabled = false;
+			g.drawImage(rendered, 0, 0);
+			canvasElement.dataset.sceneFrame = String(++frames);
+			canvasElement.dataset.sceneTime = elapsed.toFixed(3);
+			status('running');
+			failures = 0;
+			nextRetry = 0;
+			cost = cost * 0.9 + (performance.now() - began) * 0.1;
+			const fps = cost > 36 ? 20 : cost > 20 ? 24 : cost > 10 ? 30 : 60;
+			canvasElement.dataset.sceneTargetFps = String(fps);
+			nextDraw = now + 1000 / fps - 2;
+		} catch (error) {
+			failures++;
+			status('recovering', 'render-error');
+			canvasElement.dataset.sceneError = String(error);
+			// Rebuild CPU resources after a transient failure instead of freezing forever.
+			world = null;
+			g = null;
+			nextRetry = now + Math.min(2000, 200 * 2 ** Math.min(failures, 4));
+			if (failures === 1) console.error('[Eldervale] Recovering renderer', error);
+		}
+	}
+	const onLost = () => {
+		lost = true;
+		status('recovering', 'context-lost');
+	};
+	const onRestored = () => {
+		lost = false;
+		g = null;
+		world = null;
+		nextRetry = 0;
+		nextDraw = 0;
+		paint(0, performance.now());
+	};
+	canvasElement.addEventListener('contextlost', onLost);
+	canvasElement.addEventListener('contextrestored', onRestored);
+	// Never depend on focus, IntersectionObserver, document.hidden or reduced motion.
+	// Only explicit navigation away from Home skips drawing; its timeline continues.
+	// Switching to a static background unmounts it.
+	paint(0, start);
+	const stop = subscribeFrame(paint, 60);
+	return () => {
+		active = false;
+		stop();
+		canvasElement.removeEventListener('contextlost', onLost);
+		canvasElement.removeEventListener('contextrestored', onRestored);
+		world = null;
+		g = null;
+	};
 }

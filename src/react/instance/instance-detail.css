@@ -1,6 +1,9 @@
-.react-instance-scope{height:100%;min-height:0;min-width:0}
+.react-instance-scope {
+	height: 100%;
+	min-height: 0;
+	min-width: 0;
+}
 @scope (.react-instance-scope) {
-
 	.instance-overview {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
@@ -671,8 +674,22 @@
 			height: 48px;
 		}
 	}
-
 }
-.react-instance-scope .tab-content>.react-instance-panel,.react-instance-scope .tab-content>.overview-columns{margin-bottom:12px}.react-instance-scope .instance-settings-body>*{margin-bottom:12px}
-.react-instance-scope .tab-content:has(>.react-server-console) { overflow:hidden;display:flex;flex-direction:column;padding-bottom:0;scrollbar-gutter:auto; }
-.react-instance-scope .tab-content>.react-server-console { flex:1;min-height:0; }
+.react-instance-scope .tab-content > .react-instance-panel,
+.react-instance-scope .tab-content > .overview-columns {
+	margin-bottom: 12px;
+}
+.react-instance-scope .instance-settings-body > * {
+	margin-bottom: 12px;
+}
+.react-instance-scope .tab-content:has(> .react-server-console) {
+	overflow: hidden;
+	display: flex;
+	flex-direction: column;
+	padding-bottom: 0;
+	scrollbar-gutter: auto;
+}
+.react-instance-scope .tab-content > .react-server-console {
+	flex: 1;
+	min-height: 0;
+}

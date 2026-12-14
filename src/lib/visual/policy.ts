@@ -115,7 +115,9 @@ export function parsePreferences(raw: unknown): VisualPreferences {
 		instances[id] = {
 			favorite: meta.favorite === true,
 			group: typeof meta.group === 'string' && groups.includes(meta.group) ? meta.group : '',
-			artwork: 'auto'
+			artwork: ARTWORKS.includes(meta.artwork as (typeof ARTWORKS)[number])
+				? String(meta.artwork)
+				: 'auto'
 		};
 	}
 	return {

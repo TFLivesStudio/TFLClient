@@ -1,6 +1,9 @@
 import { observable } from '$lib/state/observable';
 export type Reaction = 'idle' | 'launch' | 'success' | 'error';
-export const reaction = observable<{ kind: Reaction; sequence: number }>({ kind: 'idle', sequence: 0 });
+export const reaction = observable<{ kind: Reaction; sequence: number }>({
+	kind: 'idle',
+	sequence: 0
+});
 let timer: ReturnType<typeof setTimeout> | undefined;
 /** Called only by real operations/events. No progress values are synthesized. */
 export function react(kind: Reaction) {

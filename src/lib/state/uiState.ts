@@ -132,7 +132,9 @@ export const flow = {
 };
 
 /** Deep settings links share the canonical registry with the panel search. */
-export const settingsIntent = observable<{ target: import('$lib/settings/catalog').SettingId | null }>({
+export const settingsIntent = observable<{
+	target: import('$lib/settings/catalog').SettingId | null;
+}>({
 	target: null
 });
 export function openSettingsAt(target: import('$lib/settings/catalog').SettingId) {

@@ -7,11 +7,7 @@ import { CreateClientDialog } from './CreateClientDialog';
 import { ContextMenu } from './ContextMenu';
 import { buildInstanceContextMenuItems } from '$lib/app/instanceContextMenu';
 import { appState } from '$lib/state/state';
-import {
-	handleCreated,
-	handleServerCreated,
-	refreshInstances
-} from '$lib/state/instanceState';
+import { handleCreated, handleServerCreated, refreshInstances } from '$lib/state/instanceState';
 import {
 	closeInstanceContextMenu,
 	closeModal,
@@ -74,9 +70,7 @@ export function ModalHost() {
 	);
 	return (
 		<>
-			{open.activities && (
-				<Activities onClose={() => closeModal('activities')} />
-			)}
+			{open.activities && <Activities onClose={() => closeModal('activities')} />}
 			{/* DOM order determines the stacking of dialogs at the same z-index. */}
 			{open.createChooser && <CreateClientDialog />}
 			<Suspense fallback={<LoadingDialog close={() => closeModal('importInstance')} />}>
@@ -112,7 +106,13 @@ export function ModalHost() {
 				{open.skinManager && <SkinManagerModal onClose={() => closeModal('skinManager')} />}
 			</Suspense>
 			{contextMenu && (
-				<ContextMenu key={contextMenu.instance.uuid + ':' + contextMenu.x + ':' + contextMenu.y} x={contextMenu.x} y={contextMenu.y} items={buildInstanceContextMenuItems(contextMenu.instance)} onClose={closeInstanceContextMenu} />
+				<ContextMenu
+					key={contextMenu.instance.uuid + ':' + contextMenu.x + ':' + contextMenu.y}
+					x={contextMenu.x}
+					y={contextMenu.y}
+					items={buildInstanceContextMenuItems(contextMenu.instance)}
+					onClose={closeInstanceContextMenu}
+				/>
 			)}
 			<Suspense fallback={<LoadingDialog close={() => closeModal('joinServer')} />}>
 				{open.joinServer && (

@@ -18,7 +18,18 @@ export interface LanguageOption {
 	packageId?: string;
 	messages: Record<string, LanguageMessage>;
 }
-export const BUILTIN_LOCALES = ['en-US', 'es-419', 'pt-BR', 'de-DE', 'ru-RU', 'hi-IN', 'ja-JP', 'fr-FR', 'tr-TR', 'ko-KR'] as const;
+export const BUILTIN_LOCALES = [
+	'en-US',
+	'es-419',
+	'pt-BR',
+	'de-DE',
+	'ru-RU',
+	'hi-IN',
+	'ja-JP',
+	'fr-FR',
+	'tr-TR',
+	'ko-KR'
+] as const;
 export function canonicalLocale(value: unknown): string | null {
 	if (value === 'es') return 'es-419';
 	if (value === 'en') return 'en-US';

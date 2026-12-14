@@ -48,7 +48,13 @@ let generation = 0;
 let lastFallback: 'es-419' | 'en-US' = 'es-419';
 export function languageOptions(): LanguageOption[] {
 	// An existing installed language pack may augment a newly built-in language.
-	return [...builtins.map(builtin=>{const addon=languageState.addons.find(x=>x.locale===builtin.locale);return addon?{...builtin,messages:addon.messages}:builtin;}), ...languageState.addons.filter(addon=>!builtins.some(b=>b.locale===addon.locale))];
+	return [
+		...builtins.map((builtin) => {
+			const addon = languageState.addons.find((x) => x.locale === builtin.locale);
+			return addon ? { ...builtin, messages: addon.messages } : builtin;
+		}),
+		...languageState.addons.filter((addon) => !builtins.some((b) => b.locale === addon.locale))
+	];
 }
 function requestedLocale() {
 	return canonicalLocale(appState.settings?.locale) ?? legacy;
@@ -69,7 +75,10 @@ export async function setLocale(locale: Locale): Promise<void> {
 	const normalized = canonicalLocale(locale);
 	if (!normalized || !languageOptions().some((language) => language.locale === normalized)) {
 		languageState.retryLocale = null;
-		languageState.error = localizePhrase('El idioma no está disponible. Activa el complemento correspondiente y vuelve a intentarlo.','The language is unavailable. Enable the corresponding extension and try again.');
+		languageState.error = localizePhrase(
+			'El idioma no está disponible. Activa el complemento correspondiente y vuelve a intentarlo.',
+			'The language is unavailable. Enable the corresponding extension and try again.'
+		);
 		return;
 	}
 	if (languageState.saving) return;
@@ -80,7 +89,10 @@ export async function setLocale(locale: Locale): Promise<void> {
 		await patchSettings({ locale: normalized });
 		legacy = normalized;
 	} catch {
-		languageState.error = localizePhrase('No se pudo guardar el idioma. Se conserva la selección anterior.','The language could not be saved. The previous selection remains active.');
+		languageState.error = localizePhrase(
+			'No se pudo guardar el idioma. Se conserva la selección anterior.',
+			'The language could not be saved. The previous selection remains active.'
+		);
 		languageState.retryLocale = normalized;
 	} finally {
 		languageState.saving = false;
@@ -90,25 +102,25 @@ export async function setLocale(locale: Locale): Promise<void> {
 /** One lifecycle, started with Addons. Settings remain the sole durable preference store. */
 export function startLanguageLifecycle() {
 	const stopDocument = observe(() => {
-			const chosen = activeLanguage();
-			if (typeof document !== 'undefined') {
-				document.documentElement.lang = chosen.locale;
-				document.documentElement.dir = chosen.direction;
-			}
+		const chosen = activeLanguage();
+		if (typeof document !== 'undefined') {
+			document.documentElement.lang = chosen.locale;
+			document.documentElement.dir = chosen.direction;
+		}
 	});
 	const stopPreference = observe(() => {
-			const settings = appState.settings;
-			const requested = requestedLocale();
-			const loaded = languageState.loaded;
-			const available = languageOptions().some((language) => language.locale === requested);
-			if (!settings || languageState.saving || languageState.error) return;
-			if (!settings.locale && available) {
-				void setLocale(requested);
-				return;
-			}
-			if (loaded && !available) {
-				void setLocale(lastFallback);
-			}
+		const settings = appState.settings;
+		const requested = requestedLocale();
+		const loaded = languageState.loaded;
+		const available = languageOptions().some((language) => language.locale === requested);
+		if (!settings || languageState.saving || languageState.error) return;
+		if (!settings.locale && available) {
+			void setLocale(requested);
+			return;
+		}
+		if (loaded && !available) {
+			void setLocale(lastFallback);
+		}
 	});
 	return () => {
 		generation++;
@@ -135,7 +147,7 @@ export function syncAddonLanguages(addons: AddonCatalog) {
 			if (
 				language.schemaVersion !== 1 ||
 				canonicalLocale(language.locale) !== language.locale ||
-				['es-419','en-US'].includes(language.locale) ||
+				['es-419', 'en-US'].includes(language.locale) ||
 				!['ltr', 'rtl'].includes(language.direction) ||
 				!['es-419', 'en-US'].includes(language.fallback)
 			)
@@ -191,15 +203,19 @@ export function translateMessage(
 	const source = (catalog.messages as Record<string, { source: string }>)[key];
 	const contribution = language.messages[key];
 	const native = builtinMessage(language.locale, english);
-	const validContribution = contribution && source?.source === english && validLanguageMessage(contribution, english);
-	const value =
-		validContribution
-			? contribution
-			: native ?? (language.fallback === 'en-US'
-				? neutralBuiltin(english,'en-US')
-				: neutralBuiltin(spanish,'es-419'));
+	const validContribution =
+		contribution && source?.source === english && validLanguageMessage(contribution, english);
+	const value = validContribution
+		? contribution
+		: (native ??
+			(language.fallback === 'en-US'
+				? neutralBuiltin(english, 'en-US')
+				: neutralBuiltin(spanish, 'es-419')));
 	// English/Spanish plural suffixes are not grammatical in other languages.
-	const parameters = !validContribution && native && key === 'instanceDetail.integrityMissing' && vars ? { ...vars, plural: '' } : vars;
+	const parameters =
+		!validContribution && native && key === 'instanceDetail.integrityMissing' && vars
+			? { ...vars, plural: '' }
+			: vars;
 	return formatLanguageMessage(value, language.locale, parameters);
 }
 export function localizePhrase(spanish: string, english: string): string {

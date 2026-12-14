@@ -43,10 +43,19 @@ export function App() {
 			{!isLogWindow && (
 				<>
 					<DragDropOverlay />
-					<CommandPalette instances={instances} blocked={blocked} onSelectInstance={selectInstance}
-						onCreate={() => { navigate('library'); openModal('createChooser'); }}
-						onOpenSettings={() => openModal('settings')} onOpenTflSelection={() => openModal('tflSelection')}
-						onJoinServer={() => openModal('joinServer')} onOpenSkinManager={() => openModal('skinManager')} />
+					<CommandPalette
+						instances={instances}
+						blocked={blocked}
+						onSelectInstance={selectInstance}
+						onCreate={() => {
+							navigate('library');
+							openModal('createChooser');
+						}}
+						onOpenSettings={() => openModal('settings')}
+						onOpenTflSelection={() => openModal('tflSelection')}
+						onJoinServer={() => openModal('joinServer')}
+						onOpenSkinManager={() => openModal('skinManager')}
+					/>
 					{!needsOnboarding && <WhatsNewTips />}
 				</>
 			)}

@@ -53,23 +53,47 @@ pub fn service() -> ContentService<ModrinthProvider> {
     ContentService::new(ModrinthProvider)
 }
 
-/// Shared by UI and MCP mutations: official curation is installation provenance, not a loader.
-pub(crate) async fn ensure_mutable(instance: &str, kind: types::ContentKind) -> Result<(), String> {
-    let instance = crate::services::instance_manager::get_instance(instance).await?;
-    use crate::services::instance_manager::ServerType;
-    use types::ContentKind;
-    match (instance.server_type, kind) {
-        (Some(ServerType::Paper | ServerType::Purpur | ServerType::Folia | ServerType::Divinemc | ServerType::Leaf | ServerType::Mohist | ServerType::Arclight), ContentKind::Plugin) => {}
-        (_, ContentKind::Plugin) => {
-            return Err("Los plugins requieren un software de servidor compatible".into());
+use crate::services::instance_manager::{self, InstanceData, ServerType};
+use types::ContentKind;
+
+// Pack imports, client exports and CurseForge still require a client instance.
+pub(crate) async fn ensure_mutable(name: &str, kind: ContentKind) -> Result<(), String> {
+    let instance = ensure_content_mutable(name, kind).await?;
+    if instance.server_type.is_some() {
+        return Err("Esta acción requiere una instancia de cliente".into());
+    }
+    Ok(())
+}
+
+pub(crate) fn server_supports(engine: ServerType, kind: ContentKind) -> bool {
+    use ServerType::*;
+    match kind {
+        ContentKind::Mod => matches!(engine, Fabric | Forge | Neoforge),
+        ContentKind::Plugin => matches!(engine, Paper | Purpur | Folia | Divinemc | Leaf),
+        _ => false,
+    }
+}
+
+pub(crate) async fn ensure_content_mutable(
+    name: &str,
+    kind: ContentKind,
+) -> Result<InstanceData, String> {
+    let instance = instance_manager::get_instance(name).await?;
+    if let Some(engine) = instance.server_type {
+        if !server_supports(engine, kind) {
+            return Err("Este servidor no admite este tipo de contenido".into());
         }
-        (Some(_), _) => {
-            return Err(
-                "Esta acción instala contenido de cliente. Gestiona los datapacks desde Mundos."
-                    .into(),
-            );
+        if instance.preparation.is_some()
+            || crate::services::server_process::is_server_running(name)
+        {
+            return Err("Espera a que termine la preparación y detén el servidor".into());
         }
-        (None, _) => {}
+    } else if kind == ContentKind::Plugin {
+        return Err("Los plugins requieren un servidor compatible".into());
+    }
+    let dir = instance.dir().join(kind.subdir());
+    if dir.is_symlink() {
+        return Err("Carpeta de contenido no segura".into());
     }
     if matches!(kind, types::ContentKind::Mod | types::ContentKind::Shader) {
         if crate::services::selection::installer::is_selection_instance(&instance.dir()) {
@@ -78,13 +102,14 @@ pub(crate) async fn ensure_mutable(instance: &str, kind: types::ContentKind) -> 
             }
             if !instance
                 .selection
+                .as_ref()
                 .is_some_and(|identity| identity.shader_support)
             {
                 return Err("Este cliente no declara compatibilidad con shaders.".into());
             }
         }
     }
-    Ok(())
+    Ok(instance)
 }
 
 // Shared by Tauri and MCP; no UI-level guard can replace this lock.
@@ -106,4 +131,25 @@ pub(crate) async fn mutation_lock(instance: &str) -> tokio::sync::OwnedMutexGuar
         }
     };
     lock.lock_owned().await
+}
+
+#[cfg(test)]
+mod capability_tests {
+    use super::*;
+    use ServerType::*;
+    #[test]
+    fn engines_only_accept_declared_content() {
+        for engine in [Fabric, Forge, Neoforge] {
+            assert!(server_supports(engine, ContentKind::Mod));
+            assert!(!server_supports(engine, ContentKind::Plugin));
+        }
+        for engine in [Paper, Purpur, Divinemc, Leaf, Folia] {
+            assert!(server_supports(engine, ContentKind::Plugin));
+            assert!(!server_supports(engine, ContentKind::Mod));
+        }
+        for engine in [Vanilla, Mohist, Arclight] {
+            assert!(!server_supports(engine, ContentKind::Mod));
+            assert!(!server_supports(engine, ContentKind::Plugin));
+        }
+    }
 }

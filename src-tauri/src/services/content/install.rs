@@ -8,7 +8,7 @@ use super::download::download_version_files;
 use super::filesystem::remove_file_unlocked as remove_file;
 use super::installed::InstalledProjects;
 use super::providers::ContentProvider;
-use super::types::ContentKind;
+use super::types::{ContentKind, ContentVersion};
 use crate::core::{AppEvent, emit};
 use std::collections::HashSet;
 
@@ -37,7 +37,13 @@ impl<P: ContentProvider> ContentService<P> {
     pub async fn install(&self, request: InstallRequest<'_>) -> Result<(), String> {
         let _maintenance = crate::services::maintenance::operation()?;
         let _mutation = super::mutation_lock(request.instance_name).await;
-        super::ensure_mutable(request.instance_name, request.kind).await?;
+        let target = super::ensure_content_mutable(request.instance_name, request.kind).await?;
+        if let Some(engine) = target.server_type {
+            if request.loader != engine.as_str() || request.mc_version != target.mc_version {
+                return Err("El software o la versión no coinciden con el servidor".into());
+            }
+            return self.install_server(&request).await;
+        }
         let _perf = crate::core::perf::span("content.install");
         let installed = if request.kind == ContentKind::Mod {
             // Chequeo de conflictos conocidos ANTES de instalar — antes esto
@@ -73,6 +79,98 @@ impl<P: ContentProvider> ContentService<P> {
         let mut seen = HashSet::new();
         self.install_recursive(&ctx, request.project_id, request.version_id, 0, &mut seen)
             .await
+    }
+
+    // Resolve pinned builds and dependencies against the actual engine before writing any JARs.
+    // The client-only fallback dependency list must never be used on a dedicated server.
+    pub(crate) async fn server_build(
+        &self,
+        project_id: &str,
+        version_id: Option<&str>,
+        mc: &str,
+        engine: &str,
+    ) -> Result<ContentVersion, String> {
+        if project_id.is_empty()
+            || !project_id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+        {
+            return Err("Identificador de proyecto inválido".into());
+        }
+        let project = self.project_detail(project_id).await?;
+        if !project.server_supported {
+            return Err(format!(
+                "{} no declara compatibilidad con servidores",
+                project.title
+            ));
+        }
+        let versions = self
+            .provider
+            .list_versions(&project.project_id, mc, Some(engine))
+            .await?;
+        versions
+            .into_iter()
+            .find(|v| {
+                v.project_id == project.project_id
+                    && version_id.is_none_or(|id| v.id == id)
+                    && !v.files.is_empty()
+                    && v.files.iter().all(|file| {
+                        file.filename.to_ascii_lowercase().ends_with(".jar")
+                            && !super::filesystem::is_unsafe_filename(&file.filename)
+                    })
+            })
+            .ok_or_else(|| {
+                format!(
+                    "No hay una versión compatible de {} para {engine} {mc}",
+                    project.title
+                )
+            })
+    }
+
+    async fn install_server(&self, req: &InstallRequest<'_>) -> Result<(), String> {
+        let installed = self.installed_projects(req.instance_name, req.kind).await;
+        let mut plan: Vec<ContentVersion> = Vec::new();
+        let mut pending = vec![(
+            req.project_id.to_string(),
+            req.version_id.map(str::to_owned),
+            0u8,
+        )];
+        while let Some((project, pin, depth)) = pending.pop() {
+            if let Some(old) = plan.iter().find(|v| v.project_id == project) {
+                if pin.as_ref().is_some_and(|id| *id != old.id) {
+                    return Err("Dependencias de servidor incompatibles".into());
+                }
+                continue;
+            }
+            if depth > MAX_DEPENDENCY_DEPTH || plan.len() >= 128 {
+                return Err("Demasiadas dependencias de servidor".into());
+            }
+            if depth > 0 && pin.is_none() && installed.contains_key(&project) {
+                continue;
+            }
+            let version = self
+                .server_build(&project, pin.as_deref(), req.mc_version, req.loader)
+                .await?;
+            for dep in required_dependencies(&version) {
+                let id = self
+                    .dependency_project_id(dep)
+                    .await?
+                    .ok_or("Dependencia requerida sin proyecto")?;
+                pending.push((id, dep.version_id.clone(), depth + 1));
+            }
+            plan.push(version);
+        }
+        for version in plan.into_iter().rev() {
+            let files = download_version_files(req.instance_name, &version, req.kind).await?;
+            if let Some(old) = installed.get(&version.project_id) {
+                for file in old {
+                    if !files.contains(file) {
+                        remove_file(req.instance_name, req.kind, file).await?;
+                    }
+                }
+            }
+        }
+        Ok(())
     }
 
     async fn install_recursive(

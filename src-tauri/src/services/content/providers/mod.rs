@@ -84,6 +84,7 @@ impl ProjectType {
 
 /// Parámetros de una búsqueda ya normalizados.
 pub struct SearchQuery<'a> {
+    pub server: bool,
     pub query: &'a str,
     pub mc_version: &'a str,
     /// `Some` solo si el tipo de contenido se filtra por loader (ver

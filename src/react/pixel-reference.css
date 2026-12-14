@@ -1,258 +1,1243 @@
 /* Pixel changes the appearance of the shared Modern components, not their structure.
    Do not create frames for borderless content or transparent idle actions. */
-html[data-visual="pixel"] {
- --pixel-cut:polygon(0 3px,1px 3px,1px 1px,3px 1px,3px 0,calc(100% - 3px) 0,calc(100% - 3px) 1px,calc(100% - 1px) 1px,calc(100% - 1px) 3px,100% 3px,100% calc(100% - 3px),calc(100% - 1px) calc(100% - 3px),calc(100% - 1px) calc(100% - 1px),calc(100% - 3px) calc(100% - 1px),calc(100% - 3px) 100%,3px 100%,3px calc(100% - 1px),1px calc(100% - 1px),1px calc(100% - 3px),0 calc(100% - 3px));
- --small-cut:var(--pixel-cut);
- --pixel-frame:url("/ui/pixel-frame-dark.svg");
- --pixel-panel-frame:url("/ui/pixel-panel-dark.svg");
- --pixel-key:#292d3c; --pixel-key-hover:#323746; --pixel-key-down:#202431;
- --pixel-key-text:#e8eaf0; --pixel-neutral-edge:#050810;
- --pixel-selected:#20252e; --pixel-focus:#a2a8b3;
- --border-radius:3px; --border-radius-sm:3px; --border-radius-lg:3px;
+html[data-visual='pixel'] {
+	--pixel-cut: polygon(
+		0 3px,
+		1px 3px,
+		1px 1px,
+		3px 1px,
+		3px 0,
+		calc(100% - 3px) 0,
+		calc(100% - 3px) 1px,
+		calc(100% - 1px) 1px,
+		calc(100% - 1px) 3px,
+		100% 3px,
+		100% calc(100% - 3px),
+		calc(100% - 1px) calc(100% - 3px),
+		calc(100% - 1px) calc(100% - 1px),
+		calc(100% - 3px) calc(100% - 1px),
+		calc(100% - 3px) 100%,
+		3px 100%,
+		3px calc(100% - 1px),
+		1px calc(100% - 1px),
+		1px calc(100% - 3px),
+		0 calc(100% - 3px)
+	);
+	--small-cut: var(--pixel-cut);
+	--pixel-frame: url('/ui/pixel-frame-dark.svg');
+	--pixel-panel-frame: url('/ui/pixel-panel-dark.svg');
+	--pixel-key: #292d3c;
+	--pixel-key-hover: #323746;
+	--pixel-key-down: #202431;
+	--pixel-key-text: #e8eaf0;
+	--pixel-neutral-edge: #050810;
+	--pixel-selected: #20252e;
+	--pixel-focus: #a2a8b3;
+	--border-radius: 3px;
+	--border-radius-sm: 3px;
+	--border-radius-lg: 3px;
 }
-html[data-visual="pixel"][data-theme="light"] {
- --pixel-frame:url("/ui/pixel-frame-light.svg");
- --pixel-panel-frame:url("/ui/pixel-panel-light.svg");
- --pixel-key:#e4e8ef; --pixel-key-hover:#d5dce6; --pixel-key-down:#c3cbd8;
- --pixel-key-text:#182230; --pixel-neutral-edge:#818a99; --pixel-selected:#dce2eb; --pixel-focus:#536172;
+html[data-visual='pixel'][data-theme='light'] {
+	--pixel-frame: url('/ui/pixel-frame-light.svg');
+	--pixel-panel-frame: url('/ui/pixel-panel-light.svg');
+	--pixel-key: #e4e8ef;
+	--pixel-key-hover: #d5dce6;
+	--pixel-key-down: #c3cbd8;
+	--pixel-key-text: #182230;
+	--pixel-neutral-edge: #818a99;
+	--pixel-selected: #dce2eb;
+	--pixel-focus: #536172;
 }
-html[data-visual="pixel"][data-surface="oled"]:not([data-theme="light"]) {
- --pixel-frame:url("/ui/pixel-frame-oled.svg");
- --pixel-panel-frame:url("/ui/pixel-panel-oled.svg");
- --pixel-key:#181b23; --pixel-key-hover:#242832; --pixel-key-down:#101218;
- --pixel-neutral-edge:#282c35; --pixel-selected:#171b24;
+html[data-visual='pixel'][data-surface='oled']:not([data-theme='light']) {
+	--pixel-frame: url('/ui/pixel-frame-oled.svg');
+	--pixel-panel-frame: url('/ui/pixel-panel-oled.svg');
+	--pixel-key: #181b23;
+	--pixel-key-hover: #242832;
+	--pixel-key-down: #101218;
+	--pixel-neutral-edge: #282c35;
+	--pixel-selected: #171b24;
 }
-.style-option.pixel-demo {--pixel-cut:polygon(0 3px,1px 3px,1px 1px,3px 1px,3px 0,calc(100% - 3px) 0,calc(100% - 3px) 1px,calc(100% - 1px) 1px,calc(100% - 1px) 3px,100% 3px,100% calc(100% - 3px),calc(100% - 1px) calc(100% - 3px),calc(100% - 1px) calc(100% - 1px),calc(100% - 3px) calc(100% - 1px),calc(100% - 3px) 100%,3px 100%,3px calc(100% - 1px),1px calc(100% - 1px),1px calc(100% - 3px),0 calc(100% - 3px));}
+.style-option.pixel-demo {
+	--pixel-cut: polygon(
+		0 3px,
+		1px 3px,
+		1px 1px,
+		3px 1px,
+		3px 0,
+		calc(100% - 3px) 0,
+		calc(100% - 3px) 1px,
+		calc(100% - 1px) 1px,
+		calc(100% - 1px) 3px,
+		100% 3px,
+		100% calc(100% - 3px),
+		calc(100% - 1px) calc(100% - 3px),
+		calc(100% - 1px) calc(100% - 1px),
+		calc(100% - 3px) calc(100% - 1px),
+		calc(100% - 3px) 100%,
+		3px 100%,
+		3px calc(100% - 1px),
+		1px calc(100% - 1px),
+		1px calc(100% - 3px),
+		0 calc(100% - 3px)
+	);
+}
 /* Geometry only. No extra border, background or wrapper. */
-html[data-visual="pixel"] :is(#root,body) :is(button,select,textarea,input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="hidden"]):not([type="file"]),[role="button"],[role="option"],[role="menuitem"],a[role="button"],.deck-panel,.deck-feature,.deck-quick,.vr-library-row,.library-empty,.public-server-card,.directory-saved,.server-spotlight,.preference-row,.style-option,.theme-card,.background-card,.scene-tile,.quality-card,.home-organization-preview,.home-organization-control,.ram-section,.quick-card,.connection-section,.connection-address,.chart-card,.notification-drawer,.activity-section,.activity-notice,.activity-server,.activity-empty,.progress-card,.update-badge,.react-context-menu,.react-palette-scope .palette,.creation-wizard,.creation-gallery article,.creation-summary,.creation-consent,.react-import-instance .modal,.react-join-server .modal,.react-content-explorer .panel,.react-content-explorer .category-panel,.react-content-row .result-row,.react-project-detail .version-row,.react-modrinth-packs .hit-card,.react-modrinth-packs .panel,.react-selection .target-card,.react-selection .panel,.react-selection .notice-box,.react-instance-panel,.instance-confirm,.react-activities-scope article,.react-connection-scope .card,.react-studio-scope .character-studio,.react-studio-scope .look,.react-studio-scope .item,.react-console-view .config-dialog,.react-console-view .metric-detail-dialog,.react-console-settings .designer-preview,.react-console-settings .inspector,.react-settings-confirm-card,.react-extensions article,.tfl-tooltip-bubble,.language-select-menu,.deck-flyout,.deck-confirm-panel,.launcher-dialog-panel,.launcher-form-scope [role='dialog'],.react-onboarding .onboarding-card,.react-onboarding .option-card,.react-ms-auth .auth-notice,.react-ms-auth .auth-status,.tfl-instance-mark,.instance-mark,.hero-icon,.installed-content-icon,.public-server-icon,.hit-icon,.target-icon,.metric-icon,.style-art,.theme-art,.creation-cover,.screenshot-preview img,.artwork-options img,.react-project-detail .gallery img,.wake-slider__handle,.wake-slider__bar) {
- border-radius:0!important;clip-path:var(--pixel-cut);
+html[data-visual='pixel']
+	:is(#root, body)
+	:is(
+		button,
+		select,
+		textarea,
+		input:not([type='range']):not([type='checkbox']):not([type='radio']):not([type='color']):not(
+				[type='hidden']
+			):not([type='file']),
+		[role='button'],
+		[role='option'],
+		[role='menuitem'],
+		a[role='button'],
+		.deck-panel,
+		.deck-feature,
+		.deck-quick,
+		.vr-library-row,
+		.library-empty,
+		.public-server-card,
+		.directory-saved,
+		.server-spotlight,
+		.preference-row,
+		.style-option,
+		.theme-card,
+		.background-card,
+		.scene-tile,
+		.quality-card,
+		.home-organization-preview,
+		.home-organization-control,
+		.ram-section,
+		.quick-card,
+		.connection-section,
+		.connection-address,
+		.chart-card,
+		.notification-drawer,
+		.activity-section,
+		.activity-notice,
+		.activity-server,
+		.activity-empty,
+		.progress-card,
+		.update-badge,
+		.react-context-menu,
+		.react-palette-scope .palette,
+		.creation-wizard,
+		.creation-gallery article,
+		.creation-summary,
+		.creation-consent,
+		.react-import-instance .modal,
+		.react-join-server .modal,
+		.react-content-explorer .panel,
+		.react-content-explorer .category-panel,
+		.react-content-row .result-row,
+		.react-project-detail .version-row,
+		.react-modrinth-packs .hit-card,
+		.react-modrinth-packs .panel,
+		.react-selection .target-card,
+		.react-selection .panel,
+		.react-selection .notice-box,
+		.react-instance-panel,
+		.instance-confirm,
+		.react-activities-scope article,
+		.react-connection-scope .card,
+		.react-studio-scope .character-studio,
+		.react-studio-scope .look,
+		.react-studio-scope .item,
+		.react-console-view .config-dialog,
+		.react-console-view .metric-detail-dialog,
+		.react-console-settings .designer-preview,
+		.react-console-settings .inspector,
+		.react-settings-confirm-card,
+		.react-extensions article,
+		.tfl-tooltip-bubble,
+		.language-select-menu,
+		.deck-flyout,
+		.deck-confirm-panel,
+		.launcher-dialog-panel,
+		.launcher-form-scope [role='dialog'],
+		.react-onboarding .onboarding-card,
+		.react-onboarding .option-card,
+		.react-ms-auth .auth-notice,
+		.react-ms-auth .auth-status,
+		.tfl-instance-mark,
+		.instance-mark,
+		.hero-icon,
+		.installed-content-icon,
+		.public-server-icon,
+		.hit-icon,
+		.target-icon,
+		.metric-icon,
+		.style-art,
+		.theme-art,
+		.creation-cover,
+		.screenshot-preview img,
+		.artwork-options img,
+		.react-project-detail .gallery img,
+		.wake-slider__handle,
+		.wake-slider__bar
+	) {
+	border-radius: 0 !important;
+	clip-path: var(--pixel-cut);
 }
 /* Only the existing card frame is recolored. Border width is never increased. */
-html[data-visual="pixel"] :is(#root,body) :is(.deck-panel,.deck-feature,.deck-quick,.vr-library-row,.library-empty,.public-server-card,.directory-saved,.server-spotlight,.preference-row,.style-option,.theme-card,.background-card,.scene-tile,.quality-card,.home-organization-preview,.home-organization-control,.ram-section,.quick-card,.connection-section,.connection-address,.chart-card,.notification-drawer,.activity-section,.activity-notice,.activity-server,.activity-empty,.progress-card,.update-badge,.react-context-menu,.react-palette-scope .palette,.creation-wizard,.creation-gallery article,.creation-summary,.creation-consent,.react-import-instance .modal,.react-join-server .modal,.react-content-explorer .panel,.react-content-explorer .category-panel,.react-content-row .result-row,.react-project-detail .version-row,.react-modrinth-packs .hit-card,.react-modrinth-packs .panel,.react-selection .target-card,.react-selection .panel,.react-selection .notice-box,.react-instance-panel,.instance-confirm,.react-activities-scope article,.react-connection-scope .card,.react-studio-scope .character-studio,.react-studio-scope .look,.react-studio-scope .item,.react-console-view .config-dialog,.react-console-view .metric-detail-dialog,.react-console-settings .designer-preview,.react-console-settings .inspector,.react-settings-confirm-card,.react-extensions article,.tfl-tooltip-bubble,.language-select-menu,.deck-flyout,.deck-confirm-panel,.launcher-dialog-panel,.launcher-form-scope [role='dialog'],.react-onboarding .onboarding-card,.react-onboarding .option-card,.react-ms-auth .auth-notice,.react-ms-auth .auth-status) {border-color:var(--pixel-neutral-edge)!important;box-shadow:none!important;}
+html[data-visual='pixel']
+	:is(#root, body)
+	:is(
+		.deck-panel,
+		.deck-feature,
+		.deck-quick,
+		.vr-library-row,
+		.library-empty,
+		.public-server-card,
+		.directory-saved,
+		.server-spotlight,
+		.preference-row,
+		.style-option,
+		.theme-card,
+		.background-card,
+		.scene-tile,
+		.quality-card,
+		.home-organization-preview,
+		.home-organization-control,
+		.ram-section,
+		.quick-card,
+		.connection-section,
+		.connection-address,
+		.chart-card,
+		.notification-drawer,
+		.activity-section,
+		.activity-notice,
+		.activity-server,
+		.activity-empty,
+		.progress-card,
+		.update-badge,
+		.react-context-menu,
+		.react-palette-scope .palette,
+		.creation-wizard,
+		.creation-gallery article,
+		.creation-summary,
+		.creation-consent,
+		.react-import-instance .modal,
+		.react-join-server .modal,
+		.react-content-explorer .panel,
+		.react-content-explorer .category-panel,
+		.react-content-row .result-row,
+		.react-project-detail .version-row,
+		.react-modrinth-packs .hit-card,
+		.react-modrinth-packs .panel,
+		.react-selection .target-card,
+		.react-selection .panel,
+		.react-selection .notice-box,
+		.react-instance-panel,
+		.instance-confirm,
+		.react-activities-scope article,
+		.react-connection-scope .card,
+		.react-studio-scope .character-studio,
+		.react-studio-scope .look,
+		.react-studio-scope .item,
+		.react-console-view .config-dialog,
+		.react-console-view .metric-detail-dialog,
+		.react-console-settings .designer-preview,
+		.react-console-settings .inspector,
+		.react-settings-confirm-card,
+		.react-extensions article,
+		.tfl-tooltip-bubble,
+		.language-select-menu,
+		.deck-flyout,
+		.deck-confirm-panel,
+		.launcher-dialog-panel,
+		.launcher-form-scope [role='dialog'],
+		.react-onboarding .onboarding-card,
+		.react-onboarding .option-card,
+		.react-ms-auth .auth-notice,
+		.react-ms-auth .auth-status
+	) {
+	border-color: var(--pixel-neutral-edge) !important;
+	box-shadow: none !important;
+}
 /* Existing keys: one reference nine-slice edge; numeric width is proportional
    to the existing border width, so a borderless control remains borderless. */
-html[data-visual="pixel"] :is(#root,body) :is(.titlebar-btn,.titlebar-search,.notice-trigger,.vr-control:not(.ghost),.tfl-btn:not(.ghost),.tfl-icon-btn,.manage-actions .icon-btn,.play-btn,.deck-first,.deck-picker,.deck-config,.deck-outfit,.deck-game-details,.language-select-trigger,.deck-confirm-btn) {
- border-image:var(--pixel-frame) 6 / 6 / 0 stretch!important;
- background:var(--pixel-key)!important;color:var(--pixel-key-text)!important;
- border-color:var(--pixel-neutral-edge)!important;box-shadow:none!important;
+html[data-visual='pixel']
+	:is(#root, body)
+	:is(
+		.titlebar-btn,
+		.titlebar-search,
+		.notice-trigger,
+		.vr-control:not(.ghost),
+		.tfl-btn:not(.ghost),
+		.tfl-icon-btn,
+		.manage-actions .icon-btn,
+		.play-btn,
+		.deck-first,
+		.deck-picker,
+		.deck-config,
+		.deck-outfit,
+		.deck-game-details,
+		.language-select-trigger,
+		.deck-confirm-btn
+	) {
+	border-image: var(--pixel-frame) 6 / 6 / 0 stretch !important;
+	background: var(--pixel-key) !important;
+	color: var(--pixel-key-text) !important;
+	border-color: var(--pixel-neutral-edge) !important;
+	box-shadow: none !important;
 }
-html[data-visual="pixel"] :is(#root,body) :is(.titlebar-btn,.titlebar-search,.notice-trigger,.vr-control:not(.ghost),.tfl-btn:not(.ghost),.tfl-icon-btn,.manage-actions .icon-btn,.play-btn,.deck-first,.deck-picker,.deck-config,.deck-outfit,.deck-game-details,.language-select-trigger,.deck-confirm-btn):is(:hover,:focus-visible,[data-open]):not(:disabled) {background:var(--pixel-key-hover)!important;}
-html[data-visual="pixel"] :is(#root,body) :is(.titlebar-btn,.titlebar-search,.notice-trigger,.vr-control:not(.ghost),.tfl-btn:not(.ghost),.tfl-icon-btn,.manage-actions .icon-btn,.play-btn,.deck-first,.deck-picker,.deck-config,.deck-outfit,.deck-game-details,.language-select-trigger,.deck-confirm-btn):active:not(:disabled) {background:var(--pixel-key-down)!important;}
-html[data-visual="pixel"] :is(#root,body) :is(.titlebar-btn,.titlebar-search,.notice-trigger,.vr-control:not(.ghost),.tfl-btn:not(.ghost),.tfl-icon-btn,.manage-actions .icon-btn,.play-btn,.deck-first,.deck-picker,.deck-config,.deck-outfit,.deck-game-details,.language-select-trigger,.deck-confirm-btn) svg {color:inherit!important;}
-html[data-visual="pixel"] :is(#root,body) :is(button,select,textarea,input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="hidden"]):not([type="file"]),[role="button"],[role="option"],[role="menuitem"],a[role="button"]):is(:hover,:focus-visible,[data-focus],[data-open],:active,[aria-selected="true"],[aria-pressed="true"]) {outline:none!important;box-shadow:none!important;}
-html[data-visual="pixel"] :is(#root,body) :is(button,select,textarea,input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="hidden"]):not([type="file"]),[role="button"],[role="option"],[role="menuitem"],a[role="button"]):focus-visible {text-decoration:underline;text-underline-offset:3px;}
-html[data-visual="pixel"] :is(#root,body) :is(button,select,textarea,input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="hidden"]):not([type="file"]),[role="button"],[role="option"],[role="menuitem"],a[role="button"]):focus-visible svg {opacity:1;}
-html[data-visual="pixel"] :is(#root,body) :is(.ptab,.tab-btn,.deck-option,.language-option,.menu-item,.category-option,.version-option) {border-image:none!important;box-shadow:none!important;}
-html[data-visual="pixel"] :is(#root,body) :is(.ptab,.tab-btn,.deck-option,.language-option,.menu-item,.category-option,.version-option):is(:hover,:focus-visible,.active,.selected,[data-focus],[data-selected],[aria-selected="true"],[aria-pressed="true"]) {
- background:var(--pixel-selected)!important;color:var(--text-primary)!important;border-color:transparent!important;
+html[data-visual='pixel']
+	:is(#root, body)
+	:is(
+		.titlebar-btn,
+		.titlebar-search,
+		.notice-trigger,
+		.vr-control:not(.ghost),
+		.tfl-btn:not(.ghost),
+		.tfl-icon-btn,
+		.manage-actions .icon-btn,
+		.play-btn,
+		.deck-first,
+		.deck-picker,
+		.deck-config,
+		.deck-outfit,
+		.deck-game-details,
+		.language-select-trigger,
+		.deck-confirm-btn
+	):is(:hover, :focus-visible, [data-open]):not(:disabled) {
+	background: var(--pixel-key-hover) !important;
 }
-html[data-visual="pixel"] :is(#root,body) :is(.ptab,.tab-btn,.deck-option,.language-option) svg {color:inherit!important;}
-html[data-visual="pixel"] :is(#root,body) .instance-management .manage-actions .icon-btn {
- border-width:1px;
- border-style:solid;
+html[data-visual='pixel']
+	:is(#root, body)
+	:is(
+		.titlebar-btn,
+		.titlebar-search,
+		.notice-trigger,
+		.vr-control:not(.ghost),
+		.tfl-btn:not(.ghost),
+		.tfl-icon-btn,
+		.manage-actions .icon-btn,
+		.play-btn,
+		.deck-first,
+		.deck-picker,
+		.deck-config,
+		.deck-outfit,
+		.deck-game-details,
+		.language-select-trigger,
+		.deck-confirm-btn
+	):active:not(:disabled) {
+	background: var(--pixel-key-down) !important;
 }
-html[data-visual="pixel"] :is(#root,body) .instance-management .manage-actions .icon-btn.danger {
- color:var(--color-error)!important;
+html[data-visual='pixel']
+	:is(#root, body)
+	:is(
+		.titlebar-btn,
+		.titlebar-search,
+		.notice-trigger,
+		.vr-control:not(.ghost),
+		.tfl-btn:not(.ghost),
+		.tfl-icon-btn,
+		.manage-actions .icon-btn,
+		.play-btn,
+		.deck-first,
+		.deck-picker,
+		.deck-config,
+		.deck-outfit,
+		.deck-game-details,
+		.language-select-trigger,
+		.deck-confirm-btn
+	)
+	svg {
+	color: inherit !important;
+}
+html[data-visual='pixel']
+	:is(#root, body)
+	:is(
+		button,
+		select,
+		textarea,
+		input:not([type='range']):not([type='checkbox']):not([type='radio']):not([type='color']):not(
+				[type='hidden']
+			):not([type='file']),
+		[role='button'],
+		[role='option'],
+		[role='menuitem'],
+		a[role='button']
+	):is(
+		:hover,
+		:focus-visible,
+		[data-focus],
+		[data-open],
+		:active,
+		[aria-selected='true'],
+		[aria-pressed='true']
+	) {
+	outline: none !important;
+	box-shadow: none !important;
+}
+html[data-visual='pixel']
+	:is(#root, body)
+	:is(
+		button,
+		select,
+		textarea,
+		input:not([type='range']):not([type='checkbox']):not([type='radio']):not([type='color']):not(
+				[type='hidden']
+			):not([type='file']),
+		[role='button'],
+		[role='option'],
+		[role='menuitem'],
+		a[role='button']
+	):focus-visible {
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+html[data-visual='pixel']
+	:is(#root, body)
+	:is(
+		button,
+		select,
+		textarea,
+		input:not([type='range']):not([type='checkbox']):not([type='radio']):not([type='color']):not(
+				[type='hidden']
+			):not([type='file']),
+		[role='button'],
+		[role='option'],
+		[role='menuitem'],
+		a[role='button']
+	):focus-visible
+	svg {
+	opacity: 1;
+}
+html[data-visual='pixel']
+	:is(#root, body)
+	:is(
+		.ptab,
+		.tab-btn,
+		.deck-option,
+		.language-option,
+		.menu-item,
+		.category-option,
+		.version-option
+	) {
+	border-image: none !important;
+	box-shadow: none !important;
+}
+html[data-visual='pixel']
+	:is(#root, body)
+	:is(
+		.ptab,
+		.tab-btn,
+		.deck-option,
+		.language-option,
+		.menu-item,
+		.category-option,
+		.version-option
+	):is(
+		:hover,
+		:focus-visible,
+		.active,
+		.selected,
+		[data-focus],
+		[data-selected],
+		[aria-selected='true'],
+		[aria-pressed='true']
+	) {
+	background: var(--pixel-selected) !important;
+	color: var(--text-primary) !important;
+	border-color: transparent !important;
+}
+html[data-visual='pixel']
+	:is(#root, body)
+	:is(.ptab, .tab-btn, .deck-option, .language-option)
+	svg {
+	color: inherit !important;
+}
+html[data-visual='pixel'] :is(#root, body) .instance-management .manage-actions .icon-btn {
+	border-width: 1px;
+	border-style: solid;
+}
+html[data-visual='pixel'] :is(#root, body) .instance-management .manage-actions .icon-btn.danger {
+	color: var(--color-error) !important;
 }
 /* No frames on content/layout/character. Preserve canvas and portrait overflow. */
-html[data-visual="pixel"] :is(#root,body) :is(.deck-stage,.deck-avatar,.character-figure,.react-skin-view,.react-skin-view canvas,.deck-sky,.instance-open,.result-title-btn,.hit-title-btn,.fav-main,.entry-main,.setting-group,.tabs,.studio-controls,.viewer-row,.deck-launch,.deck-quick button) {
- border-image:none!important;box-shadow:none!important;outline:none!important;
+html[data-visual='pixel']
+	:is(#root, body)
+	:is(
+		.deck-stage,
+		.deck-avatar,
+		.character-figure,
+		.react-skin-view,
+		.react-skin-view canvas,
+		.deck-sky,
+		.instance-open,
+		.result-title-btn,
+		.hit-title-btn,
+		.fav-main,
+		.entry-main,
+		.setting-group,
+		.tabs,
+		.studio-controls,
+		.viewer-row,
+		.deck-launch,
+		.deck-quick button
+	) {
+	border-image: none !important;
+	box-shadow: none !important;
+	outline: none !important;
 }
-html[data-visual="pixel"] :is(#root,body) :is(.deck-stage,.deck-avatar,.character-figure,.react-skin-view,.react-skin-view canvas,.deck-sky,.deck-launch) {border-color:transparent!important;clip-path:none!important;}
-html[data-visual="pixel"] :is(#root,body) :is(.instance-open,.result-title-btn,.hit-title-btn,.fav-main,.entry-main,.deck-quick button) {border-color:transparent!important;background:transparent!important;clip-path:none!important;}
-html[data-visual="pixel"] :is(#root,body) :is(.instance-open,.result-title-btn,.hit-title-btn,.fav-main,.entry-main,.deck-quick button):is(:hover,:focus-visible) {color:var(--text-primary)!important;}
-html[data-visual="pixel"] :is(#root,body) :is(.setting-group,.tabs,.studio-controls,.viewer-row) {clip-path:none!important;}
-html[data-visual="pixel"] :is(#root,body) .deck-stage .deck-launch-copy > span {color:inherit!important;}
-html[data-visual="pixel"] :is(#root,body) .deck-stage .deck-launch {filter:none!important;}
+html[data-visual='pixel']
+	:is(#root, body)
+	:is(
+		.deck-stage,
+		.deck-avatar,
+		.character-figure,
+		.react-skin-view,
+		.react-skin-view canvas,
+		.deck-sky,
+		.deck-launch
+	) {
+	border-color: transparent !important;
+	clip-path: none !important;
+}
+html[data-visual='pixel']
+	:is(#root, body)
+	:is(
+		.instance-open,
+		.result-title-btn,
+		.hit-title-btn,
+		.fav-main,
+		.entry-main,
+		.deck-quick button
+	) {
+	border-color: transparent !important;
+	background: transparent !important;
+	clip-path: none !important;
+}
+html[data-visual='pixel']
+	:is(#root, body)
+	:is(
+		.instance-open,
+		.result-title-btn,
+		.hit-title-btn,
+		.fav-main,
+		.entry-main,
+		.deck-quick button
+	):is(:hover, :focus-visible) {
+	color: var(--text-primary) !important;
+}
+html[data-visual='pixel']
+	:is(#root, body)
+	:is(.setting-group, .tabs, .studio-controls, .viewer-row) {
+	clip-path: none !important;
+}
+html[data-visual='pixel'] :is(#root, body) .deck-stage .deck-launch-copy > span {
+	color: inherit !important;
+}
+html[data-visual='pixel'] :is(#root, body) .deck-stage .deck-launch {
+	filter: none !important;
+}
 /* One neutral frame on the original account control; no accent under any state. */
-html[data-visual="pixel"] :is(#root,body) .app-shell .titlebar .deck-account {
- border-color:transparent!important;border-image:none!important;outline:none!important;
- box-shadow:none!important;clip-path:none!important;background:transparent!important;
+html[data-visual='pixel'] :is(#root, body) .app-shell .titlebar .deck-account {
+	border-color: transparent !important;
+	border-image: none !important;
+	outline: none !important;
+	box-shadow: none !important;
+	clip-path: none !important;
+	background: transparent !important;
 }
-html[data-visual="pixel"] :is(#root,body) .app-shell .titlebar .deck-account::before {
- content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
- clip-path:var(--pixel-cut);border-radius:0;background:var(--pixel-key);
- border:1px solid var(--pixel-neutral-edge);border-image:var(--pixel-frame) 6 / 6px / 0 stretch;
- box-shadow:none!important;outline:none!important;
+html[data-visual='pixel'] :is(#root, body) .app-shell .titlebar .deck-account::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	pointer-events: none;
+	clip-path: var(--pixel-cut);
+	border-radius: 0;
+	background: var(--pixel-key);
+	border: 1px solid var(--pixel-neutral-edge);
+	border-image: var(--pixel-frame) 6 / 6px / 0 stretch;
+	box-shadow: none !important;
+	outline: none !important;
 }
-html[data-visual="pixel"] :is(#root,body) .app-shell .titlebar .deck-account:is(:hover,:focus-visible,[data-open])::before {background:var(--pixel-key-hover);}
-html[data-visual="pixel"] :is(#root,body) .app-shell .titlebar .deck-account:active::before {background:var(--pixel-key-down);}
-html[data-visual="pixel"] :is(#root,body) .app-shell .titlebar .deck-account:focus-visible > span {text-decoration:underline;}
+html[data-visual='pixel']
+	:is(#root, body)
+	.app-shell
+	.titlebar
+	.deck-account:is(:hover, :focus-visible, [data-open])::before {
+	background: var(--pixel-key-hover);
+}
+html[data-visual='pixel'] :is(#root, body) .app-shell .titlebar .deck-account:active::before {
+	background: var(--pixel-key-down);
+}
+html[data-visual='pixel'] :is(#root, body) .app-shell .titlebar .deck-account:focus-visible > span {
+	text-decoration: underline;
+}
 /* These two search controls originally paint the field on the input itself.
    Move that edge to the group so the icon and clear button share it. */
-html[data-visual="pixel"] :is(.react-modrinth-packs .input-wrap,.react-content-explorer .search-row) {
- border:1px solid var(--pixel-neutral-edge);
- background:var(--bg-input);
- border-image:var(--pixel-panel-frame) 4 / 4px / 0 stretch;
+html[data-visual='pixel']
+	:is(.react-modrinth-packs .input-wrap, .react-content-explorer .search-row) {
+	border: 1px solid var(--pixel-neutral-edge);
+	background: var(--bg-input);
+	border-image: var(--pixel-panel-frame) 4 / 4px / 0 stretch;
 }
-html[data-visual="pixel"] [data-search-control]:focus-within {
- background:color-mix(in srgb,var(--accent) 12%,var(--bg-input));
+html[data-visual='pixel'] [data-search-control]:focus-within {
+	background: color-mix(in srgb, var(--accent) 12%, var(--bg-input));
 }
 /* Search fields keep the existing shell without an inner frame. */
-html[data-visual="pixel"] :is(#root,body) :is([data-search-control],.library-search,.settings-search,.creation-search,.search-row,.icon-search,.input-row) {
- border-radius:0!important;clip-path:var(--pixel-cut);outline:none!important;box-shadow:none!important;border-color:var(--pixel-neutral-edge)!important;
+html[data-visual='pixel']
+	:is(#root, body)
+	:is(
+		[data-search-control],
+		.library-search,
+		.settings-search,
+		.creation-search,
+		.search-row,
+		.icon-search,
+		.input-row
+	) {
+	border-radius: 0 !important;
+	clip-path: var(--pixel-cut);
+	outline: none !important;
+	box-shadow: none !important;
+	border-color: var(--pixel-neutral-edge) !important;
 }
-html[data-visual="pixel"] :is(#root,body) :is([data-search-control],.library-search,.settings-search,.creation-search,.search-row,.icon-search,.input-row) input {
- border:0!important;border-image:none!important;box-shadow:none!important;background:transparent!important;clip-path:none!important;
+html[data-visual='pixel']
+	:is(#root, body)
+	:is(
+		[data-search-control],
+		.library-search,
+		.settings-search,
+		.creation-search,
+		.search-row,
+		.icon-search,
+		.input-row
+	)
+	input {
+	border: 0 !important;
+	border-image: none !important;
+	box-shadow: none !important;
+	background: transparent !important;
+	clip-path: none !important;
 }
-html[data-visual="pixel"] :is(#root,body) :is(.preference-switch i,.mcp-toggle,.wake-slider__handle,.wake-slider__bar,.accent-swatch) {clip-path:var(--pixel-cut);border-radius:0!important;}
-html[data-visual="pixel"] :is(#root,body) .preference-switch i::before,html[data-visual="pixel"] :is(#root,body) .mcp-toggle::before {clip-path:var(--pixel-cut);border-radius:0!important;}
-html[data-visual="pixel"] :is(#root,body) :is(.style-option,.theme-card,.background-card,.scene-tile,.quality-card,.creation-gallery article,.react-studio-scope .item):is(:hover,:focus-visible,[aria-pressed="true"],:has([aria-pressed="true"])) {
- border-color:var(--pixel-neutral-edge)!important;box-shadow:none!important;
+html[data-visual='pixel']
+	:is(#root, body)
+	:is(.preference-switch i, .mcp-toggle, .wake-slider__handle, .wake-slider__bar, .accent-swatch) {
+	clip-path: var(--pixel-cut);
+	border-radius: 0 !important;
 }
-html[data-visual="pixel"] :is(#root,body) .language-select-menu .language-option {background:transparent!important;border-color:transparent!important;}
-html[data-visual="pixel"] :is(#root,body) .language-select-menu .language-option:is([data-focus],[data-selected]) {background:var(--pixel-selected)!important;}
-html[data-visual="pixel"] :is(#root,body) .language-option-check {color:var(--text-primary)!important;}
+html[data-visual='pixel'] :is(#root, body) .preference-switch i::before,
+html[data-visual='pixel'] :is(#root, body) .mcp-toggle::before {
+	clip-path: var(--pixel-cut);
+	border-radius: 0 !important;
+}
+html[data-visual='pixel']
+	:is(#root, body)
+	:is(
+		.style-option,
+		.theme-card,
+		.background-card,
+		.scene-tile,
+		.quality-card,
+		.creation-gallery article,
+		.react-studio-scope .item
+	):is(:hover, :focus-visible, [aria-pressed='true'], :has([aria-pressed='true'])) {
+	border-color: var(--pixel-neutral-edge) !important;
+	box-shadow: none !important;
+}
+html[data-visual='pixel'] :is(#root, body) .language-select-menu .language-option {
+	background: transparent !important;
+	border-color: transparent !important;
+}
+html[data-visual='pixel']
+	:is(#root, body)
+	.language-select-menu
+	.language-option:is([data-focus], [data-selected]) {
+	background: var(--pixel-selected) !important;
+}
+html[data-visual='pixel'] :is(#root, body) .language-option-check {
+	color: var(--text-primary) !important;
+}
 /* Classic remains an explicit independent preference. */
-html[data-visual="pixel"][data-pixel-type="classic"] {--font-family:'Monocraft',monospace;}
-html[data-visual="pixel"][data-pixel-type="classic"] :is(button,label,.stat-chip,.meta,.vr-control) {font-family:'Monocraft',monospace;}
-/* Shared navigation: measured 86px rail, 68x62 selected tile, no idle tiles. */
-html .app-shell .deck-rail {width:86px;padding:5px 9px 12px;gap:12px;}
-html .app-shell .deck-rail button:not(.deck-add) {
- width:100%;padding-inline:0;min-height:62px;gap:8px;box-sizing:border-box;
- background:transparent!important;border:1px solid transparent!important;
- box-shadow:none!important;outline:none!important;color:var(--text-muted)!important;
- border-image:none!important;clip-path:none;
+html[data-visual='pixel'][data-pixel-type='classic'] {
+	--font-family: 'Monocraft', monospace;
 }
-html .app-shell .deck-rail button:not(.deck-add) span {font:600 11px/1.2 Inter,sans-serif;letter-spacing:0;
- max-width:100%;white-space:normal;overflow-wrap:anywhere;hyphens:auto;text-wrap:balance;}
-html:lang(es) .app-shell .deck-rail button:not(.deck-add) span {font-size:10px;letter-spacing:-.35px;}
-html .app-shell .deck-rail button:not(.deck-add) svg {width:18px;height:18px;color:inherit!important;}
-html .app-shell .deck-rail button:not(.deck-add):hover {background:var(--surface-interactive)!important;color:var(--text-primary)!important;}
-html .app-shell .deck-rail button:not(.deck-add):focus-visible {color:var(--text-primary)!important;text-decoration:underline;}
-html .app-shell .deck-rail button:not(.deck-add)[aria-current] {background:var(--surface-card)!important;border-color:var(--border)!important;color:var(--text-primary)!important;}
-html:not([data-theme="light"]):not([data-surface="oled"]) .app-shell .deck-rail {background:#0e111c;}
-html:not([data-theme="light"]):not([data-surface="oled"]) .app-shell .deck-rail button:not(.deck-add) {color:#969aa5!important;}
-html:not([data-theme="light"]):not([data-surface="oled"]) .app-shell .deck-rail button:not(.deck-add):hover {background:#191e29!important;color:#e8eaf0!important;}
-html:not([data-theme="light"]):not([data-surface="oled"]) .app-shell .deck-rail button:not(.deck-add)[aria-current] {background:#20252e!important;border-color:#050810!important;color:#f1f3f8!important;}
-html .app-shell .deck-rail button[aria-current]::before {display:none!important;}
-html[data-visual="pixel"] :is(#root,body) .app-shell .deck-rail button:not(.deck-add)[aria-current] {clip-path:var(--pixel-cut);border-radius:0!important;border-image:var(--pixel-panel-frame) 4 / 4px / 0 stretch!important;}
-html[data-visual="pixel"] :is(#root,body) .app-shell .deck-rail button:not(.deck-add):hover {clip-path:var(--pixel-cut);}
-@media(max-height:680px){html .app-shell .deck-rail {gap:5px;}html .app-shell .deck-rail button:not(.deck-add){min-height:51px;gap:5px;}}
+html[data-visual='pixel'][data-pixel-type='classic']
+	:is(button, label, .stat-chip, .meta, .vr-control) {
+	font-family: 'Monocraft', monospace;
+}
+/* Shared navigation: measured 86px rail, 68x62 selected tile, no idle tiles. */
+html .app-shell .deck-rail {
+	width: 86px;
+	padding: 5px 9px 12px;
+	gap: 12px;
+}
+html .app-shell .deck-rail button:not(.deck-add) {
+	width: 100%;
+	padding-inline: 0;
+	min-height: 62px;
+	gap: 8px;
+	box-sizing: border-box;
+	background: transparent !important;
+	border: 1px solid transparent !important;
+	box-shadow: none !important;
+	outline: none !important;
+	color: var(--text-muted) !important;
+	border-image: none !important;
+	clip-path: none;
+}
+html .app-shell .deck-rail button:not(.deck-add) span {
+	font:
+		600 11px/1.2 Inter,
+		sans-serif;
+	letter-spacing: 0;
+	max-width: 100%;
+	white-space: normal;
+	overflow-wrap: anywhere;
+	hyphens: auto;
+	text-wrap: balance;
+}
+html:lang(es) .app-shell .deck-rail button:not(.deck-add) span {
+	font-size: 10px;
+	letter-spacing: -0.35px;
+}
+html .app-shell .deck-rail button:not(.deck-add) svg {
+	width: 18px;
+	height: 18px;
+	color: inherit !important;
+}
+html .app-shell .deck-rail button:not(.deck-add):hover {
+	background: var(--surface-interactive) !important;
+	color: var(--text-primary) !important;
+}
+html .app-shell .deck-rail button:not(.deck-add):focus-visible {
+	color: var(--text-primary) !important;
+	text-decoration: underline;
+}
+html .app-shell .deck-rail button:not(.deck-add)[aria-current] {
+	background: var(--surface-card) !important;
+	border-color: var(--border) !important;
+	color: var(--text-primary) !important;
+}
+html:not([data-theme='light']):not([data-surface='oled']) .app-shell .deck-rail {
+	background: #0e111c;
+}
+html:not([data-theme='light']):not([data-surface='oled'])
+	.app-shell
+	.deck-rail
+	button:not(.deck-add) {
+	color: #969aa5 !important;
+}
+html:not([data-theme='light']):not([data-surface='oled'])
+	.app-shell
+	.deck-rail
+	button:not(.deck-add):hover {
+	background: #191e29 !important;
+	color: #e8eaf0 !important;
+}
+html:not([data-theme='light']):not([data-surface='oled'])
+	.app-shell
+	.deck-rail
+	button:not(.deck-add)[aria-current] {
+	background: #20252e !important;
+	border-color: #050810 !important;
+	color: #f1f3f8 !important;
+}
+html .app-shell .deck-rail button[aria-current]::before {
+	display: none !important;
+}
+html[data-visual='pixel']
+	:is(#root, body)
+	.app-shell
+	.deck-rail
+	button:not(.deck-add)[aria-current] {
+	clip-path: var(--pixel-cut);
+	border-radius: 0 !important;
+	border-image: var(--pixel-panel-frame) 4 / 4px / 0 stretch !important;
+}
+html[data-visual='pixel'] :is(#root, body) .app-shell .deck-rail button:not(.deck-add):hover {
+	clip-path: var(--pixel-cut);
+}
+@media (max-height: 680px) {
+	html .app-shell .deck-rail {
+		gap: 5px;
+	}
+	html .app-shell .deck-rail button:not(.deck-add) {
+		min-height: 51px;
+		gap: 5px;
+	}
+}
 /* Reference measured width ~32px, height ~29px, gap ~4px. */
-html[data-visual="pixel"] :is(#root,body) .app-shell .titlebar-controls {gap:4px;}
-html[data-visual="pixel"] :is(#root,body) .app-shell .titlebar-controls .titlebar-btn {width:32px;min-width:32px;height:29px;min-height:29px;padding:0;box-sizing:border-box;clip-path:var(--pixel-cut)!important;}
-html[data-visual="pixel"] :is(#root,body) .app-shell .titlebar-controls .titlebar-btn svg {width:14px;height:14px;stroke-width:1.6;}
-@media(forced-colors:active){html[data-visual="pixel"] :is(#root,body) :is(button,select,input,textarea,[role="option"]):focus-visible{outline:1px solid ButtonText!important;outline-offset:-3px;}}
+html[data-visual='pixel'] :is(#root, body) .app-shell .titlebar-controls {
+	gap: 4px;
+}
+html[data-visual='pixel'] :is(#root, body) .app-shell .titlebar-controls .titlebar-btn {
+	width: 32px;
+	min-width: 32px;
+	height: 29px;
+	min-height: 29px;
+	padding: 0;
+	box-sizing: border-box;
+	clip-path: var(--pixel-cut) !important;
+}
+html[data-visual='pixel'] :is(#root, body) .app-shell .titlebar-controls .titlebar-btn svg {
+	width: 14px;
+	height: 14px;
+	stroke-width: 1.6;
+}
+@media (forced-colors: active) {
+	html[data-visual='pixel']
+		:is(#root, body)
+		:is(button, select, input, textarea, [role='option']):focus-visible {
+		outline: 1px solid ButtonText !important;
+		outline-offset: -3px;
+	}
+}
 
 /* Thin stair-step outlines on existing outer card borders. No 4px absolute
    paint width on arbitrary containers: the multiplier is zero for border:0. */
-html[data-visual="pixel"] :is(#root,body) :is(.vr-library-row,.preference-row,.deck-panel,.deck-feature,.language-select-menu,.notification-drawer,.activity-section,.activity-notice,.activity-server,.chart-card,.ram-section,.quick-card,.connection-section,.public-server-card,.directory-saved,.launcher-dialog-panel,.react-context-menu,.react-palette-scope .palette,.react-content-explorer .category-panel,.react-content-row .result-row,.react-selection .target-card,.react-modrinth-packs .hit-card,.style-option,.theme-card,.background-card) {
- border-image:var(--pixel-panel-frame) 4 / 4 / 0 stretch;
+html[data-visual='pixel']
+	:is(#root, body)
+	:is(
+		.vr-library-row,
+		.preference-row,
+		.deck-panel,
+		.deck-feature,
+		.language-select-menu,
+		.notification-drawer,
+		.activity-section,
+		.activity-notice,
+		.activity-server,
+		.chart-card,
+		.ram-section,
+		.quick-card,
+		.connection-section,
+		.public-server-card,
+		.directory-saved,
+		.launcher-dialog-panel,
+		.react-context-menu,
+		.react-palette-scope .palette,
+		.react-content-explorer .category-panel,
+		.react-content-row .result-row,
+		.react-selection .target-card,
+		.react-modrinth-packs .hit-card,
+		.style-option,
+		.theme-card,
+		.background-card
+	) {
+	border-image: var(--pixel-panel-frame) 4 / 4 / 0 stretch;
 }
-html[data-visual="pixel"] :is(#root,body) .app-shell .titlebar-controls {filter:drop-shadow(0 2px 1px #0007);}
-html[data-visual="pixel"] :is(#root,body) :is(button,select,[role="button"],[role="option"],[role="menuitem"]):focus-visible > svg {filter:brightness(1.18);}
-html[data-visual="pixel"] :is(#root,body) :is(.favorite-btn,.detail-btn,.version-toggle,.primary-btn,.secondary-btn,.action-btn,.retry-btn,.install-btn,.mini-btn,.close-btn,.save-btn,.send-btn,.choice,.option-btn,.icon-btn,.filters-toggle,.category-trigger,.star-btn,.btn-sm,.tool,.variant-btn):is(:hover,:focus-visible,[data-focus],[data-open],[aria-pressed="true"],.active,.selected) {
- border-color:var(--pixel-neutral-edge)!important;box-shadow:none!important;outline:none!important;
+html[data-visual='pixel'] :is(#root, body) .app-shell .titlebar-controls {
+	filter: drop-shadow(0 2px 1px #0007);
 }
-html[data-visual="pixel"] :is(#root,body) :is(.favorite-btn,.detail-btn,.version-toggle,.mini-btn,.close-btn,.icon-btn,.star-btn):not(:hover):not(:focus-visible):not([data-open]):not([aria-pressed="true"]) {box-shadow:none;}
-html[data-visual="pixel"] :is(#root,body) :is(.deck-stage,.deck-avatar,.character-figure,.react-skin-view,.react-skin-view canvas,.instance-open,.deck-launch) {border-image:none!important;}
+html[data-visual='pixel']
+	:is(#root, body)
+	:is(button, select, [role='button'], [role='option'], [role='menuitem']):focus-visible
+	> svg {
+	filter: brightness(1.18);
+}
+html[data-visual='pixel']
+	:is(#root, body)
+	:is(
+		.favorite-btn,
+		.detail-btn,
+		.version-toggle,
+		.primary-btn,
+		.secondary-btn,
+		.action-btn,
+		.retry-btn,
+		.install-btn,
+		.mini-btn,
+		.close-btn,
+		.save-btn,
+		.send-btn,
+		.choice,
+		.option-btn,
+		.icon-btn,
+		.filters-toggle,
+		.category-trigger,
+		.star-btn,
+		.btn-sm,
+		.tool,
+		.variant-btn
+	):is(
+		:hover,
+		:focus-visible,
+		[data-focus],
+		[data-open],
+		[aria-pressed='true'],
+		.active,
+		.selected
+	) {
+	border-color: var(--pixel-neutral-edge) !important;
+	box-shadow: none !important;
+	outline: none !important;
+}
+html[data-visual='pixel']
+	:is(#root, body)
+	:is(.favorite-btn, .detail-btn, .version-toggle, .mini-btn, .close-btn, .icon-btn, .star-btn):not(
+		:hover
+	):not(:focus-visible):not([data-open]):not([aria-pressed='true']) {
+	box-shadow: none;
+}
+html[data-visual='pixel']
+	:is(#root, body)
+	:is(
+		.deck-stage,
+		.deck-avatar,
+		.character-figure,
+		.react-skin-view,
+		.react-skin-view canvas,
+		.instance-open,
+		.deck-launch
+	) {
+	border-image: none !important;
+}
 /* Existing bordered actions use the same asset, with a narrower inset for compact tools. */
-html[data-visual="pixel"] :is(.react-content-explorer,.react-modrinth-packs) :is(.filters-toggle,.action-btn,.close-btn,.favorite-btn,.detail-btn,.version-toggle,.install-btn,select) {
- border-image:var(--pixel-frame) 6 / 4px / 0 stretch;
+html[data-visual='pixel']
+	:is(.react-content-explorer, .react-modrinth-packs)
+	:is(
+		.filters-toggle,
+		.action-btn,
+		.close-btn,
+		.favorite-btn,
+		.detail-btn,
+		.version-toggle,
+		.install-btn,
+		select
+	) {
+	border-image: var(--pixel-frame) 6 / 4px / 0 stretch;
 }
-html[data-visual="pixel"] :is(.creation-segment,.react-studio-scope .switcher,.server-tabs .background-tabs) {
- border-radius:0;
- clip-path:var(--pixel-cut);
+html[data-visual='pixel']
+	:is(.creation-segment, .react-studio-scope .switcher, .server-tabs .background-tabs) {
+	border-radius: 0;
+	clip-path: var(--pixel-cut);
 }
 /* Recessed inputs and existing small frames keep the cut. Native toggles,
    sliders and progress fills retain their functional color. */
-html[data-visual="pixel"] :is(#root,body) :is(select,input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),textarea):focus-visible {border-color:var(--pixel-neutral-edge)!important;}
-html[data-visual="pixel"] :is(#root,body) :is(.progress-track,.progress-fill,.badge-progress,.badge-progress-fill,.progress-bar-bg,.progress-bar-fill) {
- border-radius:0!important;clip-path:polygon(0 1px,1px 1px,1px 0,calc(100% - 1px) 0,calc(100% - 1px) 1px,100% 1px,100% calc(100% - 1px),calc(100% - 1px) calc(100% - 1px),calc(100% - 1px) 100%,1px 100%,1px calc(100% - 1px),0 calc(100% - 1px));
+html[data-visual='pixel']
+	:is(#root, body)
+	:is(
+		select,
+		input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
+		textarea
+	):focus-visible {
+	border-color: var(--pixel-neutral-edge) !important;
+}
+html[data-visual='pixel']
+	:is(#root, body)
+	:is(
+		.progress-track,
+		.progress-fill,
+		.badge-progress,
+		.badge-progress-fill,
+		.progress-bar-bg,
+		.progress-bar-fill
+	) {
+	border-radius: 0 !important;
+	clip-path: polygon(
+		0 1px,
+		1px 1px,
+		1px 0,
+		calc(100% - 1px) 0,
+		calc(100% - 1px) 1px,
+		100% 1px,
+		100% calc(100% - 1px),
+		calc(100% - 1px) calc(100% - 1px),
+		calc(100% - 1px) 100%,
+		1px 100%,
+		1px calc(100% - 1px),
+		0 calc(100% - 1px)
+	);
 }
 
 /* Pixel Home: style the existing stage and split action; keep Modern and other screens intact. */
-html[data-visual="pixel"] :is(#root,body) .app-shell .titlebar-controls .titlebar-btn {
- border-color:var(--pixel-neutral-edge)!important;
+html[data-visual='pixel'] :is(#root, body) .app-shell .titlebar-controls .titlebar-btn {
+	border-color: var(--pixel-neutral-edge) !important;
 }
-html[data-visual="pixel"] :is(#root,body) .app-shell .titlebar-controls .titlebar-btn:is(:hover,:focus-visible,:active) {
- border-color:var(--pixel-neutral-edge)!important;
+html[data-visual='pixel']
+	:is(#root, body)
+	.app-shell
+	.titlebar-controls
+	.titlebar-btn:is(:hover, :focus-visible, :active) {
+	border-color: var(--pixel-neutral-edge) !important;
 }
-html[data-visual="pixel"] :is(#root,body) .deck-home .deck-stage {
- border-radius:0!important;clip-path:var(--pixel-cut)!important;
- border:1px solid var(--pixel-neutral-edge)!important;
- border-image:var(--pixel-panel-frame) 4 / 4px / 0 stretch!important;
+html[data-visual='pixel'] :is(#root, body) .deck-home .deck-stage {
+	border-radius: 0 !important;
+	clip-path: var(--pixel-cut) !important;
+	border: 1px solid var(--pixel-neutral-edge) !important;
+	border-image: var(--pixel-panel-frame) 4 / 4px / 0 stretch !important;
 }
-html[data-visual="pixel"] :is(#root,body) .deck-stage .deck-sky {
- grid-template-rows:minmax(40px,.9fr) minmax(0,2.7fr) auto;
+html[data-visual='pixel'] :is(#root, body) .deck-stage .deck-sky {
+	grid-template-rows: minmax(40px, 0.9fr) minmax(0, 2.7fr) auto;
 }
-html[data-visual="pixel"] :is(#root,body) .deck-stage .deck-sky h1 {
- position:relative;z-index:1;background:#102a40bf;padding:0 4px;
- line-height:1.05;letter-spacing:0;text-shadow:none;
+html[data-visual='pixel'] :is(#root, body) .deck-stage .deck-sky h1 {
+	position: relative;
+	z-index: 1;
+	background: #102a40bf;
+	padding: 0 4px;
+	line-height: 1.05;
+	letter-spacing: 0;
+	text-shadow: none;
 }
-html[data-visual="pixel"] :is(#root,body) .deck-stage .deck-avatar {
- align-self:start;height:calc(100% + clamp(30px,7vh,58px));overflow:visible;
+html[data-visual='pixel'] :is(#root, body) .deck-stage .deck-avatar {
+	align-self: start;
+	height: calc(100% + clamp(30px, 7vh, 58px));
+	overflow: visible;
 }
-html[data-visual="pixel"] :is(#root,body) .deck-stage .deck-avatar .character-figure {overflow:visible;}
-html[data-visual="pixel"] :is(#root,body) .deck-stage .deck-launch {
- --home-key:#e7e9ee;--home-key-hover:#f5f6fa;--home-key-down:#cbd0d9;--home-edge:#080b12;
- width:min(386px,89%);min-height:clamp(58px,10vh,78px);margin-top:0;
+html[data-visual='pixel'] :is(#root, body) .deck-stage .deck-avatar .character-figure {
+	overflow: visible;
 }
-html[data-visual="pixel"] :is(#root,body) .deck-stage .deck-launch[data-has-game="true"]::before {
- content:"";position:absolute;inset:0;pointer-events:none;clip-path:var(--pixel-cut);background:var(--home-edge);
+html[data-visual='pixel'] :is(#root, body) .deck-stage .deck-launch {
+	--home-key: #e7e9ee;
+	--home-key-hover: #f5f6fa;
+	--home-key-down: #cbd0d9;
+	--home-edge: #080b12;
+	width: min(386px, 89%);
+	min-height: clamp(58px, 10vh, 78px);
+	margin-top: 0;
 }
-html[data-visual="pixel"] :is(#root,body) .deck-stage .deck-launch :is(.vr-control.primary,.deck-picker,.deck-first) {
- position:relative;border:2px solid var(--home-edge)!important;border-image:none!important;
- background:linear-gradient(to bottom,#fff 0 2px,var(--home-key) 2px calc(100% - 4px),#a2a8b5 calc(100% - 4px))!important;
- color:#080c15!important;border-radius:0!important;min-height:inherit;
+html[data-visual='pixel'] :is(#root, body) .deck-stage .deck-launch[data-has-game='true']::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	clip-path: var(--pixel-cut);
+	background: var(--home-edge);
 }
-html[data-visual="pixel"] :is(#root,body) .deck-stage .deck-launch .vr-control.primary {
- clip-path:polygon(0 3px,1px 3px,1px 1px,3px 1px,3px 0,100% 0,100% 100%,3px 100%,3px calc(100% - 1px),1px calc(100% - 1px),1px calc(100% - 3px),0 calc(100% - 3px));
- justify-content:flex-start;gap:clamp(10px,2.1vw,27px);
+html[data-visual='pixel']
+	:is(#root, body)
+	.deck-stage
+	.deck-launch
+	:is(.vr-control.primary, .deck-picker, .deck-first) {
+	position: relative;
+	border: 2px solid var(--home-edge) !important;
+	border-image: none !important;
+	background: linear-gradient(
+		to bottom,
+		#fff 0 2px,
+		var(--home-key) 2px calc(100% - 4px),
+		#a2a8b5 calc(100% - 4px)
+	) !important;
+	color: #080c15 !important;
+	border-radius: 0 !important;
+	min-height: inherit;
 }
-html[data-visual="pixel"] :is(#root,body) .deck-stage .deck-launch .deck-picker {
- --home-key:#d9dce1;flex:0 0 21%;width:21%;min-width:42px;border-inline-start:0!important;
- clip-path:polygon(0 0,calc(100% - 3px) 0,calc(100% - 3px) 1px,calc(100% - 1px) 1px,calc(100% - 1px) 3px,100% 3px,100% calc(100% - 3px),calc(100% - 1px) calc(100% - 3px),calc(100% - 1px) calc(100% - 1px),calc(100% - 3px) calc(100% - 1px),calc(100% - 3px) 100%,0 100%);
+html[data-visual='pixel'] :is(#root, body) .deck-stage .deck-launch .vr-control.primary {
+	clip-path: polygon(
+		0 3px,
+		1px 3px,
+		1px 1px,
+		3px 1px,
+		3px 0,
+		100% 0,
+		100% 100%,
+		3px 100%,
+		3px calc(100% - 1px),
+		1px calc(100% - 1px),
+		1px calc(100% - 3px),
+		0 calc(100% - 3px)
+	);
+	justify-content: flex-start;
+	gap: clamp(10px, 2.1vw, 27px);
 }
-html[data-visual="pixel"] :is(#root,body) .deck-stage .deck-launch :is(.vr-control.primary,.deck-picker,.deck-first):is(:hover,:focus-visible,[data-open]):not(:disabled) {--home-key:var(--home-key-hover);}
-html[data-visual="pixel"] :is(#root,body) .deck-stage .deck-launch :is(.vr-control.primary,.deck-picker,.deck-first):active:not(:disabled) {--home-key:var(--home-key-down);}
-html[data-visual="pixel"] :is(#root,body) .deck-stage .deck-launch .deck-game-details {
- bottom:calc(100% - 2px);right:0;min-height:28px;border:1px solid #080b12!important;
- background:#292d3c!important;color:#eef1f6!important;
+html[data-visual='pixel'] :is(#root, body) .deck-stage .deck-launch .deck-picker {
+	--home-key: #d9dce1;
+	flex: 0 0 21%;
+	width: 21%;
+	min-width: 42px;
+	border-inline-start: 0 !important;
+	clip-path: polygon(
+		0 0,
+		calc(100% - 3px) 0,
+		calc(100% - 3px) 1px,
+		calc(100% - 1px) 1px,
+		calc(100% - 1px) 3px,
+		100% 3px,
+		100% calc(100% - 3px),
+		calc(100% - 1px) calc(100% - 3px),
+		calc(100% - 1px) calc(100% - 1px),
+		calc(100% - 3px) calc(100% - 1px),
+		calc(100% - 3px) 100%,
+		0 100%
+	);
 }
-html[data-visual="pixel"] :is(#root,body) .deck-stage .deck-launch .deck-game-details:is(:hover,:focus-visible) {background:#3d4352!important;}
-html[data-visual="pixel"] :is(#root,body) .deck-stage .deck-quick {
- background:#080c15!important;border:1px solid #050810!important;
- border-image:var(--pixel-panel-frame) 4 / 4px / 0 stretch!important;min-height:44px;padding:4px 12px;gap:8px;
+html[data-visual='pixel']
+	:is(#root, body)
+	.deck-stage
+	.deck-launch
+	:is(.vr-control.primary, .deck-picker, .deck-first):is(:hover, :focus-visible, [data-open]):not(
+		:disabled
+	) {
+	--home-key: var(--home-key-hover);
 }
-html[data-visual="pixel"] :is(#root,body) .deck-stage .deck-quick > span {font:400 12px/1.2 DeckPixel,monospace;letter-spacing:1px;color:color-mix(in srgb,var(--accent) 84%,var(--text-primary));}
-html[data-visual="pixel"] :is(#root,body) .deck-stage .deck-quick button {padding:3px 5px;color:#b6bbc7;}
-.deck-stage .deck-quick button .deck-server-icon {display:block;width:24px;height:24px;flex:0 0 24px;object-fit:contain;image-rendering:auto;}
-@media(max-height:650px){
- html[data-visual="pixel"] :is(#root,body) .deck-stage .deck-avatar {height:calc(100% + 30px);}
- html[data-visual="pixel"] :is(#root,body) .deck-stage .deck-launch .vr-control.primary {gap:10px;}
+html[data-visual='pixel']
+	:is(#root, body)
+	.deck-stage
+	.deck-launch
+	:is(.vr-control.primary, .deck-picker, .deck-first):active:not(:disabled) {
+	--home-key: var(--home-key-down);
+}
+html[data-visual='pixel'] :is(#root, body) .deck-stage .deck-launch .deck-game-details {
+	bottom: calc(100% - 2px);
+	right: 0;
+	min-height: 28px;
+	border: 1px solid #080b12 !important;
+	background: #292d3c !important;
+	color: #eef1f6 !important;
+}
+html[data-visual='pixel']
+	:is(#root, body)
+	.deck-stage
+	.deck-launch
+	.deck-game-details:is(:hover, :focus-visible) {
+	background: #3d4352 !important;
+}
+html[data-visual='pixel'] :is(#root, body) .deck-stage .deck-quick {
+	background: #080c15 !important;
+	border: 1px solid #050810 !important;
+	border-image: var(--pixel-panel-frame) 4 / 4px / 0 stretch !important;
+	min-height: 44px;
+	padding: 4px 12px;
+	gap: 8px;
+}
+html[data-visual='pixel'] :is(#root, body) .deck-stage .deck-quick > span {
+	font:
+		400 12px/1.2 DeckPixel,
+		monospace;
+	letter-spacing: 1px;
+	color: color-mix(in srgb, var(--accent) 84%, var(--text-primary));
+}
+html[data-visual='pixel'] :is(#root, body) .deck-stage .deck-quick button {
+	padding: 3px 5px;
+	color: #b6bbc7;
+}
+.deck-stage .deck-quick button .deck-server-icon {
+	display: block;
+	width: 24px;
+	height: 24px;
+	flex: 0 0 24px;
+	object-fit: contain;
+	image-rendering: auto;
+}
+@media (max-height: 650px) {
+	html[data-visual='pixel'] :is(#root, body) .deck-stage .deck-avatar {
+		height: calc(100% + 30px);
+	}
+	html[data-visual='pixel'] :is(#root, body) .deck-stage .deck-launch .vr-control.primary {
+		gap: 10px;
+	}
 }
 
 /* Portal sits outside transformed and clipped workspaces. */
-html body .react-context-menu{z-index:500;min-width:min(286px,calc(100vw - 16px));max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto;padding:9px 12px;background:var(--surface-elevated);border:1px solid var(--border);border-radius:4px;gap:1px;box-shadow:0 3px 10px #0005;}
-html body .react-context-menu .menu-item{min-height:28px;padding:6px 10px;display:flex;gap:9px;font:600 12px/1.25 Inter,sans-serif;text-align:left;color:var(--text-secondary);white-space:normal;overflow-wrap:anywhere;}
-html body .react-context-menu .menu-item:is(:hover,:focus-visible){background:var(--surface-interactive);color:var(--text-primary);}
-html body .react-context-menu .menu-item.menu-separator{border-top:1px solid var(--border);margin-top:5px;padding-top:9px;border-radius:0;}
-html body .react-context-menu .menu-item.danger{color:var(--color-error);}
-html body .react-context-menu .context-error{padding:8px;color:var(--color-error);overflow-wrap:anywhere;}
-html[data-visual="pixel"] body .react-context-menu{border-image:var(--pixel-panel-frame) 4 / 4px / 0 stretch!important;clip-path:var(--pixel-cut);}
-html[data-visual="pixel"] body .react-context-menu .menu-item{clip-path:none;}
+html body .react-context-menu {
+	z-index: 500;
+	min-width: min(286px, calc(100vw - 16px));
+	max-width: calc(100vw - 16px);
+	max-height: calc(100vh - 16px);
+	overflow: auto;
+	padding: 9px 12px;
+	background: var(--surface-elevated);
+	border: 1px solid var(--border);
+	border-radius: 4px;
+	gap: 1px;
+	box-shadow: 0 3px 10px #0005;
+}
+html body .react-context-menu .menu-item {
+	min-height: 28px;
+	padding: 6px 10px;
+	display: flex;
+	gap: 9px;
+	font:
+		600 12px/1.25 Inter,
+		sans-serif;
+	text-align: left;
+	color: var(--text-secondary);
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+html body .react-context-menu .menu-item:is(:hover, :focus-visible) {
+	background: var(--surface-interactive);
+	color: var(--text-primary);
+}
+html body .react-context-menu .menu-item.menu-separator {
+	border-top: 1px solid var(--border);
+	margin-top: 5px;
+	padding-top: 9px;
+	border-radius: 0;
+}
+html body .react-context-menu .menu-item.danger {
+	color: var(--color-error);
+}
+html body .react-context-menu .context-error {
+	padding: 8px;
+	color: var(--color-error);
+	overflow-wrap: anywhere;
+}
+html[data-visual='pixel'] body .react-context-menu {
+	border-image: var(--pixel-panel-frame) 4 / 4px / 0 stretch !important;
+	clip-path: var(--pixel-cut);
+}
+html[data-visual='pixel'] body .react-context-menu .menu-item {
+	clip-path: none;
+}
 /* Overview: information first, administration belongs in Settings. */
-html .react-instance-scope .instance-detail .overview-summary{grid-template-columns:minmax(0,1.4fr) repeat(2,minmax(0,1fr));gap:12px;}
-html .react-instance-scope .overview-summary .ram-section{padding:16px;min-width:0;}
-html .react-instance-scope .overview-summary strong{margin:8px 0 5px;}
-html .react-instance-scope .instance-activity-layout .overview-columns{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);}
-html .react-instance-scope .instance-management{display:flex;flex-direction:column;gap:10px;}
-html .react-instance-scope .instance-management>.vr-control{align-self:flex-start;}
-html .react-instance-scope .server-detail .overview-facts{margin-bottom:12px;}
-html .react-instance-scope .server-detail .overview-columns{grid-template-columns:repeat(2,minmax(0,1fr));}
-@media(max-width:900px){html .react-instance-scope .instance-detail .overview-summary{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));}html .react-instance-scope .instance-activity-layout .overview-columns{grid-template-columns:1fr;}}
+html .react-instance-scope .instance-detail .overview-summary {
+	grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 1fr));
+	gap: 12px;
+}
+html .react-instance-scope .overview-summary .ram-section {
+	padding: 16px;
+	min-width: 0;
+}
+html .react-instance-scope .overview-summary strong {
+	margin: 8px 0 5px;
+}
+html .react-instance-scope .instance-activity-layout .overview-columns {
+	grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+}
+html .react-instance-scope .instance-management {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+html .react-instance-scope .instance-management > .vr-control {
+	align-self: flex-start;
+}
+html .react-instance-scope .server-detail .overview-facts {
+	margin-bottom: 12px;
+}
+html .react-instance-scope .server-detail .overview-columns {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 900px) {
+	html .react-instance-scope .instance-detail .overview-summary {
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+	}
+	html .react-instance-scope .instance-activity-layout .overview-columns {
+		grid-template-columns: 1fr;
+	}
+}
 
 /* Do not animate the neutral outline through the previous theme's border color. */
-html[data-visual="pixel"] :is(#root,body) .app-shell .titlebar-controls .titlebar-btn,
-html[data-visual="pixel"] :is(#root,body) .language-select-trigger {transition-property:background-color,color!important;}
-html .react-instance-scope .server-overview-layout{display:flex;flex-direction:column;gap:14px;}
-html .react-instance-scope .server-overview-layout .connection-section{margin:0;}
-html .react-instance-scope .server-overview-layout>.react-instance-panel{margin:0;}
-html[data-visual="pixel"] :is(#root,body) .react-context-menu .menu-item.menu-separator {
- border-top:1px solid var(--border)!important;
+html[data-visual='pixel'] :is(#root, body) .app-shell .titlebar-controls .titlebar-btn,
+html[data-visual='pixel'] :is(#root, body) .language-select-trigger {
+	transition-property: background-color, color !important;
 }
-html[data-visual="pixel"] :is(#root,body) .react-context-menu .menu-item.danger {
- color:var(--color-error)!important;
+html .react-instance-scope .server-overview-layout {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+}
+html .react-instance-scope .server-overview-layout .connection-section {
+	margin: 0;
+}
+html .react-instance-scope .server-overview-layout > .react-instance-panel {
+	margin: 0;
+}
+html[data-visual='pixel'] :is(#root, body) .react-context-menu .menu-item.menu-separator {
+	border-top: 1px solid var(--border) !important;
+}
+html[data-visual='pixel'] :is(#root, body) .react-context-menu .menu-item.danger {
+	color: var(--color-error) !important;
 }

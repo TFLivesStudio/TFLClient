@@ -20,9 +20,19 @@ const titleBar = projectState(() => ({
 	locale: i18nState.locale
 }));
 
-export function TitleBar({notificationsOpen,notificationsDisabled,onNotifications}:{notificationsOpen:boolean;notificationsDisabled:boolean;onNotifications:()=>void}) {
+export function TitleBar({
+	notificationsOpen,
+	notificationsDisabled,
+	onNotifications
+}: {
+	notificationsOpen: boolean;
+	notificationsDisabled: boolean;
+	onNotifications: () => void;
+}) {
 	const { account, selected } = useStore(titleBar, (state) => state.value);
-	const pending = useStore(serverTasksStore, (state) => state.items.some((task) => ['preparing', 'downloading'].includes(task.status)));
+	const pending = useStore(serverTasksStore, (state) =>
+		state.items.some((task) => ['preparing', 'downloading'].includes(task.status))
+	);
 	const [maximized, setMaximized] = useState(false);
 	const win = getCurrentWindow();
 
@@ -75,7 +85,11 @@ export function TitleBar({notificationsOpen,notificationsDisabled,onNotification
 				<Search size={15} />
 				<kbd>{shortcut}</kbd>
 			</button>
-			<NotificationTrigger open={notificationsOpen} disabled={notificationsDisabled} onClick={onNotifications}/>
+			<NotificationTrigger
+				open={notificationsOpen}
+				disabled={notificationsDisabled}
+				onClick={onNotifications}
+			/>
 			<button
 				type="button"
 				className="titlebar-search"

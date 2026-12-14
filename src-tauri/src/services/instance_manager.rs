@@ -21,14 +21,48 @@ pub enum LoaderKind {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ServerType {
-    Vanilla, Paper, Purpur, Folia, Divinemc, Leaf, Mohist, Arclight, Fabric, Neoforge, Forge,
+    Vanilla,
+    Paper,
+    Purpur,
+    Folia,
+    Divinemc,
+    Leaf,
+    Mohist,
+    Arclight,
+    Fabric,
+    Neoforge,
+    Forge,
 }
 
 impl ServerType {
     pub fn as_str(self) -> &'static str {
-        match self { Self::Vanilla=>"vanilla",Self::Paper=>"paper",Self::Purpur=>"purpur",Self::Folia=>"folia",Self::Divinemc=>"divinemc",Self::Leaf=>"leaf",Self::Mohist=>"mohist",Self::Arclight=>"arclight",Self::Fabric=>"fabric",Self::Neoforge=>"neoforge",Self::Forge=>"forge" }
+        match self {
+            Self::Vanilla => "vanilla",
+            Self::Paper => "paper",
+            Self::Purpur => "purpur",
+            Self::Folia => "folia",
+            Self::Divinemc => "divinemc",
+            Self::Leaf => "leaf",
+            Self::Mohist => "mohist",
+            Self::Arclight => "arclight",
+            Self::Fabric => "fabric",
+            Self::Neoforge => "neoforge",
+            Self::Forge => "forge",
+        }
     }
-    pub fn mcjars(self) -> Option<&'static str> { match self {Self::Vanilla|Self::Paper|Self::Purpur=>None,Self::Folia=>Some("FOLIA"),Self::Divinemc=>Some("DIVINEMC"),Self::Leaf=>Some("LEAF"),Self::Mohist=>Some("MOHIST"),Self::Arclight=>Some("ARCLIGHT"),Self::Fabric=>Some("FABRIC"),Self::Neoforge=>Some("NEOFORGE"),Self::Forge=>Some("FORGE")} }
+    pub fn mcjars(self) -> Option<&'static str> {
+        match self {
+            Self::Vanilla | Self::Paper | Self::Purpur => None,
+            Self::Folia => Some("FOLIA"),
+            Self::Divinemc => Some("DIVINEMC"),
+            Self::Leaf => Some("LEAF"),
+            Self::Mohist => Some("MOHIST"),
+            Self::Arclight => Some("ARCLIGHT"),
+            Self::Fabric => Some("FABRIC"),
+            Self::Neoforge => Some("NEOFORGE"),
+            Self::Forge => Some("FORGE"),
+        }
+    }
     pub fn parse(s: &str) -> Option<Self> {
         match s.to_lowercase().as_str() {
             "vanilla" => Some(Self::Vanilla),
@@ -510,12 +544,22 @@ pub async fn create_resolved(
     create_instance(name, mc_version, loader, loader_version, launch_version_id).await
 }
 
-pub async fn create_with_loader_version(name:String,mc_version:String,loader:String,requested:Option<String>)->Result<InstanceData,String>{
-    let Some(version)=requested else{return create_resolved(name,mc_version,loader).await;};
+pub async fn create_with_loader_version(
+    name: String,
+    mc_version: String,
+    loader: String,
+    requested: Option<String>,
+) -> Result<InstanceData, String> {
+    let Some(version) = requested else {
+        return create_resolved(name, mc_version, loader).await;
+    };
     valid_instance_name(&name)?;
-    let kind=LoaderKind::parse(&loader).ok_or("Unknown loader")?;
-    let available=crate::commands::loaders::get_loader_versions(mc_version.clone(),loader).await?;
-    if !available.contains(&version){return Err("Selected loader version is not compatible".into());}
-    let id=launch_version_id(&mc_version,kind,&version);
-    create_instance(name,mc_version,kind,Some(version),id).await
+    let kind = LoaderKind::parse(&loader).ok_or("Unknown loader")?;
+    let available =
+        crate::commands::loaders::get_loader_versions(mc_version.clone(), loader).await?;
+    if !available.contains(&version) {
+        return Err("Selected loader version is not compatible".into());
+    }
+    let id = launch_version_id(&mc_version, kind, &version);
+    create_instance(name, mc_version, kind, Some(version), id).await
 }

@@ -114,10 +114,7 @@ async function runtime() {
 		/from ['"]\.\/catalog\.v1\.json['"];/,
 		`from ${JSON.stringify(pathToFileURL(resolve(root, 'src/lib/i18n/catalog.v1.json')).href)} with { type: 'json' };`
 	);
-	await writeFile(
-		resolve(temp, 'runtime.mjs'),
-		js
-	);
+	await writeFile(resolve(temp, 'runtime.mjs'), js);
 	const module = await import(pathToFileURL(resolve(temp, 'runtime.mjs')).href);
 	const { fixture } = await import(apiUrl);
 	const { appState } = await import(stateUrl);
@@ -143,7 +140,7 @@ test('real runtime switches live, updates, falls back on removal and retains las
 		await i18n.setLocale('pt-BR');
 		assert.equal(i18n.i18nState.locale, 'pt-BR');
 		assert.equal(i18n.t('common.back'), 'Voltar');
-		assert.equal(i18n.t('ui.retry'), "Tentar novamente");
+		assert.equal(i18n.t('ui.retry'), 'Tentar novamente');
 		assert.equal(i18n.t('selectionLibrary.install', { name: 'TFLClient' }), 'Instalar TFLClient');
 		assert.equal(i18n.localizePhrase('Copiado', 'Copied'), 'Copiado pelo exemplo');
 		assert.equal(
@@ -194,7 +191,10 @@ test('runtime rejects conflicting package locales and malicious messages determi
 			]
 		]) {
 			i18n.syncAddonLanguages({ safeMode: false, addons });
-			assert.equal(i18n.languageOptions().filter((language) => language.locale === 'pt-BR').length, 1);
+			assert.equal(
+				i18n.languageOptions().filter((language) => language.locale === 'pt-BR').length,
+				1
+			);
 			assert.equal(i18n.i18nState.locale, 'pt-BR');
 			assert.equal(i18n.t('common.back'), 'Voltar');
 		}

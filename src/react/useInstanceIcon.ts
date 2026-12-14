@@ -4,7 +4,7 @@ import { convertFileSrc } from '@tauri-apps/api/core';
 import { getInstanceIconPath } from '$lib/api';
 import { iconVersions } from '$lib/state/instanceState';
 import { selectionFallbackIcon } from '$lib/selection-identity';
-import {instanceEngineIcon} from './engineIcons';
+import { instanceEngineIcon } from './engineIcons';
 import type { InstanceData } from '$lib/types/types';
 import { projectState } from '$lib/state/observable';
 
@@ -28,5 +28,9 @@ export function useInstanceIcon(instance: InstanceData) {
 			active = false;
 		};
 	}, [key, name, version]);
-	return instanceEngineIcon(instance) ?? (resolved?.key === key ? resolved.url : null) ?? selectionFallbackIcon(selection);
+	return (
+		instanceEngineIcon(instance) ??
+		(resolved?.key === key ? resolved.url : null) ??
+		selectionFallbackIcon(selection)
+	);
 }

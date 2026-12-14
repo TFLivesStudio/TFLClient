@@ -38,57 +38,70 @@ float tflContactOcclusion(vec3 p, vec3 n, float part) {
 `;
 
 export function configureCharacterLighting(viewer: SkinViewer) {
- const skin = viewer.playerObject.skin;
- const parts = [skin.head,skin.body,skin.leftArm,skin.rightArm,skin.leftLeg,skin.rightLeg];
- const materials = new Set<MeshStandardMaterial>();
- let meshCount = 0;
- for (const [id, part] of parts.entries()) {
-  for (const layer of [part.innerLayer, part.outerLayer]) {
-   const mesh = layer as Mesh;
-   if (!mesh.isMesh || !mesh.geometry?.attributes.position) continue;
-   const attribute = mesh.geometry.attributes.position.clone();
-   for (let i = 0; i < attribute.count; i++) attribute.setXYZ(i,id,0,0);
-   mesh.geometry.setAttribute('tflContactPart',attribute);
-   for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
-    const standard = material as MeshStandardMaterial;
-    if (standard.isMeshStandardMaterial) materials.add(standard);
-   }
-   meshCount++;
-  }
- }
- for (const material of materials) {
-  const before = material.onBeforeCompile;
-  material.onBeforeCompile = function(shader,renderer) {
-   before.call(this,shader,renderer);
-   shader.vertexShader = shader.vertexShader.replace('#include <common>',
-    '#include <common>\nattribute vec3 tflContactPart;\nvarying vec3 vTflLocal;\nvarying vec3 vTflNormal;\nvarying float vTflPart;')
-    .replace('#include <begin_vertex>',
-    '#include <begin_vertex>\nvTflLocal=position; vTflNormal=normal; vTflPart=tflContactPart.x;');
-   shader.fragmentShader = shader.fragmentShader.replace('#include <common>',
-    '#include <common>\nvarying vec3 vTflLocal;\nvarying vec3 vTflNormal;\nvarying float vTflPart;\n'+contactMask)
-    .replace('#include <opaque_fragment>',
-    'outgoingLight *= tflContactOcclusion(vTflLocal,normalize(vTflNormal),vTflPart);\n// Soft grazing light separates silhouettes without an outline or bloom.\nfloat tflRim = pow(1.0 - clamp(dot(normal,normalize(vViewPosition)),0.0,1.0),3.0);\noutgoingLight += (diffuseColor.rgb * 0.08 + vec3(0.028,0.035,0.048)) * tflRim;\nfloat tflFace = dot(normalize(vTflNormal),normalize(vec3(-0.45,0.8,0.55)));\noutgoingLight *= 1.0 + 0.085 * tflFace;\n// Lift only very dark tones, preserving the source texture and saturated colors.\nfloat tflLuma = dot(outgoingLight,vec3(0.2126,0.7152,0.0722));\noutgoingLight += vec3(0.026,0.03,0.038) * (1.0-smoothstep(0.015,0.27,tflLuma));\n#include <opaque_fragment>');
-  };
-  material.customProgramCacheKey = () => 'tfl-character-contact-v2';
-  material.needsUpdate = true;
- }
- // The default ambient contribution is very flat. Rebalance slightly
- // towards directional/camera lighting without changing the skin atlas.
- viewer.globalLight.intensity = 2.35;
- viewer.cameraLight.intensity = 0.95;
- return meshCount;
+	const skin = viewer.playerObject.skin;
+	const parts = [skin.head, skin.body, skin.leftArm, skin.rightArm, skin.leftLeg, skin.rightLeg];
+	const materials = new Set<MeshStandardMaterial>();
+	let meshCount = 0;
+	for (const [id, part] of parts.entries()) {
+		for (const layer of [part.innerLayer, part.outerLayer]) {
+			const mesh = layer as Mesh;
+			if (!mesh.isMesh || !mesh.geometry?.attributes.position) continue;
+			const attribute = mesh.geometry.attributes.position.clone();
+			for (let i = 0; i < attribute.count; i++) attribute.setXYZ(i, id, 0, 0);
+			mesh.geometry.setAttribute('tflContactPart', attribute);
+			for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+				const standard = material as MeshStandardMaterial;
+				if (standard.isMeshStandardMaterial) materials.add(standard);
+			}
+			meshCount++;
+		}
+	}
+	for (const material of materials) {
+		const before = material.onBeforeCompile;
+		material.onBeforeCompile = function (shader, renderer) {
+			before.call(this, shader, renderer);
+			shader.vertexShader = shader.vertexShader
+				.replace(
+					'#include <common>',
+					'#include <common>\nattribute vec3 tflContactPart;\nvarying vec3 vTflLocal;\nvarying vec3 vTflNormal;\nvarying float vTflPart;'
+				)
+				.replace(
+					'#include <begin_vertex>',
+					'#include <begin_vertex>\nvTflLocal=position; vTflNormal=normal; vTflPart=tflContactPart.x;'
+				);
+			shader.fragmentShader = shader.fragmentShader
+				.replace(
+					'#include <common>',
+					'#include <common>\nvarying vec3 vTflLocal;\nvarying vec3 vTflNormal;\nvarying float vTflPart;\n' +
+						contactMask
+				)
+				.replace(
+					'#include <opaque_fragment>',
+					'outgoingLight *= tflContactOcclusion(vTflLocal,normalize(vTflNormal),vTflPart);\n// Soft grazing light separates silhouettes without an outline or bloom.\nfloat tflRim = pow(1.0 - clamp(dot(normal,normalize(vViewPosition)),0.0,1.0),3.0);\noutgoingLight += (diffuseColor.rgb * 0.08 + vec3(0.028,0.035,0.048)) * tflRim;\nfloat tflFace = dot(normalize(vTflNormal),normalize(vec3(-0.45,0.8,0.55)));\noutgoingLight *= 1.0 + 0.085 * tflFace;\n// Lift only very dark tones, preserving the source texture and saturated colors.\nfloat tflLuma = dot(outgoingLight,vec3(0.2126,0.7152,0.0722));\noutgoingLight += vec3(0.026,0.03,0.038) * (1.0-smoothstep(0.015,0.27,tflLuma));\n#include <opaque_fragment>'
+				);
+		};
+		material.customProgramCacheKey = () => 'tfl-character-contact-v2';
+		material.needsUpdate = true;
+	}
+	// The default ambient contribution is very flat. Rebalance slightly
+	// towards directional/camera lighting without changing the skin atlas.
+	viewer.globalLight.intensity = 2.35;
+	viewer.cameraLight.intensity = 0.95;
+	return meshCount;
 }
 
 /** Preserve full alpha coverage smoothing on the outer silhouette, while
  * blending 70% of FXAA into opaque skin details (30% original sharp image).
  * The pass is still enabled, including on low-end hardware. */
 export function configureCharacterFxaa(viewer: SkinViewer) {
- const material = viewer.fxaaPass.material;
- const source = material.fragmentShader;
- const entry = 'void main() {';
- if (!source.includes(entry)) return false;
- // Wrap the installed FXAA shader instead of copying or replacing its algorithm.
- material.fragmentShader = source.replace(entry,'void tflOriginalFxaa() {') + `
+	const material = viewer.fxaaPass.material;
+	const source = material.fragmentShader;
+	const entry = 'void main() {';
+	if (!source.includes(entry)) return false;
+	// Wrap the installed FXAA shader instead of copying or replacing its algorithm.
+	material.fragmentShader =
+		source.replace(entry, 'void tflOriginalFxaa() {') +
+		`
  void main() {
   tflOriginalFxaa();
   vec4 original = texture2D(tDiffuse,vUv);
@@ -97,7 +110,7 @@ export function configureCharacterFxaa(viewer: SkinViewer) {
   gl_FragColor = mix(filtered,original,0.30*interior);
  }
  `;
- material.needsUpdate = true;
- viewer.fxaaPass.enabled = true;
- return true;
+	material.needsUpdate = true;
+	viewer.fxaaPass.enabled = true;
+	return true;
 }

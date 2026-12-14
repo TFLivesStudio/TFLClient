@@ -5,7 +5,7 @@ name: CI
 # `workflow_call`: si algo de acá falla, NO se construye ni publica nada.
 on:
   push:
-    branches: [main]
+    branches: [main, feat/frontend-reimagined]
   pull_request:
   workflow_dispatch:
   workflow_call:
@@ -200,6 +200,8 @@ jobs:
         run: cargo audit
 
   native-platform:
+    # Branch pushes use frontend-windows-preview for React and native smoke. PRs retain all gates.
+    if: github.event_name != 'push' || github.ref_name != 'feat/frontend-reimagined'
     name: Native acceptance (${{ matrix.platform }})
     runs-on: ${{ matrix.platform }}
     timeout-minutes: 60
@@ -271,6 +273,8 @@ jobs:
           if-no-files-found: warn
 
   visual:
+    # Branch pushes use frontend-windows-preview for React and native smoke. PRs retain all gates.
+    if: github.event_name != 'push' || github.ref_name != 'feat/frontend-reimagined'
     name: UI regression (Chromium)
     runs-on: ubuntu-22.04
     timeout-minutes: 20

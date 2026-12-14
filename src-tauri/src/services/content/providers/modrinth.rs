@@ -22,6 +22,9 @@ fn search_facets(q: &SearchQuery<'_>) -> String {
         r#"["project_type:{}"]"#,
         q.project_type.as_modrinth_param()
     )];
+    if q.server {
+        facet_groups.push(r#"["server_side:required","server_side:optional"]"#.into());
+    }
     if let Some(loader) = q.loader {
         if !loader.is_empty() {
             facet_groups.push(format!(r#"["categories:{}"]"#, loader.to_lowercase()));
@@ -65,6 +68,10 @@ struct RawHit {
 
 #[derive(Debug, Deserialize)]
 struct RawVersion {
+    #[serde(default)]
+    loaders: Vec<String>,
+    #[serde(default)]
+    game_versions: Vec<String>,
     id: String,
     project_id: String,
     name: String,
@@ -76,6 +83,17 @@ struct RawVersion {
     changelog: Option<String>,
     files: Vec<RawFile>,
     dependencies: Vec<RawDependency>,
+}
+
+impl RawVersion {
+    fn compatible(&self, mc: &str, loader: Option<&str>) -> bool {
+        (mc.is_empty() || self.game_versions.iter().any(|version| version == mc))
+            && loader.filter(|name| !name.is_empty()).is_none_or(|name| {
+                self.loaders
+                    .iter()
+                    .any(|tag| tag.eq_ignore_ascii_case(name))
+            })
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -129,6 +147,8 @@ struct RawProjectDetail {
     #[serde(default)]
     body: String,
     #[serde(default)]
+    server_side: String,
+    #[serde(default)]
     categories: Vec<String>,
     #[serde(default)]
     game_versions: Vec<String>,
@@ -167,6 +187,7 @@ impl From<RawProjectDetail> for ContentProjectDetail {
             icon_url: p.icon_url,
             description: p.description,
             body: p.body,
+            server_supported: matches!(p.server_side.as_str(), "required" | "optional"),
             categories: p.categories,
             game_versions: p.game_versions,
             loaders: p.loaders,
@@ -324,7 +345,11 @@ impl ContentProvider for ModrinthProvider {
             )
         };
         let raw: Vec<RawVersion> = get_json_retrying(&url).await?;
-        Ok(raw.into_iter().map(Into::into).collect())
+        Ok(raw
+            .into_iter()
+            .filter(|version| version.compatible(mc_version, loader))
+            .map(Into::into)
+            .collect())
     }
 
     async fn get_version(&self, version_id: &str) -> Result<ContentVersion, String> {
@@ -478,6 +503,16 @@ mod tests {
     }
 
     #[test]
+    fn engine_and_minecraft_version_must_match_the_same_build() {
+        let mut build: RawVersion = serde_json::from_str(SAMPLE_VERSION).unwrap();
+        build.loaders = vec!["paper".into()];
+        build.game_versions = vec!["1.21.1".into()];
+        assert!(build.compatible("1.21.1", Some("paper")));
+        assert!(!build.compatible("1.21.1", Some("folia")));
+        assert!(!build.compatible("1.21.2", Some("paper")));
+    }
+
+    #[test]
     fn hash_map_response_maps_every_entry() {
         let json = format!(r#"{{"aaa": {SAMPLE_VERSION}}}"#);
         let raw: HashMap<String, RawVersion> = serde_json::from_str(&json).unwrap();
@@ -489,6 +524,7 @@ mod tests {
     fn search_facets_match_the_original_query_shape() {
         let cats = vec!["optimization".to_string(), "utility".to_string()];
         let q = SearchQuery {
+            server: false,
             query: "sodium",
             mc_version: "1.21.1",
             loader: Some("Fabric"),
@@ -503,7 +539,13 @@ mod tests {
             r#"[["project_type:mod"],["categories:fabric"],["categories:optimization","categories:utility"],["versions:1.21.1"]]"#
         );
 
+        let server_query = SearchQuery { server: true, ..q };
+        assert!(
+            search_facets(&server_query)
+                .contains(r#"["server_side:required","server_side:optional"]"#)
+        );
         let q = SearchQuery {
+            server: false,
             query: "",
             mc_version: "1.21.1",
             loader: None,

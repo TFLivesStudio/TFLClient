@@ -1,295 +1,297 @@
-.react-join-server { display: contents; }
+.react-join-server {
+	display: contents;
+}
 
-	.react-join-server .overlay {
-		position: fixed;
-		inset: 0;
-		background: var(--bg-overlay);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		z-index: 100;
-	}
+.react-join-server .overlay {
+	position: fixed;
+	inset: 0;
+	background: var(--bg-overlay);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	z-index: 100;
+}
 
-	.react-join-server .modal {
-		width: 440px;
-		background: var(--bg-card);
-		border: 1px solid var(--border);
-		border-radius: var(--border-radius-lg);
-		padding: 24px;
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
-		box-shadow: var(--shadow-lg);
-	}
+.react-join-server .modal {
+	width: 440px;
+	background: var(--bg-card);
+	border: 1px solid var(--border);
+	border-radius: var(--border-radius-lg);
+	padding: 24px;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	box-shadow: var(--shadow-lg);
+}
 
-	.react-join-server .modal h2 {
-		font-size: var(--text-lg);
-		margin-bottom: 8px;
-	}
+.react-join-server .modal h2 {
+	font-size: var(--text-lg);
+	margin-bottom: 8px;
+}
 
-	.react-join-server label {
-		font-size: 0.75rem;
-		color: var(--text-secondary);
-		margin-top: 8px;
-	}
+.react-join-server label {
+	font-size: 0.75rem;
+	color: var(--text-secondary);
+	margin-top: 8px;
+}
 
-	.react-join-server input,
-	.react-join-server select {
-		padding: 10px 12px;
-		border-radius: var(--border-radius-sm);
-		border: 1px solid var(--border);
-		background: var(--bg-input);
-		color: var(--text-primary);
-		font-size: 0.88rem;
-	}
+.react-join-server input,
+.react-join-server select {
+	padding: 10px 12px;
+	border-radius: var(--border-radius-sm);
+	border: 1px solid var(--border);
+	background: var(--bg-input);
+	color: var(--text-primary);
+	font-size: 0.88rem;
+}
 
-	.react-join-server .address-row {
-		display: flex;
-		gap: 6px;
-	}
+.react-join-server .address-row {
+	display: flex;
+	gap: 6px;
+}
 
-	.react-join-server .address-row input {
-		flex: 1;
-		min-width: 0;
-	}
+.react-join-server .address-row input {
+	flex: 1;
+	min-width: 0;
+}
 
-	.react-join-server .star-btn {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 40px;
-		flex-shrink: 0;
-		border-radius: var(--border-radius-sm);
-		border: 1px solid var(--border);
-		background: var(--bg-input);
-		color: var(--text-muted);
-		cursor: pointer;
-	}
+.react-join-server .star-btn {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 40px;
+	flex-shrink: 0;
+	border-radius: var(--border-radius-sm);
+	border: 1px solid var(--border);
+	background: var(--bg-input);
+	color: var(--text-muted);
+	cursor: pointer;
+}
 
-	.react-join-server .star-btn:hover:not(:disabled) {
-		color: var(--accent);
-		border-color: var(--accent);
-	}
+.react-join-server .star-btn:hover:not(:disabled) {
+	color: var(--accent);
+	border-color: var(--accent);
+}
 
-	.react-join-server .star-btn:disabled {
-		opacity: 0.6;
-		cursor: default;
-	}
+.react-join-server .star-btn:disabled {
+	opacity: 0.6;
+	cursor: default;
+}
 
-	.react-join-server .fav-label {
-		font-size: 0.75rem;
-		color: var(--text-secondary);
-	}
+.react-join-server .fav-label {
+	font-size: 0.75rem;
+	color: var(--text-secondary);
+}
 
-	.react-join-server .fav-list {
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-		max-height: 168px;
-		overflow-y: auto;
-	}
+.react-join-server .fav-list {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	max-height: 168px;
+	overflow-y: auto;
+}
 
-	.react-join-server .fav-row {
-		display: flex;
-		align-items: center;
-		gap: 4px;
-		border-radius: var(--border-radius-sm);
-		background: var(--bg-input);
-		border: 1px solid var(--border);
-	}
+.react-join-server .fav-row {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	border-radius: var(--border-radius-sm);
+	background: var(--bg-input);
+	border: 1px solid var(--border);
+}
 
-	.react-join-server .fav-main {
-		flex: 1;
-		min-width: 0;
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		padding: 7px 10px;
-		border: none;
-		background: transparent;
-		color: var(--text-primary);
-		text-align: left;
-		cursor: pointer;
-	}
+.react-join-server .fav-main {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 7px 10px;
+	border: none;
+	background: transparent;
+	color: var(--text-primary);
+	text-align: left;
+	cursor: pointer;
+}
 
-	.react-join-server .dot {
-		width: 8px;
-		height: 8px;
-		border-radius: 50%;
-		flex-shrink: 0;
-		background: var(--color-error);
-	}
+.react-join-server .dot {
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	flex-shrink: 0;
+	background: var(--color-error);
+}
 
-	.react-join-server .dot.online {
-		background: #4ade80;
-	}
+.react-join-server .dot.online {
+	background: #4ade80;
+}
 
-	.react-join-server .dot.loading {
-		background: var(--text-muted);
-		opacity: 0.6;
-	}
+.react-join-server .dot.loading {
+	background: var(--text-muted);
+	opacity: 0.6;
+}
 
-	.react-join-server .fav-text {
-		flex: 1;
-		min-width: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 1px;
-	}
+.react-join-server .fav-text {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+}
 
-	.react-join-server .fav-name {
-		font-size: 0.84rem;
-		font-weight: 700;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
+.react-join-server .fav-name {
+	font-size: 0.84rem;
+	font-weight: 700;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
 
-	.react-join-server .fav-sub {
-		font-size: 0.7rem;
-		color: var(--text-muted);
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
+.react-join-server .fav-sub {
+	font-size: 0.7rem;
+	color: var(--text-muted);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
 
-	.react-join-server .fav-meta {
-		flex-shrink: 0;
-		display: flex;
-		flex-direction: column;
-		align-items: flex-end;
-		font-size: 0.76rem;
-		font-weight: 600;
-	}
+.react-join-server .fav-meta {
+	flex-shrink: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	font-size: 0.76rem;
+	font-weight: 600;
+}
 
-	.react-join-server .fav-meta small {
-		font-size: 0.64rem;
-		font-weight: 400;
-		color: var(--text-muted);
-	}
+.react-join-server .fav-meta small {
+	font-size: 0.64rem;
+	font-weight: 400;
+	color: var(--text-muted);
+}
 
-	.react-join-server .fav-icon {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 28px;
-		height: 28px;
-		flex-shrink: 0;
-		border: none;
-		border-radius: var(--border-radius-sm);
-		background: transparent;
-		color: var(--text-muted);
-		cursor: pointer;
-	}
+.react-join-server .fav-icon {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	flex-shrink: 0;
+	border: none;
+	border-radius: var(--border-radius-sm);
+	background: transparent;
+	color: var(--text-muted);
+	cursor: pointer;
+}
 
-	.react-join-server .fav-icon:hover:not(:disabled) {
-		color: var(--accent);
-	}
+.react-join-server .fav-icon:hover:not(:disabled) {
+	color: var(--accent);
+}
 
-	.react-join-server .fav-icon.danger:hover:not(:disabled) {
-		color: var(--color-error);
-	}
+.react-join-server .fav-icon.danger:hover:not(:disabled) {
+	color: var(--color-error);
+}
 
-	.react-join-server .fav-icon:disabled {
-		opacity: 0.45;
-		cursor: default;
-	}
+.react-join-server .fav-icon:disabled {
+	opacity: 0.45;
+	cursor: default;
+}
 
-	.react-join-server .mode-tabs {
-		display: flex;
-		gap: 6px;
-		margin-top: 10px;
-	}
+.react-join-server .mode-tabs {
+	display: flex;
+	gap: 6px;
+	margin-top: 10px;
+}
 
-	.react-join-server .mode-tab {
-		flex: 1;
-		padding: 8px;
-		border-radius: var(--border-radius-sm);
-		border: 1px solid var(--border);
-		background: var(--bg-input);
-		color: var(--text-secondary);
-		font-size: 0.78rem;
-		font-weight: 600;
-		cursor: pointer;
-	}
+.react-join-server .mode-tab {
+	flex: 1;
+	padding: 8px;
+	border-radius: var(--border-radius-sm);
+	border: 1px solid var(--border);
+	background: var(--bg-input);
+	color: var(--text-secondary);
+	font-size: 0.78rem;
+	font-weight: 600;
+	cursor: pointer;
+}
 
-	.react-join-server .mode-tab.active {
-		background: color-mix(in srgb, var(--accent) 14%, var(--bg-input));
-		border-color: var(--accent);
-		color: var(--text-primary);
-	}
+.react-join-server .mode-tab.active {
+	background: color-mix(in srgb, var(--accent) 14%, var(--bg-input));
+	border-color: var(--accent);
+	color: var(--text-primary);
+}
 
-	.react-join-server .mode-tab:disabled {
-		opacity: 0.5;
-		cursor: not-allowed;
-	}
+.react-join-server .mode-tab:disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
 
-	.react-join-server .hint {
-		font-size: 0.75rem;
-		color: var(--text-muted);
-		margin-top: 4px;
-	}
+.react-join-server .hint {
+	font-size: 0.75rem;
+	color: var(--text-muted);
+	margin-top: 4px;
+}
 
-	.react-join-server .hint.warn {
-		color: var(--color-warning);
-	}
+.react-join-server .hint.warn {
+	color: var(--color-warning);
+}
 
-	.react-join-server .error {
-		font-size: 0.75rem;
-		color: var(--color-error);
-	}
+.react-join-server .error {
+	font-size: 0.75rem;
+	color: var(--color-error);
+}
 
-	.react-join-server .loading {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		font-size: 0.8rem;
-		color: var(--text-secondary);
-		margin-top: 6px;
-	}
+.react-join-server .loading {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 0.8rem;
+	color: var(--text-secondary);
+	margin-top: 6px;
+}
 
-	.react-join-server .actions {
-		display: flex;
-		gap: 8px;
-		margin-top: 16px;
-	}
+.react-join-server .actions {
+	display: flex;
+	gap: 8px;
+	margin-top: 16px;
+}
 
-	.react-join-server .btn {
-		flex: 1;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: 6px;
-		padding: 10px;
-		border-radius: var(--border-radius-sm);
-		border: 1px solid var(--border);
-		background: var(--bg-input);
-		color: var(--text-primary);
-		font-weight: 600;
-		font-size: 0.82rem;
-		cursor: pointer;
-	}
+.react-join-server .btn {
+	flex: 1;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	padding: 10px;
+	border-radius: var(--border-radius-sm);
+	border: 1px solid var(--border);
+	background: var(--bg-input);
+	color: var(--text-primary);
+	font-weight: 600;
+	font-size: 0.82rem;
+	cursor: pointer;
+}
 
-	.react-join-server .btn.primary {
-		background: var(--accent);
-		color: var(--accent-text);
-		border-color: var(--accent);
-	}
+.react-join-server .btn.primary {
+	background: var(--accent);
+	color: var(--accent-text);
+	border-color: var(--accent);
+}
 
-	.react-join-server .btn:disabled {
-		opacity: 0.6;
-		cursor: not-allowed;
-	}
+.react-join-server .btn:disabled {
+	opacity: 0.6;
+	cursor: not-allowed;
+}
 
-	.react-join-server .spin {
-		animation: tfl-spin 0.8s linear infinite;
-	}
+.react-join-server .spin {
+	animation: tfl-spin 0.8s linear infinite;
+}
 
-	@keyframes tfl-spin {
-		from {
-			transform: rotate(0deg);
-		}
-		to {
-			transform: rotate(360deg);
-		}
+@keyframes tfl-spin {
+	from {
+		transform: rotate(0deg);
 	}
+	to {
+		transform: rotate(360deg);
+	}
+}

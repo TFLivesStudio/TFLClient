@@ -1,4 +1,6 @@
-.react-drag-scope { display: contents; }
+.react-drag-scope {
+	display: contents;
+}
 
 .react-drag-scope .drag-overlay {
 	position: fixed;
@@ -30,7 +32,9 @@
 	font-weight: 600;
 }
 
-.react-download-scope { display: contents; }
+.react-download-scope {
+	display: contents;
+}
 
 .react-download-scope .progress-stack {
 	position: static;
@@ -119,7 +123,9 @@
 	}
 }
 
-.react-update-scope { display: contents; }
+.react-update-scope {
+	display: contents;
+}
 
 .react-update-scope .update-badge {
 	position: static;
@@ -288,8 +294,9 @@
 	}
 }
 
-
-.react-palette-scope { display: contents; }
+.react-palette-scope {
+	display: contents;
+}
 
 .react-palette-scope .overlay {
 	position: fixed;
@@ -414,7 +421,9 @@
 	flex-shrink: 0;
 }
 
-.react-tips-scope { display: contents; }
+.react-tips-scope {
+	display: contents;
+}
 
 .react-tips-scope .overlay {
 	position: fixed;

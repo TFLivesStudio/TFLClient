@@ -10,14 +10,21 @@ pub(crate) async fn download_single_file(
     dest_dir: &std::path::Path,
     file: &ContentFile,
 ) -> Result<(), String> {
-    download_authenticated(dest_dir, file, None).await
+    download_from_provider(dest_dir, file, false).await
 }
 
-pub(crate) async fn download_curseforge_file(dest_dir: &std::path::Path, file: &ContentFile, key: &str) -> Result<(), String> {
-    download_authenticated(dest_dir, file, Some(key)).await
+pub(crate) async fn download_curseforge_file(
+    dest_dir: &std::path::Path,
+    file: &ContentFile,
+) -> Result<(), String> {
+    download_from_provider(dest_dir, file, true).await
 }
 
-async fn download_authenticated(dest_dir: &std::path::Path, file: &ContentFile, curseforge_key: Option<&str>) -> Result<(), String> {
+async fn download_from_provider(
+    dest_dir: &std::path::Path,
+    file: &ContentFile,
+    curseforge: bool,
+) -> Result<(), String> {
     if is_unsafe_filename(&file.filename) {
         return Err(format!(
             "Nombre de archivo inválido recibido del proveedor: {}",
@@ -41,7 +48,7 @@ async fn download_authenticated(dest_dir: &std::path::Path, file: &ContentFile, 
     let mut last_err = String::new();
     for _attempt in 1..=3u8 {
         let tmp = dest_dir.join(format!(".tfl-download-{}", uuid::Uuid::new_v4()));
-        let result = stream_content_download(file, &tmp, curseforge_key).await;
+        let result = stream_content_download(file, &tmp, curseforge).await;
         match result {
             Ok(actual) if actual == *expected => {
                 if let Err(e) = tokio::fs::rename(&tmp, &dest).await {
@@ -128,6 +135,22 @@ mod tests {
     }
 
     #[test]
+    fn curseforge_cdn_origins_are_exact() {
+        assert!(allowed_curseforge_url(
+            "https://edge.forgecdn.net/files/mod.jar"
+        ));
+        for url in [
+            "https://edge.forgecdn.net.invalid/a",
+            "http://edge.forgecdn.net/a",
+            "https://user@edge.forgecdn.net/a",
+            "https://edge.forgecdn.net:8443/a",
+            "https://cdn.modrinth.com/a",
+        ] {
+            assert!(!allowed_curseforge_url(url));
+        }
+    }
+
+    #[test]
     fn auxiliary_files_are_never_installed_next_to_the_real_jar() {
         let files = vec![
             file("mod-1.0.jar", true),
@@ -179,8 +202,17 @@ fn allowed_content_url(raw: &str) -> bool {
             && u.password().is_none()
     })
 }
-fn allowed_curseforge_url(raw: &str) -> bool {
-    url::Url::parse(raw).is_ok_and(|u| u.scheme() == "https" && u.host_str() == Some("edge.forgecdn.net") && u.port_or_known_default() == Some(443) && u.username().is_empty() && u.password().is_none())
+pub(crate) fn allowed_curseforge_url(raw: &str) -> bool {
+    url::Url::parse(raw).is_ok_and(|u| {
+        u.scheme() == "https"
+            && matches!(
+                u.host_str(),
+                Some("edge.forgecdn.net" | "mediafilez.forgecdn.net" | "media.forgecdn.net")
+            )
+            && u.port_or_known_default() == Some(443)
+            && u.username().is_empty()
+            && u.password().is_none()
+    })
 }
 
 async fn hash_file(path: &std::path::Path) -> Result<String, String> {
@@ -203,12 +235,16 @@ async fn hash_file(path: &std::path::Path) -> Result<String, String> {
 async fn stream_content_download(
     file: &ContentFile,
     tmp: &std::path::Path,
-    curseforge_key: Option<&str>,
+    curseforge: bool,
 ) -> Result<String, String> {
     use sha1::{Digest, Sha1};
     use tokio::io::AsyncWriteExt;
     const MAX: u64 = 512 * 1024 * 1024;
-    let allowed: fn(&str) -> bool = if curseforge_key.is_some() { allowed_curseforge_url } else { allowed_content_url };
+    let allowed: fn(&str) -> bool = if curseforge {
+        allowed_curseforge_url
+    } else {
+        allowed_content_url
+    };
     if !allowed(&file.url) || file.size.is_some_and(|s| s > MAX) {
         return Err("Untrusted content origin or content exceeds 512 MiB".into());
     }
@@ -225,16 +261,33 @@ async fn stream_content_download(
             .build()
             .expect("content HTTP client")
     });
-    // Never forward the CurseForge credential across a redirect or to Modrinth.
-    let authenticated_client = if curseforge_key.is_some() { Some(reqwest::Client::builder().timeout(std::time::Duration::from_secs(180)).redirect(reqwest::redirect::Policy::none()).build().map_err(|_| "HTTP client unavailable")?) } else { None };
-    let mut request = authenticated_client.as_ref().unwrap_or(&*CLIENT).get(&file.url);
-    if let Some(key) = curseforge_key { request = request.header("x-api-key", key); }
-    let mut response = request.send()
+    // CDN requests never carry API credentials, including across redirects.
+    let cdn = if curseforge {
+        Some(
+            reqwest::Client::builder()
+                .timeout(std::time::Duration::from_secs(180))
+                .redirect(reqwest::redirect::Policy::custom(|a| {
+                    if a.previous().len() < 3 && allowed_curseforge_url(a.url().as_str()) {
+                        a.follow()
+                    } else {
+                        a.stop()
+                    }
+                }))
+                .build()
+                .map_err(|_| "HTTP client unavailable")?,
+        )
+    } else {
+        None
+    };
+    let request = cdn.as_ref().unwrap_or(&*CLIENT).get(&file.url);
+    let mut response = request
+        .send()
         .await
         .map_err(|_| "Content download failed")?
         .error_for_status()
         .map_err(|_| "Content provider HTTP error")?;
-    if !response.status().is_success() || !allowed(response.url().as_str())
+    if !response.status().is_success()
+        || !allowed(response.url().as_str())
         || response.content_length().is_some_and(|s| s > MAX)
     {
         return Err("Content response rejected".into());

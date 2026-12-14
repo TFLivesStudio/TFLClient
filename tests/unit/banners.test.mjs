@@ -38,3 +38,23 @@ test('all approved exact versions resolve, family fallback is declared, and cust
 		'banner-26.1'
 	);
 });
+
+test('0.15.4 and 0.15.5-beta.1 visual records survive a save and reload', () => {
+	for (const artwork of ['mc-2', 'banner-26.1', 'none']) {
+		const meta = { artwork, favorite: true, group: 'Survival' };
+		const old = {
+			style: 'modern',
+			groups: ['Survival'],
+			instances: { 'old-id': meta },
+			home: { servers: false, system: false, activity: false, recent: true }
+		};
+		const next = parsePreferences(JSON.parse(JSON.stringify(parsePreferences(old))));
+		assert.deepEqual(next.instances['old-id'], meta);
+		assert.deepEqual(next.home, old.home);
+		assert.equal(next.style, 'modern');
+	}
+	assert.equal(
+		parsePreferences({ instances: { a: { artwork: '../external.png' } } }).instances.a.artwork,
+		'auto'
+	);
+});

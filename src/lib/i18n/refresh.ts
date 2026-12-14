@@ -114,8 +114,7 @@ const es = {
 	notificationsRetention: 'Últimos 50 eventos de esta sesión',
 	theme: 'Tema',
 	accent: 'Acento',
-	profileHint:
-		'Los perfiles visuales ajustan los efectos decorativos y el rendimiento.',
+	profileHint: 'Los perfiles visuales ajustan los efectos decorativos y el rendimiento.',
 	selectInstance: 'Seleccionar instancia',
 	focusSearch: 'Buscar instancias',
 	nativeOnly: 'Disponible al ejecutar el cliente de escritorio'

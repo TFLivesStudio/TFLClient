@@ -1,4 +1,6 @@
-.react-studio-scope { display: contents; }
+.react-studio-scope {
+	display: contents;
+}
 
 .react-studio-scope .studio-overlay {
 	position: fixed;
@@ -398,7 +400,6 @@
 	}
 }
 
-
 .studio-accounts {
 	display: flex;
 	flex-direction: column;
@@ -434,7 +435,20 @@
 	font-size: var(--text-small);
 }
 
-.react-studio-scope .stage { flex:0 0 clamp(235px,44vh,540px); min-width:0; min-height:0; overflow:hidden; }
-.react-studio-scope .stage .skin-view { margin-top:24px; }
-.react-studio-scope .stage .skin-view canvas,.react-studio-scope .stage .static-view { max-height:none; }
-.react-studio-scope .stage .skin-view .pixel-person { transform:translateX(var(--pose-shift,0px)) scale(var(--fallback-scale,1));transform-origin:center; }
+.react-studio-scope .stage {
+	flex: 0 0 clamp(235px, 44vh, 540px);
+	min-width: 0;
+	min-height: 0;
+	overflow: hidden;
+}
+.react-studio-scope .stage .skin-view {
+	margin-top: 24px;
+}
+.react-studio-scope .stage .skin-view canvas,
+.react-studio-scope .stage .static-view {
+	max-height: none;
+}
+.react-studio-scope .stage .skin-view .pixel-person {
+	transform: translateX(var(--pose-shift, 0px)) scale(var(--fallback-scale, 1));
+	transform-origin: center;
+}

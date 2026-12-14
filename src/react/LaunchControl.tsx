@@ -66,8 +66,8 @@ export function LaunchControl({
 		<>
 			<button
 				type="button"
-				data-pixel-control={compact ? undefined : "primary"}
-				className={compact ? "vr-control library-play" : "vr-control primary"}
+				data-pixel-control={compact ? undefined : 'primary'}
+				className={compact ? 'vr-control library-play' : 'vr-control primary'}
 				disabled={busy}
 				aria-busy={busy}
 				aria-label={`${vr('play')} ${instance.name}`}

@@ -13,7 +13,13 @@ import {
 } from '../../src/lib/visual/character.ts';
 import { PlayerObject } from 'skinview3d';
 import { Group } from 'three';
-import {CapeCloth,deformCape,restoreCape,CAPE_ROWS,CAPE_COLS} from '../../src/lib/visual/capeCloth.ts';
+import {
+	CapeCloth,
+	deformCape,
+	restoreCape,
+	CAPE_ROWS,
+	CAPE_COLS
+} from '../../src/lib/visual/capeCloth.ts';
 test('idle, real events and greetings never rotate the body orientation automatically', () => {
 	const c = new CharacterController();
 	for (const event of ['idle', 'prepare', 'launch', 'success', 'error']) {
@@ -104,18 +110,22 @@ test('cape is an inertial damped spring, bounded under rapid drag and settles af
 	assert.ok(s.value >= 0.13 && s.value <= 0.65);
 });
 
-test('studio uses the same calm idle as Home when not interacting',()=>{
- const studio=new CharacterController(),home=new CharacterController('home');
- let maxChest=0;
- for(let i=0;i<119*30;i++){
-  const p=studio.step(1/30,true,false,true),q=home.step(1/30,true,false,true);
-  assert.deepEqual(p,q);
-  assert.equal(p.shift,0);assert.equal(p.bodyY,0);assert.equal(p.bodyZ,0);
-  maxChest=Math.max(maxChest,p.chest);
- }
- assert.ok(maxChest>.42&&maxChest<.445);
- assert.equal(IDLE_AMPLITUDE,1.2);
- assert.deepEqual(idleGlance(0),{yaw:0,anticipation:0});
+test('studio uses the same calm idle as Home when not interacting', () => {
+	const studio = new CharacterController(),
+		home = new CharacterController('home');
+	let maxChest = 0;
+	for (let i = 0; i < 119 * 30; i++) {
+		const p = studio.step(1 / 30, true, false, true),
+			q = home.step(1 / 30, true, false, true);
+		assert.deepEqual(p, q);
+		assert.equal(p.shift, 0);
+		assert.equal(p.bodyY, 0);
+		assert.equal(p.bodyZ, 0);
+		maxChest = Math.max(maxChest, p.chest);
+	}
+	assert.ok(maxChest > 0.42 && maxChest < 0.445);
+	assert.equal(IDLE_AMPLITUDE, 1.2);
+	assert.deepEqual(idleGlance(0), { yaw: 0, anticipation: 0 });
 });
 
 test('pointer tracking and launch gestures outrank autonomous idle and resume smoothly', () => {
@@ -205,108 +215,193 @@ test('classic/slim use the original six joints, grounded feet and original skin 
 });
 
 test('cape preserves the original outward-facing orientation through animated torso yaw', () => {
- const playerObject = new PlayerObject(), playerWrapper = new Group();
- const originalYaw = playerObject.cape.rotation.y;
- assert.ok(Math.abs(originalYaw - Math.PI) < 1e-6);
- const c = new CharacterController();
- for (let i=0;i<120;i++) {
-  c.step(1/60,true,true,true);
-  applyCharacterPose({playerObject,playerWrapper},c);
-  assert.ok(Math.abs(playerObject.cape.rotation.y-originalYaw-c.pose.bodyY)<1e-6);
- }
- c.step(0,false,true,false);
- applyCharacterPose({playerObject,playerWrapper},c);
- assert.ok(Math.abs(playerObject.cape.rotation.y-originalYaw)<1e-6);
+	const playerObject = new PlayerObject(),
+		playerWrapper = new Group();
+	const originalYaw = playerObject.cape.rotation.y;
+	assert.ok(Math.abs(originalYaw - Math.PI) < 1e-6);
+	const c = new CharacterController();
+	for (let i = 0; i < 120; i++) {
+		c.step(1 / 60, true, true, true);
+		applyCharacterPose({ playerObject, playerWrapper }, c);
+		assert.ok(Math.abs(playerObject.cape.rotation.y - originalYaw - c.pose.bodyY) < 1e-6);
+	}
+	c.step(0, false, true, false);
+	applyCharacterPose({ playerObject, playerWrapper }, c);
+	assert.ok(Math.abs(playerObject.cape.rotation.y - originalYaw) < 1e-6);
 });
 
-test('cloth fixes shoulders, preserves centerline length and atlas, and reuses geometry',()=>{
- const player=new PlayerObject(),mesh=player.cape.cape,original=mesh.geometry,cloth=new CapeCloth();
- const originalUV=original.getAttribute('uv').array.slice(),out=new Float64Array(3);
- for(const fps of [15,30,60]){
-  for(let i=0;i<fps*5;i++){
-   cloth.step(1/fps,0.19+0.45*Math.abs(Math.sin(i/fps*8)),0.2*Math.sin(i/fps*10));
-   cloth.point(-5,0,-0.5,out);assert.deepEqual([...out],[-5,8,-0.5]);
-   for(let row=1;row<=CAPE_ROWS;row++){
-    assert.ok(Math.abs(Math.hypot(cloth.x[row]-cloth.x[row-1],cloth.y[row]-cloth.y[row-1],cloth.z[row]-cloth.z[row-1])-1)<0.12);
-    assert.ok(cloth.z[row]>=0);
-   }
-  }
- }
- deformCape(mesh,cloth);assert.notEqual(mesh.geometry,original);
- const geometry=mesh.geometry,position=geometry.getAttribute('position'),uv=geometry.getAttribute('uv');
- assert.ok(position.count>24);assert.ok([...position.array].every(Number.isFinite));
- for(const group of geometry.groups){
-  const idx=geometry.getIndex(),face=group.materialIndex??0,old=original.getAttribute('uv'),u=[],v=[];
-  for(let j=0;j<4;j++){u.push(old.getX(face*4+j));v.push(old.getY(face*4+j));}
-  for(let j=group.start;j<group.start+group.count;j++){const n=idx.getX(j);assert.ok(uv.getX(n)>=Math.min(...u)-1e-6&&uv.getX(n)<=Math.max(...u)+1e-6);assert.ok(uv.getY(n)>=Math.min(...v)-1e-6&&uv.getY(n)<=Math.max(...v)+1e-6);}
- }
- deformCape(mesh,cloth);assert.equal(mesh.geometry,geometry);
- restoreCape(mesh);assert.equal(mesh.geometry,original);assert.deepEqual(original.getAttribute('uv').array,originalUV);
+test('cloth fixes shoulders, preserves centerline length and atlas, and reuses geometry', () => {
+	const player = new PlayerObject(),
+		mesh = player.cape.cape,
+		original = mesh.geometry,
+		cloth = new CapeCloth();
+	const originalUV = original.getAttribute('uv').array.slice(),
+		out = new Float64Array(3);
+	for (const fps of [15, 30, 60]) {
+		for (let i = 0; i < fps * 5; i++) {
+			cloth.step(
+				1 / fps,
+				0.19 + 0.45 * Math.abs(Math.sin((i / fps) * 8)),
+				0.2 * Math.sin((i / fps) * 10)
+			);
+			cloth.point(-5, 0, -0.5, out);
+			assert.deepEqual([...out], [-5, 8, -0.5]);
+			for (let row = 1; row <= CAPE_ROWS; row++) {
+				assert.ok(
+					Math.abs(
+						Math.hypot(
+							cloth.x[row] - cloth.x[row - 1],
+							cloth.y[row] - cloth.y[row - 1],
+							cloth.z[row] - cloth.z[row - 1]
+						) - 1
+					) < 0.12
+				);
+				assert.ok(cloth.z[row] >= 0);
+			}
+		}
+	}
+	deformCape(mesh, cloth);
+	assert.notEqual(mesh.geometry, original);
+	const geometry = mesh.geometry,
+		position = geometry.getAttribute('position'),
+		uv = geometry.getAttribute('uv');
+	assert.ok(position.count > 24);
+	assert.ok([...position.array].every(Number.isFinite));
+	for (const group of geometry.groups) {
+		const idx = geometry.getIndex(),
+			face = group.materialIndex ?? 0,
+			old = original.getAttribute('uv'),
+			u = [],
+			v = [];
+		for (let j = 0; j < 4; j++) {
+			u.push(old.getX(face * 4 + j));
+			v.push(old.getY(face * 4 + j));
+		}
+		for (let j = group.start; j < group.start + group.count; j++) {
+			const n = idx.getX(j);
+			assert.ok(uv.getX(n) >= Math.min(...u) - 1e-6 && uv.getX(n) <= Math.max(...u) + 1e-6);
+			assert.ok(uv.getY(n) >= Math.min(...v) - 1e-6 && uv.getY(n) <= Math.max(...v) + 1e-6);
+		}
+	}
+	deformCape(mesh, cloth);
+	assert.equal(mesh.geometry, geometry);
+	restoreCape(mesh);
+	assert.equal(mesh.geometry, original);
+	assert.deepEqual(original.getAttribute('uv').array, originalUV);
 });
 
-test('fast manual turns visibly pull the hem sideways, then gravity settles it',()=>{
- const cloth=new CapeCloth();for(let i=0;i<45;i++)cloth.step(1/60,.35,-.15,10);
- const left=cloth.x[CAPE_ROWS];assert.ok(left < -2,'leftward lag: '+left);
- for(let i=0;i<60;i++)cloth.step(1/60,.35,.15,-10);
- assert.ok(cloth.x[CAPE_ROWS]>2,'reversal');
- for(let i=0;i<300;i++)cloth.step(1/60,.19,0,0);
- assert.ok(Math.abs(cloth.x[CAPE_ROWS])<.1,'settles');
- assert.ok(cloth.y[CAPE_ROWS]<-7.5);
+test('fast manual turns visibly pull the hem sideways, then gravity settles it', () => {
+	const cloth = new CapeCloth();
+	for (let i = 0; i < 45; i++) cloth.step(1 / 60, 0.35, -0.15, 10);
+	const left = cloth.x[CAPE_ROWS];
+	assert.ok(left < -2, 'leftward lag: ' + left);
+	for (let i = 0; i < 60; i++) cloth.step(1 / 60, 0.35, 0.15, -10);
+	assert.ok(cloth.x[CAPE_ROWS] > 2, 'reversal');
+	for (let i = 0; i < 300; i++) cloth.step(1 / 60, 0.19, 0, 0);
+	assert.ok(Math.abs(cloth.x[CAPE_ROWS]) < 0.1, 'settles');
+	assert.ok(cloth.y[CAPE_ROWS] < -7.5);
 });
 
-test('home idle stays planted in one direction with synchronized breathing and rare glances',()=>{
- for(const fps of [15,30,60]){
-  const c=new CharacterController('home');
-  let maxChest=0,minChest=1,glances=0,quiet=0;
-  for(let i=0;i<fps*119;i++){
-   // Cursor, hover, click and launch reactions must not disturb Home.
-   if(i%fps===0){c.look(-100,100);c.hover();c.greet();c.setEvent('launch');}
-   const p=c.step(1/fps,true,false,true);
-   assert.equal(c.pointerTracking,false);assert.equal(c.greeting,false);assert.equal(c.state,'idle');
-   assert.equal(p.shift,0);assert.equal(p.bodyY,0);assert.equal(p.bodyZ,0);
-   assert.equal(p.lift,0);assert.equal(p.leftLegX,0);assert.equal(p.rightLegX,0);
-   assert.ok(Math.abs(p.footYaw-HOME_FOOT_YAW)<1e-9);
-   assert.ok(Math.abs(p.footSpread-.88)<1e-9);
-   assert.ok(p.depth>=0&&p.depth<=.045);
-   assert.ok(p.leftArmX>-.02&&p.rightArmX>-.10);
-   maxChest=Math.max(maxChest,p.chest);minChest=Math.min(minChest,p.chest);
-   if(Math.abs(p.headY-.14)>.05)glances++;else quiet++;
-  }
-  assert.ok(maxChest>.40&&maxChest<.445&&minChest<.005,'visible but restrained inhale and exhale');
-  assert.ok(quiet>glances*3,'long rests dominate glances');
-  assert.equal(c.yaw,0);assert.equal(HOME_FACING,-Math.PI/6);
- }
- const inhale=sampleHomeIdle(1.5),exhale=sampleHomeIdle(4.4);
- assert.ok(inhale.chest>exhale.chest);
- assert.ok(inhale.leftArmZ>exhale.leftArmZ&&inhale.rightArmZ<exhale.rightArmZ);
- assert.ok(homeBreath(0)===0&&homeBreath(1.7)>.3);
+test('home idle stays planted in one direction with synchronized breathing and rare glances', () => {
+	for (const fps of [15, 30, 60]) {
+		const c = new CharacterController('home');
+		let maxChest = 0,
+			minChest = 1,
+			glances = 0,
+			quiet = 0;
+		for (let i = 0; i < fps * 119; i++) {
+			// Cursor, hover, click and launch reactions must not disturb Home.
+			if (i % fps === 0) {
+				c.look(-100, 100);
+				c.hover();
+				c.greet();
+				c.setEvent('launch');
+			}
+			const p = c.step(1 / fps, true, false, true);
+			assert.equal(c.pointerTracking, false);
+			assert.equal(c.greeting, false);
+			assert.equal(c.state, 'idle');
+			assert.equal(p.shift, 0);
+			assert.equal(p.bodyY, 0);
+			assert.equal(p.bodyZ, 0);
+			assert.equal(p.lift, 0);
+			assert.equal(p.leftLegX, 0);
+			assert.equal(p.rightLegX, 0);
+			assert.ok(Math.abs(p.footYaw - HOME_FOOT_YAW) < 1e-9);
+			assert.ok(Math.abs(p.footSpread - 0.88) < 1e-9);
+			assert.ok(p.depth >= 0 && p.depth <= 0.045);
+			assert.ok(p.leftArmX > -0.02 && p.rightArmX > -0.1);
+			maxChest = Math.max(maxChest, p.chest);
+			minChest = Math.min(minChest, p.chest);
+			if (Math.abs(p.headY - 0.14) > 0.05) glances++;
+			else quiet++;
+		}
+		assert.ok(
+			maxChest > 0.4 && maxChest < 0.445 && minChest < 0.005,
+			'visible but restrained inhale and exhale'
+		);
+		assert.ok(quiet > glances * 3, 'long rests dominate glances');
+		assert.equal(c.yaw, 0);
+		assert.equal(HOME_FACING, -Math.PI / 6);
+	}
+	const inhale = sampleHomeIdle(1.5),
+		exhale = sampleHomeIdle(4.4);
+	assert.ok(inhale.chest > exhale.chest);
+	assert.ok(inhale.leftArmZ > exhale.leftArmZ && inhale.rightArmZ < exhale.rightArmZ);
+	assert.ok(homeBreath(0) === 0 && homeBreath(1.7) > 0.3);
 });
-test('home stance preserves both hip pivots and keeps the feet grounded',()=>{
- const c=new CharacterController('home'),playerObject=new PlayerObject(),playerWrapper=new Group();
- const {leftLeg,rightLeg,body}=playerObject.skin;
- const y=leftLeg.position.y,originalLeft=leftLeg.position.x,originalRight=rightLeg.position.x;
- for(let i=0;i<600;i++){
-  c.step(1/60,true,false,true);applyCharacterPose({playerObject,playerWrapper},c);
-  assert.equal(leftLeg.position.y,y);assert.equal(rightLeg.position.y,y);
-  assert.equal(leftLeg.rotation.x,0);assert.equal(rightLeg.rotation.x,0);
-  assert.ok(Math.abs(leftLeg.rotation.y-rightLeg.rotation.y-Math.PI/4)<1e-8);
-  assert.ok(leftLeg.position.x-rightLeg.position.x>=5.3);
-  assert.ok(body.scale.z>=1&&body.scale.z<1.045);
- }
- c.step(0,false,false,false);applyCharacterPose({playerObject,playerWrapper},c);
- assert.equal(leftLeg.position.x,originalLeft);assert.equal(rightLeg.position.x,originalRight);
- assert.equal(leftLeg.rotation.y,0);assert.equal(body.scale.z,1);
+test('home stance preserves both hip pivots and keeps the feet grounded', () => {
+	const c = new CharacterController('home'),
+		playerObject = new PlayerObject(),
+		playerWrapper = new Group();
+	const { leftLeg, rightLeg, body } = playerObject.skin;
+	const y = leftLeg.position.y,
+		originalLeft = leftLeg.position.x,
+		originalRight = rightLeg.position.x;
+	for (let i = 0; i < 600; i++) {
+		c.step(1 / 60, true, false, true);
+		applyCharacterPose({ playerObject, playerWrapper }, c);
+		assert.equal(leftLeg.position.y, y);
+		assert.equal(rightLeg.position.y, y);
+		assert.equal(leftLeg.rotation.x, 0);
+		assert.equal(rightLeg.rotation.x, 0);
+		assert.ok(Math.abs(leftLeg.rotation.y - rightLeg.rotation.y - Math.PI / 4) < 1e-8);
+		assert.ok(leftLeg.position.x - rightLeg.position.x >= 5.3);
+		assert.ok(body.scale.z >= 1 && body.scale.z < 1.045);
+	}
+	c.step(0, false, false, false);
+	applyCharacterPose({ playerObject, playerWrapper }, c);
+	assert.equal(leftLeg.position.x, originalLeft);
+	assert.equal(rightLeg.position.x, originalRight);
+	assert.equal(leftLeg.rotation.y, 0);
+	assert.equal(body.scale.z, 1);
 });
 
-test('cloth shear and thickness remain bounded under alternating drag',()=>{
- const cloth=new CapeCloth(),a=new Float64Array(3),b=new Float64Array(3),s=CAPE_COLS+1;
- for(let i=0;i<240;i++){
-  cloth.step(1/30,.19+.32*Math.abs(Math.sin(i*.12)),.15*Math.sin(i*.3),10*Math.sin(i*.09));
-  for(let r=0;r<=CAPE_ROWS;r++)for(let c=0;c<CAPE_COLS;c++){
-   const j=(r*s+c)*3,k=j+3,p=cloth.positions;
-   assert.ok(Math.abs(Math.hypot(p[j]-p[k],p[j+1]-p[k+1],p[j+2]-p[k+2])-10/CAPE_COLS)<.16);
-  }
-  cloth.point(0,12,.5,a);cloth.point(0,12,-.5,b);
-  assert.ok(Math.abs(Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])-1)<1e-8);
- }
+test('cloth shear and thickness remain bounded under alternating drag', () => {
+	const cloth = new CapeCloth(),
+		a = new Float64Array(3),
+		b = new Float64Array(3),
+		s = CAPE_COLS + 1;
+	for (let i = 0; i < 240; i++) {
+		cloth.step(
+			1 / 30,
+			0.19 + 0.32 * Math.abs(Math.sin(i * 0.12)),
+			0.15 * Math.sin(i * 0.3),
+			10 * Math.sin(i * 0.09)
+		);
+		for (let r = 0; r <= CAPE_ROWS; r++)
+			for (let c = 0; c < CAPE_COLS; c++) {
+				const j = (r * s + c) * 3,
+					k = j + 3,
+					p = cloth.positions;
+				assert.ok(
+					Math.abs(
+						Math.hypot(p[j] - p[k], p[j + 1] - p[k + 1], p[j + 2] - p[k + 2]) - 10 / CAPE_COLS
+					) < 0.16
+				);
+			}
+		cloth.point(0, 12, 0.5, a);
+		cloth.point(0, 12, -0.5, b);
+		assert.ok(Math.abs(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) - 1) < 1e-8);
+	}
 });

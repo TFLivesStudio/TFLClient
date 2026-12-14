@@ -184,39 +184,73 @@ pub async fn list_server_versions(server_type: ServerType) -> Result<Vec<String>
 
 const MCJARS: &str = "https://mcjars.app/api/v3/builds/types";
 async fn list_mcjars_versions(kind: ServerType) -> Result<Vec<String>, String> {
-    let ty=kind.mcjars().ok_or("Tipo MCJars inválido")?;
-    let mut result=Vec::new();
+    let ty = kind.mcjars().ok_or("Tipo MCJars inválido")?;
+    let mut result = Vec::new();
     for page in 1..=12 {
-        let data:serde_json::Value=get_json_retrying(&format!("{MCJARS}/{ty}/versions?per_page=200&page={page}")).await?;
-        let rows=data["versions"]["data"].as_array().ok_or("Respuesta de versiones MCJars inválida")?;
+        let data: serde_json::Value =
+            get_json_retrying(&format!("{MCJARS}/{ty}/versions?per_page=200&page={page}")).await?;
+        let rows = data["versions"]["data"]
+            .as_array()
+            .ok_or("Respuesta de versiones MCJars inválida")?;
         for row in rows {
-            if let Some(id)=row["latest"]["version_id"].as_str().or_else(||row["id"].as_str()) {
-                if !result.iter().any(|v|v==id) { result.push(id.to_string()); }
+            if let Some(id) = row["latest"]["version_id"]
+                .as_str()
+                .or_else(|| row["id"].as_str())
+            {
+                if !result.iter().any(|v| v == id) {
+                    result.push(id.to_string());
+                }
             }
         }
-        if rows.len()<200 {break;}
+        if rows.len() < 200 {
+            break;
+        }
     }
-    if result.is_empty(){return Err("No hay versiones disponibles en MCJars".into());}
+    if result.is_empty() {
+        return Err("No hay versiones disponibles en MCJars".into());
+    }
     Ok(result)
 }
-#[derive(Debug,Deserialize)]
-#[serde(tag="type",rename_all="lowercase")]
+#[derive(Debug, Deserialize)]
+#[serde(tag = "type", rename_all = "lowercase")]
 pub(crate) enum InstallStep {
-    Download{url:String,file:String,size:u64},
-    Unzip{file:String,location:String},
-    Remove{location:String},
+    Download {
+        url: String,
+        file: String,
+        size: u64,
+        sha256: Option<String>,
+        sha512: Option<String>,
+        sha1: Option<String>,
+    },
+    Unzip {
+        file: String,
+        location: String,
+    },
+    Remove {
+        location: String,
+    },
 }
-#[derive(Debug,Deserialize)]
+#[derive(Debug, Deserialize)]
 pub(crate) struct McjarsBuild {
-    pub name:String,
-    pub installation:Vec<Vec<InstallStep>>,
+    pub name: String,
+    pub installation: Vec<Vec<InstallStep>>,
 }
-pub(crate) async fn mcjars_build(kind:ServerType,version:&str)->Result<McjarsBuild,String>{
-    let ty=kind.mcjars().ok_or("Tipo MCJars inválido")?;
-    let data:serde_json::Value=get_json_retrying(&format!("{MCJARS}/{ty}/versions/{version}/latest")).await?;
-    let build=&data["build"];
-    if build["version_id"].as_str()!=Some(version)||build["type"].as_str()!=Some(ty){
+pub(crate) async fn mcjars_build(kind: ServerType, version: &str) -> Result<McjarsBuild, String> {
+    let ty = kind.mcjars().ok_or("Tipo MCJars inválido")?;
+    if version.is_empty()
+        || version.len() > 80
+        || version.contains("..")
+        || !version
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b".-_+".contains(&b))
+    {
+        return Err("Versión MCJars inválida".into());
+    }
+    let data: serde_json::Value =
+        get_json_retrying(&format!("{MCJARS}/{ty}/versions/{version}/latest")).await?;
+    let build = &data["build"];
+    if build["version_id"].as_str() != Some(version) || build["type"].as_str() != Some(ty) {
         return Err("MCJars devolvió un software o versión inesperados".into());
     }
-    serde_json::from_value(build.clone()).map_err(|e|format!("Plan MCJars inválido: {e}"))
+    serde_json::from_value(build.clone()).map_err(|e| format!("Plan MCJars inválido: {e}"))
 }

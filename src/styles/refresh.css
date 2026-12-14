@@ -450,7 +450,11 @@ html:is([data-visual='modern'], [data-visual='pixel'])[data-theme='light'] {
 	--text-muted: #3c4f68;
 }
 
-html:is([data-visual='modern'], [data-visual='pixel']):is([data-material='matte'], [data-no-blur], [data-quality='lite']) {
+html:is([data-visual='modern'], [data-visual='pixel']):is(
+		[data-material='matte'],
+		[data-no-blur],
+		[data-quality='lite']
+	) {
 	--modern-panel: var(--modern-solid);
 	--modern-chrome: var(--modern-solid);
 }
@@ -474,7 +478,11 @@ html:is([data-visual='modern'], [data-visual='pixel'])
 	box-shadow: var(--modern-depth);
 }
 
-html:is([data-visual='modern'], [data-visual='pixel']):not([data-no-blur], [data-quality='lite'], [data-material='matte'])
+html:is([data-visual='modern'], [data-visual='pixel']):not(
+		[data-no-blur],
+		[data-quality='lite'],
+		[data-material='matte']
+	)
 	:is([role='dialog'], [role='menu'], .context-menu) {
 	backdrop-filter: blur(12px) saturate(125%);
 }
@@ -497,15 +505,18 @@ html:is([data-visual='modern'], [data-visual='pixel'])
 	border-color: var(--modern-interaction-line);
 }
 
-html:is([data-visual='modern'], [data-visual='pixel']) :is(.vr-control, .instance-item, .choice):not(:disabled):active {
+html:is([data-visual='modern'], [data-visual='pixel'])
+	:is(.vr-control, .instance-item, .choice):not(:disabled):active {
 	box-shadow: inset 0 1px 4px rgb(0 0 0 / 20%);
 }
 
-html:is([data-visual='modern'], [data-visual='pixel']) :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+html:is([data-visual='modern'], [data-visual='pixel'])
+	:is(button, a, input, select, textarea, [tabindex]):focus-visible {
 	outline: 2px solid var(--modern-focus);
 	outline-offset: 2px;
 }
 
-html:is([data-visual='modern'], [data-visual='pixel']) :is(button, input, select, textarea):disabled {
+html:is([data-visual='modern'], [data-visual='pixel'])
+	:is(button, input, select, textarea):disabled {
 	cursor: not-allowed;
 }

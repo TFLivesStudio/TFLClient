@@ -4,7 +4,7 @@
 //! del juego, sin depender de ningún servicio de terceros.
 
 use crate::core::PathManager;
-use base64::{engine::general_purpose::STANDARD, Engine};
+use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
