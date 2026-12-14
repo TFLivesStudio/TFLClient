@@ -23,6 +23,12 @@ Rama `feat/frontend-reimagined`, base visual `795c43a`. La comparación inicial 
 
 Vanilla se ejecutó directamente fuera del launcher. El JAR de 51 627 615 bytes coincidió con el SHA-1 oficial `59353fb40c36d304f2035d51e7d6e6baa98dc05c`. La parada por EULA delimita la prueba.
 
+## Integración externa y correcciones tras CI
+
+Se consultaron el catálogo y el plan latest de MCJars para Fabric, Forge, NeoForge, Arclight, Leaf y DivineMC 1.21.1, Mohist 1.20.2 y Folia 26.3. En los ocho casos coincidieron tipo, versión, UUID del catálogo y tamaño descargado. Se verificaron CRC y Main-Class, también en el JAR interno de los ZIP de Forge y NeoForge. Estas comprobaciones se hicieron fuera del launcher. Los ocho planes solo incluían tamaño junto a la ruta y URL.
+
+Folia coincidió con el SHA-256 del objeto Paper. El JAR de Fabric coincidió byte por byte con la descarga oficial por SHA-256. Con Java 21 cargó Fabric Loader 0.20.1 y llegó al aviso de EULA sin aceptarla. No se ejecutaron los otros seis JAR de MCJars. Se añadió verificación del SHA-1 de Mojang y del SHA-256 de objetos Paper, además de restricciones en redirecciones de servidores directos. El primer Clippy detectó incompatibilidad de LowerHex con los resultados de digest. Se corrigió mediante hex::encode.
+
 ## Validación antes del envío
 
 Instalación congelada con Bun 1.4.5, TypeScript, ESLint, Prettier y build Vite superados. Se normalizó el formato previo de la rama para cumplir Prettier y rustfmt. Pasaron los mismos 86 casos con Node y Bun, cuatro pruebas del CLI MCP y las referencias Chromium de instancias, biblioteca y Pixel. Bun audit indicó dos avisos moderados de minimatch 10.2.6 en herramientas de desarrollo de ESLint. Pendiente evaluar una actualización compatible.

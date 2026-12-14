@@ -3,7 +3,7 @@ use super::{
     instance_manager::{self, InstanceData, LoaderKind, ServerType},
     server_downloads, server_ports,
 };
-use crate::core::{HTTP, PathManager};
+use crate::core::PathManager;
 use serde::{Deserialize, Serialize};
 use std::{collections::HashMap, sync::LazyLock};
 use tokio::io::AsyncWriteExt;
@@ -287,6 +287,46 @@ fn spawn(task: ServerTask) {
         CANCEL.lock().unwrap().remove(&id);
     });
 }
+/// Paper exposes the object SHA-256 in the download path even when the
+/// installation plan only supplies a size. Reject contradictory metadata.
+fn paper_digest(url: &url::Url, supplied: Option<String>) -> Result<Option<String>, String> {
+    if url.host_str() != Some("fill-data.papermc.io") {
+        return Ok(supplied);
+    }
+    let (hash, file) = url
+        .path()
+        .strip_prefix("/v1/objects/")
+        .and_then(|p| p.split_once('/'))
+        .ok_or("Ruta de objeto Paper inválida")?;
+    if file.is_empty()
+        || file.contains('/')
+        || hash.len() != 64
+        || !hash.bytes().all(|c| c.is_ascii_hexdigit())
+        || supplied
+            .as_ref()
+            .is_some_and(|s| !s.eq_ignore_ascii_case(hash))
+    {
+        return Err("SHA-256 de Paper inválido o contradictorio".into());
+    }
+    Ok(Some(hash.to_owned()))
+}
+
+fn direct_origin(url: &url::Url) -> bool {
+    url.scheme() == "https"
+        && url.port_or_known_default() == Some(443)
+        && url.username().is_empty()
+        && url.password().is_none()
+        && matches!(
+            url.host_str(),
+            Some(
+                "piston-data.mojang.com"
+                    | "launcher.mojang.com"
+                    | "fill-data.papermc.io"
+                    | "api.purpurmc.org"
+            )
+        )
+}
+
 async fn prepare(
     mut task: ServerTask,
     mut cancel: tokio::sync::watch::Receiver<bool>,
@@ -302,10 +342,28 @@ async fn prepare(
         return Err("El proveedor devolvió un nombre de servidor inválido".into());
     }
     let url = url::Url::parse(&download.url).map_err(|_| "URL del proveedor inválida")?;
-    if url.scheme() != "https" || url.host_str().is_none() {
-        return Err("La descarga del servidor requiere HTTPS".into());
+    if !direct_origin(&url) {
+        return Err("Origen de descarga de servidor no admitido".into());
     }
-    let response=tokio::select!{r=HTTP.get(url).send()=>r.map_err(|_|"No se pudo conectar con el proveedor del servidor")?,_=cancel.changed()=>return Err("PREPARATION_CANCELLED".into())}.error_for_status().map_err(|e|format!("El proveedor rechazó la descarga: {}",e.status().map(|s|s.as_u16()).unwrap_or(0)))?;
+    let expected = paper_digest(&url, None)?;
+    let mut vanilla = download.sha1.as_ref().map(|_| sha1::Sha1::new());
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(600))
+        .user_agent(concat!("TFLClient/", env!("CARGO_PKG_VERSION")))
+        .redirect(reqwest::redirect::Policy::custom(|attempt| {
+            if attempt.previous().len() < 5 && direct_origin(attempt.url()) {
+                attempt.follow()
+            } else {
+                attempt.stop()
+            }
+        }))
+        .build()
+        .map_err(|_| "Cliente de descarga no disponible")?;
+    let response=tokio::select!{r=client.get(url).send()=>r.map_err(|_|"No se pudo conectar con el proveedor del servidor")?,_=cancel.changed()=>return Err("PREPARATION_CANCELLED".into())}.error_for_status().map_err(|e|format!("El proveedor rechazó la descarga: {}",e.status().map(|s|s.as_u16()).unwrap_or(0)))?;
+    if !response.status().is_success() {
+        return Err("Redirección de servidor no admitida".into());
+    }
+    let expected = paper_digest(response.url(), expected)?;
     const LIMIT: u64 = 512 * 1024 * 1024;
     task.bytes_total = response.content_length();
     if task.bytes_total.is_some_and(|n| n > LIMIT) {
@@ -336,6 +394,9 @@ async fn prepare(
             return Err("El servidor supera el límite de descarga de 512 MiB".into());
         }
         digest.update(&bytes);
+        if let Some(h) = &mut vanilla {
+            h.update(&bytes);
+        }
         file.write_all(&bytes).await.map_err(|e| e.to_string())?;
         if tick.elapsed().as_millis() >= 500 {
             update(task.clone()).await;
@@ -344,6 +405,15 @@ async fn prepare(
     }
     if task.bytes_total.is_some_and(|n| n != task.bytes_current) {
         return Err("La descarga del servidor está incompleta".into());
+    }
+    let actual = hex::encode(digest.finalize());
+    if expected.is_some_and(|hash| !hash.eq_ignore_ascii_case(&actual))
+        || download
+            .sha1
+            .zip(vanilla)
+            .is_some_and(|(hash, h)| !hash.eq_ignore_ascii_case(&hex::encode(h.finalize())))
+    {
+        return Err("El JAR de servidor no coincide con el hash publicado".into());
     }
     file.sync_all().await.map_err(|e| e.to_string())?;
     drop(file);
@@ -360,7 +430,7 @@ async fn prepare(
     .await
     .map_err(|_| "No se pudo verificar el JAR")??;
     task.staged_jar = Some(download.filename.clone());
-    task.staged_sha256 = Some(hex::encode(digest.finalize()));
+    task.staged_sha256 = Some(actual);
     task.staged_build = Some(download.build_label.clone());
     {
         let mut tasks = TASKS.lock().await;
@@ -694,7 +764,7 @@ async fn prepare_mcjars(
             match step{
                 InstallStep::Download{url,file,size,sha256,sha512,sha1}=>{
                     use sha2::Digest;
-                    let mut h256=sha256.as_ref().map(|_|sha2::Sha256::new());
+                    let mut h256=sha2::Sha256::new();
                     let mut h512=sha512.as_ref().map(|_|sha2::Sha512::new());
                     let mut h1=sha1.as_ref().map(|_|sha1::Sha1::new());
                     if size>1024*1024*1024{return Err("Archivo MCJars supera 1 GiB".into());}
@@ -702,21 +772,23 @@ async fn prepare_mcjars(
                     let url=url::Url::parse(&url).map_err(|_|"URL MCJars inválida")?;
                     if !trusted_mcjars_url(&url){return Err("Origen de descarga MCJars no admitido".into());}
                     if let Some(parent)=path.parent(){tokio::fs::create_dir_all(parent).await.map_err(|e|e.to_string())?;}
+                    let sha256=paper_digest(&url,sha256)?;
                     let mut response=tokio::select!{r=client.get(url).send()=>r.map_err(|_|"No se pudo descargar el archivo MCJars")?,_=cancel.changed()=>return Err("PREPARATION_CANCELLED".into())}.error_for_status().map_err(|e|e.to_string())?;
                     if !response.status().is_success() || !trusted_mcjars_url(response.url()){return Err("Redirección de descarga insegura".into());}
+                    let sha256=paper_digest(response.url(),sha256)?;
                     let mut out=tokio::fs::OpenOptions::new().write(true).create_new(true).open(path).await.map_err(|e|e.to_string())?;
                     let mut count=0u64;let mut last=std::time::Instant::now();
                     while let Some(bytes)=tokio::select!{r=response.chunk()=>r.map_err(|e|e.to_string())?,_=cancel.changed()=>return Err("PREPARATION_CANCELLED".into())}{
                         count+=bytes.len() as u64;if count>size{return Err("Tamaño de descarga MCJars incorrecto".into());}
-                        if let Some(h)=&mut h256 {h.update(&bytes);}
-                    if let Some(h)=&mut h512 {h.update(&bytes);}
-                    if let Some(h)=&mut h1 {h.update(&bytes);}
-                    out.write_all(&bytes).await.map_err(|e|e.to_string())?;
+                        h256.update(&bytes);
+                        if let Some(h)=&mut h512 {h.update(&bytes);}
+                        if let Some(h)=&mut h1 {h.update(&bytes);}
+                        out.write_all(&bytes).await.map_err(|e|e.to_string())?;
                         task.bytes_current+=bytes.len() as u64;
                         if last.elapsed().as_millis()>500{update(task.clone()).await;last=std::time::Instant::now();}
                     }
                     for (expected,actual) in [
-                        (sha256,h256.map(|h|hex::encode(h.finalize()))),
+                        (sha256,Some(hex::encode(h256.finalize()))),
                         (sha512,h512.map(|h|hex::encode(h.finalize()))),
                         (sha1,h1.map(|h|hex::encode(h.finalize()))),
                     ] {
@@ -782,6 +854,20 @@ async fn prepare_mcjars(
 #[cfg(test)]
 mod mcjars_tests {
     use super::*;
+    #[test]
+    fn verify_paper_object_metadata() {
+        let hash = "a".repeat(64);
+        let url = url::Url::parse(&format!(
+            "https://fill-data.papermc.io/v1/objects/{hash}/folia.jar"
+        ))
+        .unwrap();
+        assert_eq!(paper_digest(&url, None).unwrap(), Some(hash));
+        assert!(paper_digest(&url, Some("b".repeat(64))).is_err());
+        assert!(paper_digest(&url.join("../bad/file.jar").unwrap(), None).is_err());
+        assert!(!direct_origin(
+            &url::Url::parse("https://api.purpurmc.org.invalid/server.jar").unwrap()
+        ));
+    }
     #[test]
     fn plans_cannot_publish_user_decisions_or_state() {
         for name in [

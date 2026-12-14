@@ -7,6 +7,7 @@ use crate::services::instance_manager::ServerType;
 use serde::Deserialize;
 
 pub struct ServerDownloadInfo {
+    pub sha1: Option<String>,
     pub url: String,
     pub filename: String,
     pub build_label: String,
@@ -27,6 +28,7 @@ struct MojangManifest {
 
 #[derive(Deserialize)]
 struct MojangDownloadEntry {
+    sha1: String,
     url: String,
 }
 
@@ -52,6 +54,7 @@ async fn resolve_vanilla(mc_version: &str) -> Result<ServerDownloadInfo, String>
         format!("Mojang no publicó server.jar para la versión {mc_version} (pasa con versiones muy viejas)")
     })?;
     Ok(ServerDownloadInfo {
+        sha1: Some(server.sha1),
         url: server.url,
         filename: "server.jar".into(),
         build_label: mc_version.into(),
@@ -91,6 +94,7 @@ async fn resolve_paper(mc_version: &str) -> Result<ServerDownloadInfo, String> {
         .as_ref()
         .ok_or_else(|| "Ese build de Paper no tiene jar de servidor publicado".to_string())?;
     Ok(ServerDownloadInfo {
+        sha1: None,
         url: dl.url.clone(),
         filename: dl.name.clone(),
         build_label: format!("Paper build {}", build.id),
@@ -114,6 +118,7 @@ async fn resolve_purpur(mc_version: &str) -> Result<ServerDownloadInfo, String> 
         .map_err(|_| format!("No hay builds de Purpur para la versión {mc_version}"))?;
     let build = info.builds.latest;
     Ok(ServerDownloadInfo {
+        sha1: None,
         url: format!("https://api.purpurmc.org/v2/purpur/{mc_version}/{build}/download"),
         filename: format!("purpur-{mc_version}-{build}.jar"),
         build_label: format!("Purpur build {build}"),

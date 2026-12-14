@@ -197,8 +197,8 @@ fn scan(root: &Path, folder: &str, plan: &mut Plan) -> Result<(), String> {
             }
             plan.assets.push(Asset {
                 path: rel,
-                sha1: format!("{:x}", a.finalize()),
-                sha512: format!("{:x}", b.finalize()),
+                sha1: hex::encode(a.finalize()),
+                sha512: hex::encode(b.finalize()),
                 size,
             });
         }
@@ -415,6 +415,43 @@ mod tests {
     fn export_name_keeps_only_safe_characters() {
         assert_eq!(safe_export_name("Mi Pack: v1/2"), "Mi_Pack__v1_2");
         assert_eq!(safe_export_name("ok-name_1"), "ok-name_1");
+    }
+
+    #[test]
+    fn replace_and_reopen_portable_pack_without_embedding_mod_bytes() {
+        let root = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        fs::create_dir_all(root.join("config")).unwrap();
+        fs::write(root.join("config/app.toml"), "enabled=true").unwrap();
+        let dest = root.join("pack.mrpack");
+        fs::write(&dest, b"old").unwrap();
+        let mut f = file(Some("aaa"), Some("bbb"));
+        f.url = "https://cdn.modrinth.com/data/a.jar".into();
+        let index = MrpackIndex {
+            game: "minecraft".into(),
+            format_version: 1,
+            version_id: "test".into(),
+            name: "test".into(),
+            summary: None,
+            files: vec![index_entry("a.jar", "aaa", &version_with(f)).unwrap()],
+            dependencies: HashMap::from([("minecraft".into(), "1.21.1".into())]),
+        };
+        let bytes = build_mrpack_zip(&index, inventory(&root).unwrap().config).unwrap();
+        atomic_replace_file(&dest, &bytes).unwrap();
+        let mut zip = zip::ZipArchive::new(fs::File::open(&dest).unwrap()).unwrap();
+        assert_eq!(zip.len(), 2);
+        let manifest: serde_json::Value =
+            serde_json::from_reader(zip.by_name("modrinth.index.json").unwrap()).unwrap();
+        assert_eq!(manifest["files"][0]["path"], "mods/a.jar");
+        let mut config = String::new();
+        zip.by_name("overrides/config/app.toml")
+            .unwrap()
+            .read_to_string(&mut config)
+            .unwrap();
+        assert_eq!(config, "enabled=true");
+        drop(zip);
+        assert!(atomic_replace_file(&root.join("config"), &bytes).is_err());
+        assert_eq!(fs::read_dir(&root).unwrap().count(), 2);
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
