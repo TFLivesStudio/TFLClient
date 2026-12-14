@@ -5,6 +5,10 @@
 // no solo un link de salida. Agregar una entrada nueva cada vez que se
 // corta una versión — 2 a 5 líneas cortas, en criollo, sin jerga de código.
 export const RELEASE_NOTES: Record<string, string[]> = {
+	'0.16.0-rc.2': [
+		'Primera candidata corregida: compatibilidad de addons declarativos con las versiones de prueba nuevas.',
+		'Validación de los instaladores y del actualizador firmado antes de publicar en el canal beta.'
+	],
 	'0.16.0-rc.1': [
 		'Release Candidate: nueva interfaz con modos Modern y Pixel, ajustes de idioma y más herramientas para administrar instancias y contenido.',
 		'CurseForge se suma al catálogo; la exportación y la instalación de servidores verifican mejor los archivos y sus dependencias.',

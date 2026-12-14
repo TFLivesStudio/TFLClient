@@ -292,6 +292,7 @@ jobs:
         run: |
           bun install --frozen-lockfile
           bun run release:version --check
+          bun scripts/fetch-engine-icons.mjs
           bun run build
       - name: Install isolated browser test tools
         shell: bash
@@ -335,10 +336,10 @@ jobs:
             fi
             echo "::endgroup::"
           }
-          for suite in backgrounds beta2 smoke reimagined workspaces lifecycle experience mcp-scenes auth pixel-controls \
-            living-settings landscapes background-banners sidebar-refinement character-interaction \
-            selection-experience beta3 addons scene-motion release-154-home release-154-settings \
-            release-154-console release-154-character; do
+          # React 0.16 replaces the previous Svelte Home, sidebar, grid and scene controls.
+          # Keep the historical test sources; run the current UI contracts plus migrated feature tests.
+          for suite in instance-reference library-reference pixel-reference reimagined-languages reimagined-motion \
+            reimagined-layout reimagined auth addons mcp-scenes scene-motion release-154-console; do
             run_visual "$suite" node "tests/visual/$suite.mjs"
           done
           run_visual addons-pixel-theme \

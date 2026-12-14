@@ -75,26 +75,23 @@ try {
 		await page.getByRole('dialog').waitFor({ state: 'hidden' });
 		await search.fill('');
 		await directory
-			.getByRole('button', { name: /Hypixel/ })
-			.locator('img')
+			.locator('.public-server-card')
+			.filter({ hasText: 'Hypixel' })
+			.locator('.public-server-icon img')
 			.waitFor();
 		const next = directory.getByRole('button', { name: 'Página siguiente' });
 		await next.click();
-		assert.equal(await directory.getByRole('button', { name: /Hypixel/ }).count(), 0);
+		assert.equal(await directory.locator('.public-server-card').filter({ hasText: 'Hypixel' }).count(), 0);
 		await page.screenshot({ path: `${output}/servers-${width}.png` });
 		await page.getByRole('tab', { name: 'Mis instancias' }).click();
 		assert.equal(await page.locator('.vr-library-row').count(), 1);
-		const toolbar = page.locator('[data-tfl-material="toolbar"]');
-		assert.notEqual(
-			await toolbar.evaluate((element) => getComputedStyle(element).backdropFilter),
-			'none'
-		);
+		await page.locator('.deck-servers .library-toolbar').waitFor();
 		assert.equal(
-			await page.getByRole('button', { name: 'Crear servidor', exact: true }).count(),
+			await page.locator('.deck-servers').getByRole('button', { name: 'Crear servidor', exact: true }).count(),
 			1
 		);
 		await navigation.getByRole('button', { name: 'Biblioteca' }).click();
-		await page.getByRole('heading', { name: 'Biblioteca', exact: true }).waitFor();
+		await page.locator('.deck-library').waitFor();
 		await page.waitForFunction(() => document.querySelectorAll('.vr-library-row').length === 4);
 		await page.getByRole('button', { name: 'Crear instancia', exact: true }).click();
 		const dialog = page.getByRole('dialog');
@@ -108,13 +105,10 @@ try {
 		await page.keyboard.press('Escape');
 		await dialog.waitFor({ state: 'hidden' });
 		await page.screenshot({ path: `${output}/library-${width}.png` });
-		await page.getByRole('button', { name: 'Cuadrícula', exact: true }).click();
-		const tile = page
-			.locator('.library-items.grid .vr-library-row')
-			.filter({ hasText: 'Horizontes' });
+		const tile = page.locator('.library-items.compact-items .vr-library-row').filter({ hasText: 'Horizontes' });
 		await tile.waitFor();
-		const wallpaper = await tile.evaluate((card) => getComputedStyle(card).backgroundImage);
-		assert.match(wallpaper, /minecraft-1\.21\.1\.webp/);
+		assert.equal(await tile.locator('button').count(), 2);
+		assert.equal(await page.getByRole('button', { name: 'Cuadrícula', exact: true }).count(), 0);
 		await page.getByRole('button', { name: 'Jugar Horizontes', exact: true }).click();
 		await page.getByRole('alertdialog').getByRole('button', { name: 'Abrir igual' }).click();
 		await page.waitForFunction(() =>
@@ -135,12 +129,12 @@ try {
 		);
 		assert.equal(await studio.getByText('Arrastra para girar').count(), 0);
 		assert.equal(
-			await page.locator('main').evaluate((element) => getComputedStyle(element).overflowY),
+			await page.locator('main:visible').evaluate((element) => getComputedStyle(element).overflowY),
 			'hidden'
 		);
 		await page.screenshot({ path: `${output}/studio-${width}.png` });
 		await navigation.getByRole('button', { name: 'Configuración' }).click();
-		await page.getByRole('region', { name: 'Ajustes' }).waitFor();
+		await page.locator('.settings-refresh.workspace-panel').waitFor();
 		assert.equal(await page.getByRole('dialog').count(), 0);
 		await page.getByRole('button', { name: 'Apariencia', exact: true }).click();
 		await page.screenshot({ path: `${output}/settings-${width}.png` });

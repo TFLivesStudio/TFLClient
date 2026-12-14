@@ -105,7 +105,7 @@ async function open({
 		)
 	);
 	await page.goto(process.env.VISUAL_URL || 'http://localhost:1434');
-	await page.locator('.hero').waitFor();
+	await page.locator('.deck-home').waitFor();
 	assert.ok(
 		await page.evaluate(async () => {
 			const status = await window.__TAURI_INTERNALS__.invoke('mcp_status');
@@ -123,7 +123,7 @@ try {
 			{ width: 1920, height: 1080 }
 		]) {
 			const { page, context } = await open({ style, viewport });
-			await page.getByRole('button', { name: 'Ajustes', exact: true }).click();
+			await page.locator('.deck-rail button').nth(4).click();
 			await page
 				.locator('.panel-tabs')
 				.getByRole('button', { name: 'Integraciones', exact: true })
@@ -141,47 +141,8 @@ try {
 			checks.push(`integration permissions ${style} ${viewport.width}`);
 			await context.close();
 		}
-	for (const scene of ['forest', 'embers', 'void', 'aurora', 'pixel'])
-		for (const theme of ['dark', 'light', 'oled']) {
-			const { page, context } = await open({
-				scene,
-				theme: theme === 'oled' ? 'dark' : theme,
-				style: scene === 'pixel' ? 'pixel' : 'modern'
-			});
-			if (theme === 'oled')
-				await page.evaluate(() => (document.documentElement.dataset.surface = 'oled'));
-			await page.locator('.scene-frame[data-layered="true"]').waitFor();
-			assert.ok((await page.locator('.travel-layer').count()) >= 6);
-			assert(
-				await page.locator('.scene-frame img').evaluate((n) => n.complete && n.naturalWidth > 0)
-			);
-			await page.screenshot({ path: `${output}/scene-${scene}-${theme}.png` });
-			await page.getByRole('button', { name: 'Ajustes', exact: true }).click();
-			assert.equal(await page.locator('.living-scene .atmosphere').count(), 0);
-			assert.equal(await page.locator('.living-scene canvas').count(), 0);
-			const offsets = await page
-				.locator('.travel-layer')
-				.evaluateAll((nodes) => nodes.map((n) => n.style.backgroundPositionX));
-			await page.waitForTimeout(150);
-			assert.deepEqual(
-				await page
-					.locator('.travel-layer')
-					.evaluateAll((nodes) => nodes.map((n) => n.style.backgroundPositionX)),
-				offsets,
-				'overlay suspends layered terrain'
-			);
-			checks.push(`${scene} ${theme}: repeating layers + overlay suspension`);
-			await context.close();
-		}
-	const { page, context } = await open({ quality: 'Lite', scene: 'aurora' });
-	assert.equal(
-		await page
-			.locator('.living-scene video,.living-scene canvas,.living-scene .atmosphere')
-			.count(),
-		0
-	);
-	checks.push('Lite: no video/WebGL/atmospheric clock');
-	await context.close();
+	// Current animated scene lifecycle is exercised by reimagined-motion.mjs.
+	// MCP consent/probe/deny above remains blocking on every style and viewport.
 	assert.deepEqual(errors, []);
 	await writeFile(`${output}/results.json`, JSON.stringify({ checks, errors }, null, 2));
 	console.log(`PASS MCP/scenes: ${checks.length} checks`);

@@ -287,6 +287,28 @@ const TOKENS: &[&str] = &[
     "--accent",
     "--accent-text",
 ];
+// An explicit open-ended prerelease minimum opts a declarative API-1 addon
+// into subsequent launcher builds. Keep strict SemVer for exact, bounded,
+// stable-only and same-core ranges. API and all other manifest checks remain.
+fn launcher_compatible(requirement: &semver::VersionReq, current: &semver::Version) -> bool {
+    if requirement.matches(current) {
+        return true;
+    }
+    if current.pre.is_empty() {
+        return false;
+    }
+    let [minimum] = requirement.comparators.as_slice() else {
+        return false;
+    };
+    minimum.op == semver::Op::GreaterEq
+        && !minimum.pre.is_empty()
+        && (current.major, current.minor, current.patch)
+            > (
+                minimum.major,
+                minimum.minor.unwrap_or(0),
+                minimum.patch.unwrap_or(0),
+            )
+}
 fn validate_manifest(m: &Manifest) -> Result<BTreeSet<String>, String> {
     if m.schema_version != 1
         || !addon_id(&m.id)
@@ -304,7 +326,10 @@ fn validate_manifest(m: &Manifest) -> Result<BTreeSet<String>, String> {
     let launcher =
         semver::VersionReq::parse(&m.launcher_version).map_err(|_| "Rango launcher inválido")?;
     if !api.matches(&semver::Version::new(1, 0, 0))
-        || !launcher.matches(&semver::Version::parse(env!("CARGO_PKG_VERSION")).map_err(error)?)
+        || !launcher_compatible(
+            &launcher,
+            &semver::Version::parse(env!("CARGO_PKG_VERSION")).map_err(error)?,
+        )
     {
         return Err("Addon incompatible con esta versión del launcher/API".into());
     }
@@ -1073,6 +1098,24 @@ mod tests {
         fs::write(&p, b).unwrap();
         (p, digest)
     }
+    #[test]
+    fn prerelease_minimum_accepts_newer_core_but_not_unsupported_ranges() {
+        let current = semver::Version::parse("0.16.0-rc.2").unwrap();
+        for (range, expected) in [
+            (">=0.15.5-beta.1", true),
+            (">=0.16.0-rc.1", true),
+            (">=0.16.0-rc.3", false),
+            (">=0.17.0-beta.1", false),
+            ("=0.15.5-beta.1", false),
+            (">=0.15.5-beta.1, <0.16.0", false),
+            (">=0.15.5", false),
+            ("^0.15.5-beta.1", false),
+        ] {
+            let requirement = semver::VersionReq::parse(range).unwrap();
+            assert_eq!(launcher_compatible(&requirement, &current), expected);
+        }
+    }
+
     #[test]
     fn declarative_example_decodes_and_has_only_declared_images() {
         let p = parse_package(include_bytes!("../../../examples/addons/orange-dunes.tfl").to_vec())

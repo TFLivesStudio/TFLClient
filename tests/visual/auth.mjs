@@ -115,10 +115,8 @@ async function open({
 	);
 	await page.goto(process.env.VISUAL_URL || 'http://localhost:1436');
 	if (!onboarding) {
-		await page.locator('.hero').waitFor();
-		await page
-			.getByRole('button', { name: language === 'en' ? 'Settings' : 'Ajustes', exact: true })
-			.click();
+		await page.locator('.deck-home').waitFor();
+		await page.locator('.deck-rail button').nth(4).click();
 		await page
 			.locator('.panel-tabs')
 			.getByRole('button', { name: language === 'en' ? 'Accounts' : 'Cuentas', exact: true })
@@ -209,10 +207,7 @@ try {
 	checks.push('renew existing account and cancel');
 	await page.context().close();
 	const closed = await open();
-	await closed
-		.locator('.settings-refresh')
-		.getByRole('button', { name: 'Cerrar', exact: true })
-		.click();
+	await closed.locator('.deck-rail button').first().click();
 	await closed.locator('.settings-refresh').waitFor({ state: 'detached' });
 	assert.ok(
 		await closed.evaluate(() => window.__authCalls.some((c) => c.cmd === 'cancel_microsoft_auth'))
@@ -225,7 +220,7 @@ try {
 	await english.getByText('Finish signing in in your browser', { exact: false }).waitFor();
 	await bounds(english);
 	await english.screenshot({ path: `${output}/english-external.png` });
-	await english.keyboard.press('Escape');
+	await english.locator('.deck-rail button').first().click();
 	await english.locator('.settings-refresh').waitFor({ state: 'detached' });
 	assert.ok(
 		await english.evaluate(() => window.__authCalls.some((c) => c.cmd === 'cancel_microsoft_auth'))

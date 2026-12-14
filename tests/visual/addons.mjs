@@ -159,10 +159,10 @@ try {
 				waitUntil: 'domcontentloaded',
 				timeout: 60000
 			});
-			await page.locator('.hero,.empty-state').first().waitFor();
-			await page.getByRole('button', { name: 'Ajustes', exact: true }).click();
+			await page.locator('.deck-home').waitFor();
+			await page.locator('.deck-rail button').nth(4).click();
 			await tab(page, 'Addons');
-			await page.getByRole('button', { name: 'Seleccionar .tfl', exact: true }).click();
+			await page.getByRole('button', { name: 'Añadir addon', exact: true }).click();
 			const install = page.getByRole('button', { name: 'Instalar addon', exact: true });
 			await install.waitFor();
 			await page.locator('.inspection').first().scrollIntoViewIfNeeded();
@@ -205,11 +205,9 @@ try {
 			);
 			await page.locator('.addon-theme-picker').scrollIntoViewIfNeeded();
 			if (fullThemeTokens) {
-				// Every visual save reapplies host defaults, including saves with no color-attribute change.
-				for (const button of ['Modern', 'Pixel', 'Clásica', 'Legible']) {
-					await page
-						.getByRole('button', { name: button, exact: button !== 'Modern' && button !== 'Pixel' })
-						.click();
+				// The approved React appearance has two styles and fixed Soft Glass.
+				for (const button of ['Modern', 'Pixel']) {
+					await page.locator('.style-option').filter({ hasText: button }).click();
 					const selected = await page.evaluate(() => ({
 						id: localStorage.getItem('tfl-addon-theme-v1'),
 						accent: document.documentElement.style.getPropertyValue('--accent'),
@@ -219,18 +217,8 @@ try {
 					assert.equal(selected.accent, fullThemeTokens['--accent']);
 					assert.equal(selected.text, fullThemeTokens['--accent-text']);
 				}
-				await page.getByRole('button', { name: 'Matte', exact: true }).click();
-				assert.equal(await page.evaluate(() => document.documentElement.dataset.material), 'matte');
-				assert.equal(
-					await page.evaluate(() => localStorage.getItem('tfl-addon-theme-v1')),
-					'addon:test.dunes:orange',
-					'host material revalidation retains compatible addon'
-				);
-				await page.getByRole('button', { name: 'Soft Glass', exact: true }).click();
-				assert.equal(
-					await page.evaluate(() => document.documentElement.dataset.material),
-					'soft-glass'
-				);
+				assert.equal(await page.getByRole('button', { name: 'Matte', exact: true }).count(), 0);
+				assert.equal(await page.evaluate(() => document.documentElement.dataset.material), 'soft-glass');
 				await page.locator('.addon-theme-picker').scrollIntoViewIfNeeded();
 			}
 			await page.screenshot({ path: `${output}/theme-${style}-${theme}.png` });
@@ -300,12 +288,12 @@ try {
 				);
 				await tab(page, 'Addons');
 				await page.evaluate(() => (window.__addonFixture.failNextInspect = true));
-				await page.getByRole('button', { name: 'Seleccionar .tfl', exact: true }).click();
+				await page.getByRole('button', { name: 'Añadir addon', exact: true }).click();
 				await page.getByRole('alert').filter({ hasText: 'Archivo de prueba inválido' }).waitFor();
-				await page.locator('.addon-settings .error').scrollIntoViewIfNeeded();
+				await page.locator('.addon-settings [role="alert"]').scrollIntoViewIfNeeded();
 				await page.screenshot({ path: `${output}/alert-${style}-${theme}.png` });
 				const alertSample = await page.evaluate(() => {
-					const element = document.querySelector('.addon-settings .error');
+					const element = document.querySelector('.addon-settings [role="alert"]');
 					if (!element) throw new Error('Missing real addon validation alert');
 					const canvas = document.createElement('canvas');
 					canvas.width = canvas.height = 1;
@@ -392,8 +380,8 @@ try {
 				await context.close();
 				continue;
 			}
-			await tab(page, 'Fondos y escenas');
-			await page.getByText('Paisaje de prueba', { exact: true }).waitFor();
+			await tab(page, 'Fondos');
+			await page.locator('.background-library').waitFor();
 			await tab(page, 'Addons');
 			await page.getByLabel('Perfil seguro: desactivar todos los addons', { exact: true }).check();
 			assert.equal(
@@ -405,7 +393,7 @@ try {
 				.getByLabel('Perfil seguro: desactivar todos los addons', { exact: true })
 				.uncheck();
 			await page.evaluate(() => window.__addonFixture.setVersion('1.1.0'));
-			await page.getByRole('button', { name: 'Seleccionar .tfl', exact: true }).click();
+			await page.getByRole('button', { name: 'Añadir addon', exact: true }).click();
 			await page.locator('.consent input').check();
 			await page.getByRole('button', { name: 'Actualizar addon', exact: true }).click();
 			await page.getByRole('button', { name: 'Volver a la versión anterior', exact: true }).click();
