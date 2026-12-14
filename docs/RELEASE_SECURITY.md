@@ -4,23 +4,23 @@ Este documento separa dos cosas: lo que **ya está implementado en el código** 
 
 ## 1. Qué está implementado en el repo
 
-| Qué                                                                               | Dónde                                                |
-| --------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| Versión única (package.json, tauri.conf.json, Cargo.toml, Cargo.lock)             | `scripts/release-version.mjs`                        |
-| El release falla si el tag no coincide con esas cuatro versiones                  | `build.yml`, paso "Verificar versión"                |
-| Compuertas de calidad antes de construir (check, lint, fmt, clippy, tests, audit) | `.github/workflows/ci.yml`                           |
-| El release exige que las compuertas pasen (`needs: quality`)                      | `build.yml`                                          |
-| Permisos mínimos (`contents: read`) a nivel workflow y por job                    | `build.yml`, `ci.yml`                                |
-| Todas las acciones de terceros fijadas a un commit SHA                            | todos los workflows y `.github/actions/`             |
-| `persist-credentials: false` en cada checkout                                     | todos los workflows                                  |
-| `concurrency`: dos builds del mismo tag no corren en paralelo                     | `build.yml`                                          |
-| Secrets solo en los pasos que los usan (nunca a nivel workflow/job)               | `build.yml`                                          |
-| Rust fijado a una versión exacta, igual en CI y en las 3 plataformas              | `rust-toolchain.toml` + `.github/actions/setup-rust` |
-| `Cargo.lock` versionado y `--locked` en CI; `bun install --frozen-lockfile`       | `ci.yml`, `build.yml`                                |
-| `cargo audit` con excepciones justificadas una por una                            | `.cargo/audit.toml`                                  |
-| Plomería de firma de macOS (inactiva hasta cargar secrets)                        | `build.yml`, paso "Configurar firma de macOS"        |
-| `environment: release` en el job de build                                         | `build.yml`                                          |
-| RC coordinada: matriz sin publicación, smoke del updater y promoción prerelease al final | `build.yml`                                     |
+| Qué                                                                                      | Dónde                                                |
+| ---------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Versión única (package.json, tauri.conf.json, Cargo.toml, Cargo.lock)                    | `scripts/release-version.mjs`                        |
+| El release falla si el tag no coincide con esas cuatro versiones                         | `build.yml`, paso "Verificar versión"                |
+| Compuertas de calidad antes de construir (check, lint, fmt, clippy, tests, audit)        | `.github/workflows/ci.yml`                           |
+| El release exige que las compuertas pasen (`needs: quality`)                             | `build.yml`                                          |
+| Permisos mínimos (`contents: read`) a nivel workflow y por job                           | `build.yml`, `ci.yml`                                |
+| Todas las acciones de terceros fijadas a un commit SHA                                   | todos los workflows y `.github/actions/`             |
+| `persist-credentials: false` en cada checkout                                            | todos los workflows                                  |
+| `concurrency`: dos builds del mismo tag no corren en paralelo                            | `build.yml`                                          |
+| Secrets solo en los pasos que los usan (nunca a nivel workflow/job)                      | `build.yml`                                          |
+| Rust fijado a una versión exacta, igual en CI y en las 3 plataformas                     | `rust-toolchain.toml` + `.github/actions/setup-rust` |
+| `Cargo.lock` versionado y `--locked` en CI; `bun install --frozen-lockfile`              | `ci.yml`, `build.yml`                                |
+| `cargo audit` con excepciones justificadas una por una                                   | `.cargo/audit.toml`                                  |
+| Plomería de firma de macOS (inactiva hasta cargar secrets)                               | `build.yml`, paso "Configurar firma de macOS"        |
+| `environment: release` en el job de build                                                | `build.yml`                                          |
+| RC coordinada: matriz sin publicación, smoke del updater y promoción prerelease al final | `build.yml`                                          |
 
 ### Cómo se sube la versión
 

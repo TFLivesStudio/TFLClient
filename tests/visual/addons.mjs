@@ -218,7 +218,10 @@ try {
 					assert.equal(selected.text, fullThemeTokens['--accent-text']);
 				}
 				assert.equal(await page.getByRole('button', { name: 'Matte', exact: true }).count(), 0);
-				assert.equal(await page.evaluate(() => document.documentElement.dataset.material), 'soft-glass');
+				assert.equal(
+					await page.evaluate(() => document.documentElement.dataset.material),
+					'soft-glass'
+				);
 				await page.locator('.addon-theme-picker').scrollIntoViewIfNeeded();
 			}
 			await page.screenshot({ path: `${output}/theme-${style}-${theme}.png` });
@@ -335,7 +338,7 @@ try {
 				for (const color of [...Object.values(alertSample.colors), alertSample.foreground])
 					assert.ok(
 						alertSample.backgrounds.every((background) => contrastRatio(color, background) >= 4.5),
-						'real alert and semantic foregrounds remain readable'
+						`real alert and semantic foregrounds remain readable (${style}/${theme}): ${JSON.stringify({ color, ...alertSample })}`
 					);
 				assert.equal(
 					alertSample.errorRgb,

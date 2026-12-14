@@ -81,13 +81,19 @@ try {
 			.waitFor();
 		const next = directory.getByRole('button', { name: 'Página siguiente' });
 		await next.click();
-		assert.equal(await directory.locator('.public-server-card').filter({ hasText: 'Hypixel' }).count(), 0);
+		assert.equal(
+			await directory.locator('.public-server-card').filter({ hasText: 'Hypixel' }).count(),
+			0
+		);
 		await page.screenshot({ path: `${output}/servers-${width}.png` });
 		await page.getByRole('tab', { name: 'Mis instancias' }).click();
 		assert.equal(await page.locator('.vr-library-row').count(), 1);
 		await page.locator('.deck-servers .library-toolbar').waitFor();
 		assert.equal(
-			await page.locator('.deck-servers').getByRole('button', { name: 'Crear servidor', exact: true }).count(),
+			await page
+				.locator('.deck-servers')
+				.getByRole('button', { name: 'Crear servidor', exact: true })
+				.count(),
 			1
 		);
 		await navigation.getByRole('button', { name: 'Biblioteca' }).click();
@@ -95,17 +101,22 @@ try {
 		await page.waitForFunction(() => document.querySelectorAll('.vr-library-row').length === 4);
 		await page.getByRole('button', { name: 'Crear instancia', exact: true }).click();
 		const dialog = page.getByRole('dialog');
-		assert.deepEqual(await dialog.getByRole('tab').allTextContents(), [
+		await dialog.locator('.creation-options').waitFor();
+		assert.deepEqual(await dialog.locator('.creation-options strong').allTextContents(), [
 			'Personalizada',
 			'Modpack',
-			'TFL Selection'
+			'TFL Selection',
+			'Importar'
 		]);
-		await dialog.getByRole('tab', { name: 'Modpack' }).click();
-		await dialog.getByRole('button', { name: 'Buscar en Modrinth' }).waitFor();
+		await dialog.getByRole('button', { name: /Modpack/ }).click();
+		const modpackDialog = page.getByRole('dialog');
+		await modpackDialog.getByRole('button', { name: 'Buscar en Modrinth' }).waitFor();
 		await page.keyboard.press('Escape');
-		await dialog.waitFor({ state: 'hidden' });
+		await modpackDialog.waitFor({ state: 'hidden' });
 		await page.screenshot({ path: `${output}/library-${width}.png` });
-		const tile = page.locator('.library-items.compact-items .vr-library-row').filter({ hasText: 'Horizontes' });
+		const tile = page
+			.locator('.library-items.compact-items .vr-library-row')
+			.filter({ hasText: 'Horizontes' });
 		await tile.waitFor();
 		assert.equal(await tile.locator('button').count(), 2);
 		assert.equal(await page.getByRole('button', { name: 'Cuadrícula', exact: true }).count(), 0);

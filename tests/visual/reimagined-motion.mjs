@@ -156,7 +156,14 @@ try {
 		await page.emulateMedia({ reducedMotion: 'no-preference' });
 		await page.evaluate(() => window.__restoreFrame?.());
 		await assertMotion(page, fallback, name + ' after restore');
-		await page.screenshot({ path: output + '/' + name + '-restored.png' });
+		// The WebGL canvas keeps repainting while the browser captures the page.
+		// Disable CSS transitions for the evidence frame and allow the software
+		// compositor more time; motion assertions above still measure live frames.
+		await page.screenshot({
+			path: output + '/' + name + '-restored.png',
+			animations: 'disabled',
+			timeout: 60000
+		});
 		assert.deepEqual(errors, []);
 		console.log(
 			name +
