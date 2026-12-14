@@ -110,7 +110,7 @@ try {
 		]);
 		await dialog.getByRole('button', { name: /Modpack/ }).click();
 		const modpackDialog = page.getByRole('dialog');
-		await modpackDialog.getByRole('button', { name: 'Buscar en Modrinth' }).waitFor();
+		await modpackDialog.getByRole('textbox', { name: 'Buscar modpacks en Modrinth' }).waitFor();
 		await page.keyboard.press('Escape');
 		await modpackDialog.waitFor({ state: 'hidden' });
 		await page.screenshot({ path: `${output}/library-${width}.png` });

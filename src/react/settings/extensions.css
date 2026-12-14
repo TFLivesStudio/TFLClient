@@ -121,6 +121,12 @@
 .react-extensions [role='alert'] {
 	color: var(--color-error);
 }
+.react-extensions > [role='alert'] {
+	background: var(--bg-card);
+	border: 1px solid var(--border);
+	border-radius: var(--border-radius-sm);
+	padding: 8px 10px;
+}
 .react-extensions .permissions,
 .react-extensions details {
 	display: grid;
