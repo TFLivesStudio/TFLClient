@@ -41,6 +41,12 @@ Instalación congelada con Bun 1.4.5, TypeScript, ESLint, Prettier y build Vite 
 
 Clippy y las pruebas completas de Rust quedaron bloqueadas localmente por la ausencia de glib-2.0.pc. Consultar CI y Windows Preview del commit para los resultados remotos. Los pushes de esta rama ejecutan los trabajos frontend y Rust de CI junto con la preview React. Las comprobaciones de PR y main se conservan.
 
+## Seguimiento de CI
+
+En `d69e4aa` pasaron 345 pruebas del workspace (cuatro omitidas por configuración), el caso adicional de exportación e importación de Paper, MCP por stdio y las seis suites de Chromium. La prueba nativa comprobó la ventana visible del launcher por proceso y título, descartando la ventana auxiliar de instancia única. La medición de animaciones de WebView2 quedó inconclusa en la detección del objetivo CDP.
+
+Cargo audit detectó tres vulnerabilidades en serde_json 1.0.151. Se actualiza únicamente esa entrada del lockfile a 1.0.157, verificando el SHA-256 del paquete contra el índice de crates.io. Los cambios del lockfile también disparan la preview para comprobar el ejecutable con las versiones bloqueadas.
+
 ## Comprobaciones pendientes para el propietario
 
 - [ ] Probar inicio Microsoft, renovación, cierre de sesión y modo offline en perfil de prueba. Confirmar que las credenciales quedan fuera de logs y exportaciones.

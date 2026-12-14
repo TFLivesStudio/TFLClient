@@ -21,6 +21,7 @@ on:
       - scripts/prepare-react-bits.mjs
       - package.json
       - bun.lock
+      - Cargo.lock
       - src-tauri/src/commands/favorite_servers.rs
       - src-tauri/src/commands/instance.rs
       - src-tauri/src/commands/loaders.rs
