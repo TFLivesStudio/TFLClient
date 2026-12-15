@@ -27,6 +27,7 @@ concurrency:
 
 jobs:
   frontend:
+    if: ${{ !(github.event_name == 'push' && github.ref_name == 'feat/frontend-reimagined' && startsWith(github.event.head_commit.message, 'chore(release)')) }}
     name: Frontend (check + lint)
     runs-on: ubuntu-22.04
     timeout-minutes: 20
@@ -65,6 +66,7 @@ jobs:
         run: bun audit
 
   rust:
+    if: ${{ !(github.event_name == 'push' && github.ref_name == 'feat/frontend-reimagined' && startsWith(github.event.head_commit.message, 'chore(release)')) }}
     name: Rust (fmt + clippy + tests + audit)
     runs-on: ubuntu-22.04
     timeout-minutes: 60

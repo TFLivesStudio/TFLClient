@@ -37,14 +37,25 @@ jobs:
   # Compuertas de calidad (frontend + rust + audit). Sin secrets a propósito.
   quality:
     name: Calidad
+    if: ${{ !(startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-rc.')) }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
+  quality-rc:
+    name: Calidad RC
+    if: ${{ startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-rc.') }}
     permissions:
       contents: read
     uses: ./.github/workflows/ci.yml
     with:
-      macos_native_in_build: ${{ startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-rc.') }}
+      macos_native_in_build: true
 
   build:
+    # RC packages are private staging artifacts until the final coordinator.
+    # Start their matrix alongside CI to reduce runner queue delays.
     needs: quality
+    if: ${{ !cancelled() && (needs.quality.result == 'success' || ((startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-rc.')) && needs.quality.result == 'skipped')) }}
     permissions:
       contents: read
     # Environment "release": GitHub lo crea solo la primera vez. El dueño del
@@ -525,18 +536,24 @@ jobs:
           grep -Eq 'libayatana-appindicator3-1|libappindicator3-1' "$RUNNER_TEMP/tfl-deb-deps.txt"
           grep -q 'librsvg2-2' "$RUNNER_TEMP/tfl-deb-deps.txt"
           grep -q 'libxdo3' "$RUNNER_TEMP/tfl-deb-deps.txt"
-          grep -E '/usr/bin/tflclient$' "$RUNNER_TEMP/tfl-deb-files.txt"
+          # dpkg-deb may print paths with no leading slash (as in the RC5 artifact).
           mkdir "$RUNNER_TEMP/tfl-deb-root"
           dpkg-deb --extract "${deb[0]}" "$RUNNER_TEMP/tfl-deb-root"
+          test -x "$RUNNER_TEMP/tfl-deb-root/usr/bin/tflclient"
+          test -x "$RUNNER_TEMP/tfl-deb-root/usr/bin/tflclient-mcp"
+          test -d "$RUNNER_TEMP/tfl-deb-root/usr/lib/tflclient/mcp-licenses"
           sudo apt-get install -y "./${deb[0]}"
           deb_package="$(dpkg-deb --field "${deb[0]}" Package)"
           dpkg-query -W -f='${Status}' "$deb_package" | grep -Fx 'install ok installed'
           sudo apt-get install -y rpm
-          rpm_version="$version"
-          if [[ "$rpm_version" == *-* ]]; then rpm_version="${rpm_version/-/~}"; fi
           actual_rpm_version="$(rpm -qp --queryformat '%{VERSION}' "${rpm[0]}")"
-          echo "RPM version: $actual_rpm_version; expected: $rpm_version"
-          test "$actual_rpm_version" = "$rpm_version"
+          echo "RPM version: $actual_rpm_version; expected: $version"
+          # The pinned bundler's RC5 RPM uses the original SemVer with a hyphen.
+          # Also recognize the equivalent RPM prerelease encoding.
+          if [[ "$actual_rpm_version" != "$version" && "$actual_rpm_version" != "${version/-/~}" ]]; then
+            echo "::error::Unexpected RPM package version $actual_rpm_version"
+            exit 1
+          fi
           test "$(rpm -qp --queryformat '%{ARCH}' "${rpm[0]}")" = x86_64
           rpm -qpl "${rpm[0]}" > "$RUNNER_TEMP/tfl-rpm-files.txt"
           rpm -qp --requires "${rpm[0]}" > "$RUNNER_TEMP/tfl-rpm-deps.txt"
@@ -544,9 +561,11 @@ jobs:
           grep -Eq 'libayatana-appindicator-gtk3|libappindicator-gtk3' "$RUNNER_TEMP/tfl-rpm-deps.txt"
           grep -q 'librsvg2' "$RUNNER_TEMP/tfl-rpm-deps.txt"
           grep -q 'libxdo' "$RUNNER_TEMP/tfl-rpm-deps.txt"
-          grep -Fx '/usr/bin/tflclient' "$RUNNER_TEMP/tfl-rpm-files.txt"
           mkdir "$RUNNER_TEMP/tfl-rpm-root"
           (cd "$RUNNER_TEMP/tfl-rpm-root" && rpm2cpio "${rpm[0]}" | cpio -idm --quiet)
+          test -x "$RUNNER_TEMP/tfl-rpm-root/usr/bin/tflclient"
+          test -x "$RUNNER_TEMP/tfl-rpm-root/usr/bin/tflclient-mcp"
+          test -d "$RUNNER_TEMP/tfl-rpm-root/usr/lib/tflclient/mcp-licenses"
           mkdir "$RUNNER_TEMP/tfl-appimage-smoke"
           cd "$RUNNER_TEMP/tfl-appimage-smoke"
           "${appimage[0]}" --appimage-extract > extract.log
@@ -592,8 +611,9 @@ jobs:
 
   coordinated-release:
     name: Verify and stage coordinated release
-    if: startsWith(github.ref, 'refs/tags/v') && (!contains(github.ref_name, '-') || contains(github.ref_name, '-rc.'))
-    needs: build
+    # Publication requires both the complete signed bundle matrix and its CI.
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.build.result == 'success' && ((contains(github.ref_name, '-rc.') && needs.quality-rc.result == 'success') || (!contains(github.ref_name, '-') && needs.quality.result == 'success')) }}
+    needs: [quality, quality-rc, build]
     runs-on: ubuntu-24.04
     environment: release
     timeout-minutes: 25
