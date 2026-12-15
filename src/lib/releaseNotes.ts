@@ -5,6 +5,10 @@
 // no solo un link de salida. Agregar una entrada nueva cada vez que se
 // corta una versión — 2 a 5 líneas cortas, en criollo, sin jerga de código.
 export const RELEASE_NOTES: Record<string, string[]> = {
+	'0.16.0-rc.5': [
+		'Interfaz Reimagined y correcciones de compatibilidad, contraste y estabilidad.',
+		'Flujo de empaquetado simplificado con validación nativa y actualizaciones firmadas.'
+	],
 	'0.16.0-rc.4': [
 		'Interfaz Reimagined y correcciones de compatibilidad y contraste de la candidata anterior.',
 		'Validación y empaquetado en un runner alternativo de macOS Apple Silicon.'

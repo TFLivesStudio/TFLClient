@@ -40,6 +40,8 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/ci.yml
+    with:
+      macos_native_in_build: ${{ startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-rc.') }}
 
   build:
     needs: quality
@@ -54,7 +56,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Alternative standard ARM64 image: macos-15 was cancelled before runner acquisition.
+          # One Apple Silicon runner for RC native acceptance and signed bundle.
           - platform: macos-26
             args: ''
           - platform: ubuntu-22.04
@@ -117,6 +119,72 @@ jobs:
       # Rust exacto de rust-toolchain.toml (igual que el job de calidad) + cache.
       - name: Instalar Rust (versión fijada) y cache
         uses: ./.github/actions/setup-rust
+
+      - name: Run native feature tests with an isolated profile
+        if: runner.os == 'macOS' && startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-rc.')
+        shell: bash
+        env:
+          TFL_NATIVE_NETWORK_TEST_URL: https://raw.githubusercontent.com/TFLivesStudio/TFLClient/fb23b9df3164bb95d65e157554f7e4c67a68a7c0/README.md
+        run: |
+          set -euo pipefail
+          mkdir -p build artifacts/native "$RUNNER_TEMP/tfl-native"
+          export TFL_DATA_DIR="$RUNNER_TEMP/tfl-native/profile"
+          mkdir -p "$TFL_DATA_DIR"
+          touch "$TFL_DATA_DIR/TEST_PROFILE"
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            export TFL_DATA_DIR="$(cygpath -w "$TFL_DATA_DIR")"
+          fi
+          cargo_json="$RUNNER_TEMP/tfl-native/cargo.jsonl"
+          if ! cargo test --locked -p tflclient --lib --no-run --message-format=json > "$cargo_json"; then
+            jq -r 'select(.reason == "compiler-message") | .message.rendered // empty' \
+              "$cargo_json" | tee artifacts/native/compile-errors.txt
+            exit 1
+          fi
+          executable="$(jq -rs '[.[] | select(.reason == "compiler-artifact" and .profile.test and .executable != null)] | last | .executable // empty' "$cargo_json")"
+          test -n "$executable"
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            # Cargo's libtest binary does not inherit the app's activation
+            # context. WebView2 needs TaskDialogIndirect from Common Controls 6.
+            cat > "$executable.manifest" <<'MANIFEST'
+          <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+          <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+            <dependency>
+              <dependentAssembly>
+                <assemblyIdentity type="win32" name="Microsoft.Windows.Common-Controls" version="6.0.0.0" processorArchitecture="*" publicKeyToken="6595b64144ccf1df" language="*" />
+              </dependentAssembly>
+            </dependency>
+          </assembly>
+          MANIFEST
+          fi
+          "$executable" --list > artifacts/native/tests.txt
+          grep -Eq '^services::worlds::.*: test$' artifacts/native/tests.txt
+          grep -Eq '^services::mcp_quick_connect::.*: test$' artifacts/native/tests.txt
+          grep -Eq '^commands::instance::console_metrics::.*: test$' artifacts/native/tests.txt
+          "$executable" --nocapture --test-threads=1 \
+            services::worlds:: services::world_backup:: services::server_ports:: \
+            services::server_tasks:: services::instance_archive:: services::settings_manager:: \
+            services::mcp_quick_connect:: commands::import_sources:: commands::settings:: \
+            commands::instance::console_metrics:: commands::instance::tests:: commands::system_status:: \
+            2>&1 | tee artifacts/native/results.txt
+          TFL_SETTINGS_ACCEPTANCE=1 "$executable" --ignored --exact \
+            services::settings_manager::tests::patches_reject_stale_windows_invalid_values_and_failed_commits \
+            --nocapture --test-threads=1 2>&1 | tee artifacts/native/settings-patches.txt
+          "$executable" --ignored --exact services::maintenance::tests::installation_and_new_operations_exclude_each_other \
+            --nocapture 2>&1 | tee artifacts/native/maintenance.txt
+      - name: Upload native feature evidence
+        if: always() && runner.os == 'macOS' && startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-rc.')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: native-acceptance-${{ matrix.platform }}
+          path: artifacts/native/
+          if-no-files-found: warn
+      - name: Free generated debug artifacts before the release build
+        if: runner.os == 'macOS' && startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-rc.')
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo clean --profile dev
+          df -h .
 
       - name: Instalar Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -283,6 +351,23 @@ jobs:
             target/release/bundle/**/*.exe
           if-no-files-found: warn
 
+      - name: Stage signed candidate packages
+        if: startsWith(github.ref, 'refs/tags/v') && (!contains(github.ref_name, '-') || contains(github.ref_name, '-rc.'))
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir candidate-packages
+          find target/release/bundle -type f \( -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' \
+            -o -name '*.app.tar.gz' -o -name '*.dmg' -o -name '*-setup.exe' -o -name '*.sig' \) \
+            -exec sh -c 'cp "$@" candidate-packages/' sh '{}' +
+      - name: Upload signed candidate packages
+        if: startsWith(github.ref, 'refs/tags/v') && (!contains(github.ref_name, '-') || contains(github.ref_name, '-rc.'))
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: candidate-${{ matrix.platform }}
+          path: candidate-packages/
+          if-no-files-found: error
+
       - name: Verify Windows installer in an isolated directory
         if: startsWith(github.ref, 'refs/tags/v') && (!contains(github.ref_name, '-') || contains(github.ref_name, '-rc.')) && runner.os == 'Windows'
         shell: pwsh
@@ -408,17 +493,36 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          trap 'echo "::error::Linux package verification failed on line $LINENO: $BASH_COMMAND"' ERR
+          shopt -s nullglob
           appimage=("$PWD"/target/release/bundle/appimage/*.AppImage)
           deb=(target/release/bundle/deb/*.deb)
           rpm=("$PWD"/target/release/bundle/rpm/*.rpm)
           version="${GITHUB_REF_NAME#v}"
-          test "${#appimage[@]}" -eq 1 && test -s "${appimage[0]}"
-          test "${#deb[@]}" -eq 1 && test -s "${deb[0]}"
-          test "${#rpm[@]}" -eq 1 && test -s "${rpm[0]}"
-          test "$(dpkg-deb --field "${deb[0]}" Version)" = "$version"
+          for kind in appimage deb rpm; do
+            declare -n files="$kind"
+            if [[ "${#files[@]}" -ne 1 || ! -s "${files[0]:-}" ]]; then
+              echo "::error::Expected exactly one nonempty $kind package"
+              find target/release/bundle -type f -maxdepth 3 -print
+              exit 1
+            fi
+            printf '%s: %s\n' "$kind" "${files[0]}"
+          done
+          deb_version="$(dpkg-deb --field "${deb[0]}" Version)"
+          echo "DEB version: $deb_version; expected: $version"
+          dpkg-deb --info "${deb[0]}"
+          # Tauri/package tools may encode a prerelease with a tilde.
+          if [[ "$deb_version" != "$version" && "$deb_version" != "${version/-/~}" ]]; then
+            echo "::error::Unexpected Debian package version $deb_version"
+            exit 1
+          fi
+          test "$(dpkg-deb --field "${deb[0]}" Architecture)" = amd64
           dpkg-deb --contents "${deb[0]}" > "$RUNNER_TEMP/tfl-deb-files.txt"
           dpkg-deb --field "${deb[0]}" Depends > "$RUNNER_TEMP/tfl-deb-deps.txt"
-          grep -q 'libayatana-appindicator3-1' "$RUNNER_TEMP/tfl-deb-deps.txt"
+          cat "$RUNNER_TEMP/tfl-deb-deps.txt"
+          # Tauri uses libayatana-appindicator3-1; libappindicator3-1 is
+          # the equivalent supported legacy indicator dependency.
+          grep -Eq 'libayatana-appindicator3-1|libappindicator3-1' "$RUNNER_TEMP/tfl-deb-deps.txt"
           grep -q 'librsvg2-2' "$RUNNER_TEMP/tfl-deb-deps.txt"
           grep -q 'libxdo3' "$RUNNER_TEMP/tfl-deb-deps.txt"
           grep -E '/usr/bin/tflclient$' "$RUNNER_TEMP/tfl-deb-files.txt"
@@ -430,10 +534,14 @@ jobs:
           sudo apt-get install -y rpm
           rpm_version="$version"
           if [[ "$rpm_version" == *-* ]]; then rpm_version="${rpm_version/-/~}"; fi
-          test "$(rpm -qp --queryformat '%{VERSION}' "${rpm[0]}")" = "$rpm_version"
+          actual_rpm_version="$(rpm -qp --queryformat '%{VERSION}' "${rpm[0]}")"
+          echo "RPM version: $actual_rpm_version; expected: $rpm_version"
+          test "$actual_rpm_version" = "$rpm_version"
+          test "$(rpm -qp --queryformat '%{ARCH}' "${rpm[0]}")" = x86_64
           rpm -qpl "${rpm[0]}" > "$RUNNER_TEMP/tfl-rpm-files.txt"
           rpm -qp --requires "${rpm[0]}" > "$RUNNER_TEMP/tfl-rpm-deps.txt"
-          grep -q 'libayatana-appindicator-gtk3' "$RUNNER_TEMP/tfl-rpm-deps.txt"
+          cat "$RUNNER_TEMP/tfl-rpm-deps.txt"
+          grep -Eq 'libayatana-appindicator-gtk3|libappindicator-gtk3' "$RUNNER_TEMP/tfl-rpm-deps.txt"
           grep -q 'librsvg2' "$RUNNER_TEMP/tfl-rpm-deps.txt"
           grep -q 'libxdo' "$RUNNER_TEMP/tfl-rpm-deps.txt"
           grep -Fx '/usr/bin/tflclient' "$RUNNER_TEMP/tfl-rpm-files.txt"
@@ -477,24 +585,10 @@ jobs:
             for attempt in {1..30}; do kill -0 "$launcher" 2>/dev/null || break; sleep 1; done
             if kill -0 "$launcher" 2>/dev/null; then echo "Launcher did not close after WM_DELETE"; exit 1; fi
             wait "$launcher"
-          ' _ "${appimage[0]}" "$RUNNER_TEMP/tfl-appimage-smoke"
-
-      - name: Stage signed candidate packages
-        if: startsWith(github.ref, 'refs/tags/v') && (!contains(github.ref_name, '-') || contains(github.ref_name, '-rc.'))
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir candidate-packages
-          find target/release/bundle -type f \( -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' \
-            -o -name '*.app.tar.gz' -o -name '*.dmg' -o -name '*-setup.exe' -o -name '*.sig' \) \
-            -exec sh -c 'cp "$@" candidate-packages/' sh '{}' +
-      - name: Upload signed candidate packages
-        if: startsWith(github.ref, 'refs/tags/v') && (!contains(github.ref_name, '-') || contains(github.ref_name, '-rc.'))
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: candidate-${{ matrix.platform }}
-          path: candidate-packages/
-          if-no-files-found: error
+          ' _ "${appimage[0]}" "$RUNNER_TEMP/tfl-appimage-smoke" || {
+            cat "$RUNNER_TEMP/tfl-appimage-smoke/launcher.log" "$RUNNER_TEMP/tfl-appimage-smoke/window-manager.log" || true
+            exit 1
+          }
 
   coordinated-release:
     name: Verify and stage coordinated release
