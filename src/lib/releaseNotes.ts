@@ -5,6 +5,10 @@
 // no solo un link de salida. Agregar una entrada nueva cada vez que se
 // corta una versión — 2 a 5 líneas cortas, en criollo, sin jerga de código.
 export const RELEASE_NOTES: Record<string, string[]> = {
+	'0.16.0-rc.3': [
+		'Correcciones de contraste semántico en temas de addons, especialmente en Pixel y Light.',
+		'Primera candidata de Reimagined preparada para la publicación coordinada y el actualizador firmado.'
+	],
 	'0.16.0-rc.2': [
 		'Primera candidata corregida: compatibilidad de addons declarativos con las versiones de prueba nuevas.',
 		'Validación de los instaladores y del actualizador firmado antes de publicar en el canal beta.'

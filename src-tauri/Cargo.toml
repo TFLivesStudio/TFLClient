@@ -1,6 +1,6 @@
 [package]
 name = "tflclient"
-version = "0.16.0-rc.2"
+version = "0.16.0-rc.3"
 description = "TFL Client, launcher de Minecraft de TFLives"
 authors = ["TFLives"]
 edition = "2024"

@@ -100,6 +100,8 @@ jobs:
             xvfb \
             xauth \
             xdotool \
+            openbox \
+            wmctrl \
             cpio
 
       # Rust exacto de rust-toolchain.toml (igual que el job de calidad) + cache.
@@ -340,18 +342,54 @@ jobs:
           mkdir -p "$profile"
           touch "$profile/TEST_PROFILE"
           export TFL_DATA_DIR="$profile"
+          # Query window ownership through CoreGraphics, not System Events/AX,
+          # which may prompt for Automation permission on hosted runners.
+          cat > "$RUNNER_TEMP/tfl-native-window.swift" <<'SWIFT'
+          import AppKit
+          import CoreGraphics
+          import Foundation
+
+          guard CommandLine.arguments.count == 3,
+                let pid = Int32(CommandLine.arguments[2]) else { exit(2) }
+          switch CommandLine.arguments[1] {
+          case "visible":
+              let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
+              guard let windows = CGWindowListCopyWindowInfo(options, kCGNullWindowID)
+                  as? [[String: Any]] else { exit(1) }
+              let visible = windows.contains { window in
+                  guard let owner = window[kCGWindowOwnerPID as String] as? NSNumber,
+                        owner.int32Value == pid,
+                        let layer = window[kCGWindowLayer as String] as? NSNumber,
+                        layer.intValue == 0,
+                        let bounds = window[kCGWindowBounds as String] as? [String: Any],
+                        let width = bounds["Width"] as? NSNumber,
+                        let height = bounds["Height"] as? NSNumber else { return false }
+                  return width.doubleValue >= 800 && height.doubleValue >= 600
+              }
+              exit(visible ? 0 : 1)
+          case "quit":
+              guard let app = NSRunningApplication(processIdentifier: pid) else { exit(1) }
+              exit(app.terminate() ? 0 : 1)
+          default: exit(2)
+          }
+          SWIFT
+          swiftc "$RUNNER_TEMP/tfl-native-window.swift" -o "$RUNNER_TEMP/tfl-native-window"
           app_name="$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "${apps[0]}/Contents/Info.plist")"
           "${apps[0]}/Contents/MacOS/$app_name" > "$RUNNER_TEMP/tfl-mac-launcher.log" 2>&1 &
           launcher=$!
           trap 'kill "$launcher" 2>/dev/null || true; hdiutil detach "$mount"' EXIT
-          for attempt in {1..45}; do
+          for attempt in {1..60}; do
             kill -0 "$launcher"
-            if osascript -e 'tell application "System Events" to count windows of application process "tflclient"' 2>/dev/null | grep -Eq '^[1-9][0-9]*$'; then break; fi
+            if "$RUNNER_TEMP/tfl-native-window" visible "$launcher"; then break; fi
             sleep 1
           done
-          osascript -e 'tell application "System Events" to count windows of application process "tflclient"' | grep -Eq '^[1-9][0-9]*$'
-          osascript -e 'tell application id "com.tflives.tflclient" to quit'
-          for attempt in {1..15}; do kill -0 "$launcher" 2>/dev/null || break; sleep 1; done
+          if ! "$RUNNER_TEMP/tfl-native-window" visible "$launcher"; then
+            cat "$RUNNER_TEMP/tfl-mac-launcher.log"
+            echo "Launcher did not show a native window"
+            exit 1
+          fi
+          "$RUNNER_TEMP/tfl-native-window" quit "$launcher"
+          for attempt in {1..30}; do kill -0 "$launcher" 2>/dev/null || break; sleep 1; done
           if kill -0 "$launcher" 2>/dev/null; then echo 'Launcher did not close'; exit 1; fi
           wait "$launcher"
 
@@ -404,18 +442,29 @@ jobs:
           xvfb-run -a bash -c '
             set -euo pipefail
             export APPIMAGE_EXTRACT_AND_RUN=1
+            openbox > "$2/window-manager.log" 2>&1 &
+            wm=$!
+            trap "kill $wm 2>/dev/null || true" EXIT
+            for attempt in {1..15}; do
+              wmctrl -m >/dev/null 2>&1 && break
+              kill -0 "$wm"
+              sleep 1
+            done
+            wmctrl -m
             "$1" > "$2/launcher.log" 2>&1 &
             launcher=$!
-            trap "kill $launcher 2>/dev/null || true" EXIT
-            for attempt in {1..45}; do
+            trap "kill $launcher $wm 2>/dev/null || true" EXIT
+            for attempt in {1..60}; do
               xdotool search --onlyvisible --name "^TFL Client$" >/dev/null 2>&1 && break
               kill -0 "$launcher"
               sleep 1
             done
-            window="$(xdotool search --onlyvisible --name "^TFL Client$" | head -n 1)"
+            windows="$(xdotool search --onlyvisible --name "^TFL Client$")"
+            read -r window <<< "$windows"
             test -n "$window"
-            xdotool windowclose "$window"
-            for attempt in {1..15}; do kill -0 "$launcher" 2>/dev/null || break; sleep 1; done
+            # Ask the window manager for a normal close; do not destroy the X window.
+            wmctrl -ic "$(printf "0x%x" "$window")"
+            for attempt in {1..30}; do kill -0 "$launcher" 2>/dev/null || break; sleep 1; done
             if kill -0 "$launcher" 2>/dev/null; then echo "Launcher did not close after WM_DELETE"; exit 1; fi
             wait "$launcher"
           ' _ "${appimage[0]}" "$RUNNER_TEMP/tfl-appimage-smoke"

@@ -1,17 +1,17 @@
-name: Prepare v0.16.0-rc.2 tag
+name: Prepare v0.16.0-rc.3 tag
 
 # One-time handoff for the authorized RC. No automatic tag on other changes.
 on:
   push:
     branches: [feat/frontend-reimagined]
     paths:
-      - '.github/workflows/prepare-016-rc2.yml'
+      - '.github/workflows/prepare-016-rc3.yml'
 
 permissions:
   contents: read
 
 concurrency:
-  group: prepare-016-rc2
+  group: prepare-016-rc3
   cancel-in-progress: false
 
 jobs:
@@ -25,14 +25,14 @@ jobs:
         with:
           persist-credentials: false
       - name: Verify RC metadata
-        run: node scripts/release-version.mjs --check --tag v0.16.0-rc.2
+        run: node scripts/release-version.mjs --check --tag v0.16.0-rc.3
       - name: Create only the authorized RC tag
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
-          tag=v0.16.0-rc.2
+          tag=v0.16.0-rc.3
           current="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/feat/frontend-reimagined" --jq '.object.sha')"
           test "$current" = "$GITHUB_SHA"
           if existing="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq '.object.sha' 2>/dev/null)"; then
