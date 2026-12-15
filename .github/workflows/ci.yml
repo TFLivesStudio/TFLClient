@@ -208,11 +208,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [windows-latest, macos-15]
+        platform: [windows-latest, macos-26]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
+      - name: Verify macOS native architecture
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sw_vers
+          test "$(uname -m)" = arm64
+          xcodebuild -version
       - uses: ./.github/actions/setup-rust
       - name: Run native feature tests with an isolated profile
         shell: bash

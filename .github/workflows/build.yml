@@ -54,7 +54,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: macos-15
+          # Alternative standard ARM64 image: macos-15 was cancelled before runner acquisition.
+          - platform: macos-26
             args: ''
           - platform: ubuntu-22.04
             args: ''
@@ -66,6 +67,15 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
+
+      - name: Verify macOS native architecture
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sw_vers
+          test "$(uname -m)" = arm64
+          xcodebuild -version
 
       # Antes de compilar nada: la versión de package.json, tauri.conf.json,
       # src-tauri/Cargo.toml y Cargo.lock tiene que ser una sola, y en un tag
@@ -145,7 +155,7 @@ jobs:
       # secrets, no exporta nada y el build macOS queda exactamente como hoy.
       # Ver "macOS: firma y notarización" en docs/RELEASE_SECURITY.md.
       - name: Configurar firma de macOS (solo si hay credenciales)
-        if: matrix.platform == 'macos-15'
+        if: matrix.platform == 'macos-26'
         shell: bash
         env:
           IN_APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
@@ -237,7 +247,7 @@ jobs:
         shell: bash
         run: |
           set -e
-          if [ "$PLATFORM" = "macos-15" ]; then
+          if [ "$PLATFORM" = "macos-26" ]; then
             cp "$(find target/release/bundle/dmg -name '*.dmg' | head -1)" TFLClient-macOS.dmg
             gh release upload "$REF_NAME" TFLClient-macOS.dmg --clobber -R "$REPO"
           elif [ "$PLATFORM" = "windows-latest" ]; then
@@ -548,9 +558,9 @@ jobs:
               shutil.copyfile(source, destination)
 
           windows = unique("windows-latest", "*-setup.exe")
-          macos = unique("macos-15", "*.app.tar.gz")
+          macos = unique("macos-26", "*.app.tar.gz")
           linux = unique("ubuntu-22.04", "*.AppImage")
-          dmg = unique("macos-15", "*.dmg")
+          dmg = unique("macos-26", "*.dmg")
           deb = unique("ubuntu-22.04", "*.deb")
           rpm = unique("ubuntu-22.04", "*.rpm")
 
