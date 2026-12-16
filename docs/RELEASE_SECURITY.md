@@ -20,7 +20,6 @@ Este documento separa dos cosas: lo que **ya está implementado en el código** 
 | `cargo audit` con excepciones justificadas una por una                            | `.cargo/audit.toml`                                  |
 | Plomería de firma de macOS (inactiva hasta cargar secrets)                        | `build.yml`, paso "Configurar firma de macOS"        |
 | `environment: release` en el job de build                                         | `build.yml`                                          |
-| RC coordinada: matriz sin publicación, smoke del updater y promoción prerelease al final | `build.yml`                                     |
 
 ### Cómo se sube la versión
 
@@ -37,6 +36,8 @@ Flujo de release: `release:version X.Y.Z` → escribir las notas → commit → 
 ### Qué NO se puede probar desde el código
 
 Los workflows no se pueden ejecutar fuera de GitHub. La ruta coordinada de RC debe validarse en un tag real: permisos del environment `release`, resolución de los pins, disponibilidad de firmas de updater, instaladores nativos y runners macOS Apple Silicon. El job de Windows valida el runtime WebView2 mediante el lanzamiento de la ventana; Linux valida metadatos, instala el DEB, extrae el RPM y abre el AppImage con WebKitGTK bajo Xvfb. **No se debe anunciar la RC como disponible hasta que el workflow del tag termine correctamente.**
+
+La RC coordinada verifica los paquetes y ejecuta el smoke del updater antes de publicar.
 
 ## 2. Checklist manual del dueño del repo
 

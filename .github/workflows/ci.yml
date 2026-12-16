@@ -335,15 +335,10 @@ jobs:
             fi
             echo "::endgroup::"
           }
-          for suite in backgrounds beta2 smoke reimagined workspaces lifecycle experience mcp-scenes auth pixel-controls \
-            living-settings landscapes background-banners sidebar-refinement character-interaction \
-            selection-experience beta3 addons scene-motion release-154-home release-154-settings \
-            release-154-console release-154-character; do
+          # The React interface has its own production browser regression suites.
+          for suite in instance-reference library-reference pixel-reference reimagined-languages reimagined-motion reimagined-layout reimagined; do
             run_visual "$suite" node "tests/visual/$suite.mjs"
           done
-          run_visual addons-pixel-theme \
-            env ADDONS_UI_FULL_THEME=1 ADDONS_UI_CASE=pixel/dark,pixel/light \
-            ADDONS_OUTPUT=artifacts/beta3-addon-full-theme node tests/visual/addons.mjs
           cat "$results"
           exit "$status"
       - name: Upload visual review evidence

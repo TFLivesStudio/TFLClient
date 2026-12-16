@@ -5,6 +5,11 @@
 // no solo un link de salida. Agregar una entrada nueva cada vez que se
 // corta una versión — 2 a 5 líneas cortas, en criollo, sin jerga de código.
 export const RELEASE_NOTES: Record<string, string[]> = {
+	'0.16.0-rc.2': [
+		'La interfaz Modern y Pixel incorpora la biblioteca renovada y nuevos controles de idioma.',
+		'Incluye CurseForge, mejoras de exportación de instancias y herramientas para preparar servidores.',
+		'Esta versión de prueba corrige la compatibilidad de los addons de ejemplo.'
+	],
 	'0.16.0-rc.1': [
 		'Release Candidate: nueva interfaz con modos Modern y Pixel, ajustes de idioma y más herramientas para administrar instancias y contenido.',
 		'CurseForge se suma al catálogo; la exportación y la instalación de servidores verifican mejor los archivos y sus dependencias.',
