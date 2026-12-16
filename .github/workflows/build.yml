@@ -545,7 +545,7 @@ jobs:
           sudo apt-get install -y "./${deb[0]}"
           deb_package="$(dpkg-deb --field "${deb[0]}" Package)"
           dpkg-query -W -f='${Status}' "$deb_package" | grep -Fx 'install ok installed'
-          sudo apt-get install -y rpm
+          sudo apt-get install -y rpm libarchive-tools
           actual_rpm_version="$(rpm -qp --queryformat '%{VERSION}' "${rpm[0]}")"
           echo "RPM version: $actual_rpm_version; expected: $version"
           # The pinned bundler's RC5 RPM uses the original SemVer with a hyphen.
@@ -562,8 +562,7 @@ jobs:
           grep -q 'librsvg2' "$RUNNER_TEMP/tfl-rpm-deps.txt"
           grep -q 'libxdo' "$RUNNER_TEMP/tfl-rpm-deps.txt"
           mkdir "$RUNNER_TEMP/tfl-rpm-root"
-          rpm2cpio "${rpm[0]}" > "$RUNNER_TEMP/tfl-rpm.cpio"
-          (cd "$RUNNER_TEMP/tfl-rpm-root" && cpio -idm --quiet < "$RUNNER_TEMP/tfl-rpm.cpio")
+          bsdtar -xf "${rpm[0]}" -C "$RUNNER_TEMP/tfl-rpm-root"
           test -x "$RUNNER_TEMP/tfl-rpm-root/usr/bin/tflclient"
           test -x "$RUNNER_TEMP/tfl-rpm-root/usr/bin/tflclient-mcp"
           test -d "$RUNNER_TEMP/tfl-rpm-root/usr/lib/tflclient/mcp-licenses"
