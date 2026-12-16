@@ -1,0 +1,56 @@
+name: Publish verified TFL Client RC8
+on:
+  push:
+    branches: [feat/frontend-reimagined]
+    paths: [.github/workflows/publish-verified-016-rc8.yml]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  publish:
+    if: github.repository == 'TFLivesStudio/TFLClient'
+    runs-on: ubuntu-24.04
+    environment: release
+    timeout-minutes: 10
+    steps:
+      - name: Verify uploaded checksums and publish existing prerelease
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          id=485402876
+          tag=v0.16.0-rc.8
+          gh api "repos/$REPO/releases/$id" > release.json
+          jq -e --arg tag "$tag" '.draft == true and .prerelease == true and .tag_name == $tag and .name == ("TFL Client " + $tag) and (.assets | length == 18)' release.json
+          test "$(gh api "repos/$REPO/git/ref/tags/$tag" --jq '.object.sha')" = 53537bc39fc2f46219318ed252443939d5753c0d
+          gh api "repos/$REPO/actions/runs/49895999208/jobs?per_page=100" > jobs.json
+          jq -e 'any(.jobs[].steps[]; .name == "Upgrade a published AppImage with the native Tauri updater" and .conclusion == "success")' jobs.json
+          checksum_id="$(jq -er '.assets[] | select(.name == "default.SHA256SUMS" or .name == "SHA256SUMS") | .id' release.json)"
+          gh api -H 'Accept: application/octet-stream' "repos/$REPO/releases/assets/$checksum_id" > checksums.txt
+          python3 <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          release = json.loads(Path("release.json").read_text())
+          assets = {a["name"]: a["digest"] for a in release["assets"]}
+          checksum_name = next(n for n in assets if n in ("default.SHA256SUMS", "SHA256SUMS"))
+          data = Path("checksums.txt").read_bytes()
+          assert assets.pop(checksum_name) == "sha256:" + hashlib.sha256(data).hexdigest()
+          expected = {}
+          for line in data.decode().splitlines():
+              digest, name = line.split(maxsplit=1)
+              expected[name.lstrip("*")] = "sha256:" + digest
+          assert assets == expected, f"Checksum mismatch: {set(assets) ^ set(expected)}"
+          print(f"Verified {len(assets)} assets and checksum file")
+          PY
+          manifest_id="$(jq -er '.assets[] | select(.name == "latest.json") | .id' release.json)"
+          gh api -H 'Accept: application/octet-stream' "repos/$REPO/releases/assets/$manifest_id" > latest.json
+          jq -e --arg version "${tag#v}" '.version == $version and (.platforms | length >= 8)' latest.json
+          stable="$(gh api "repos/$REPO/releases/latest" --jq '.tag_name')"
+          gh api --method PATCH "repos/$REPO/releases/$id" -F draft=false -F prerelease=true -f make_latest=false >/dev/null
+          gh api "repos/$REPO/releases/$id" | jq -e --arg tag "$tag" '.draft == false and .prerelease == true and .tag_name == $tag'
+          test "$(gh api "repos/$REPO/releases/latest" --jq '.tag_name')" = "$stable"
+          echo "Published $tag with verified assets."
