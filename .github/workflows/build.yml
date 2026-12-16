@@ -562,7 +562,8 @@ jobs:
           grep -q 'librsvg2' "$RUNNER_TEMP/tfl-rpm-deps.txt"
           grep -q 'libxdo' "$RUNNER_TEMP/tfl-rpm-deps.txt"
           mkdir "$RUNNER_TEMP/tfl-rpm-root"
-          (cd "$RUNNER_TEMP/tfl-rpm-root" && rpm2cpio "${rpm[0]}" | cpio -idm --quiet)
+          rpm2cpio "${rpm[0]}" > "$RUNNER_TEMP/tfl-rpm.cpio"
+          (cd "$RUNNER_TEMP/tfl-rpm-root" && cpio -idm --quiet < "$RUNNER_TEMP/tfl-rpm.cpio")
           test -x "$RUNNER_TEMP/tfl-rpm-root/usr/bin/tflclient"
           test -x "$RUNNER_TEMP/tfl-rpm-root/usr/bin/tflclient-mcp"
           test -d "$RUNNER_TEMP/tfl-rpm-root/usr/lib/tflclient/mcp-licenses"

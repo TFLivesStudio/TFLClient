@@ -1,0 +1,45 @@
+name: Prepare v0.16.0-rc.7 tag
+
+# One-time handoff for the authorized RC. No automatic tag on other changes.
+on:
+  push:
+    branches: [feat/frontend-reimagined]
+    paths:
+      - '.github/workflows/prepare-016-rc7.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prepare-016-rc7
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    if: github.repository == 'TFLivesStudio/TFLClient' && github.ref == 'refs/heads/feat/frontend-reimagined'
+    runs-on: ubuntu-24.04
+    environment: release
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Verify RC metadata
+        run: node scripts/release-version.mjs --check --tag v0.16.0-rc.7
+      - name: Create only the authorized RC tag
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=v0.16.0-rc.7
+          current="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/feat/frontend-reimagined" --jq '.object.sha')"
+          test "$current" = "$GITHUB_SHA"
+          if existing="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq '.object.sha' 2>/dev/null)"; then
+            test "$existing" = "$GITHUB_SHA"
+            echo "Tag already points to the intended commit."
+          else
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --jq '.ref'
+          fi
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq '.object.sha')" = "$GITHUB_SHA"
+          echo "Created $tag for $GITHUB_SHA; Build TFL Client is triggered by the tag." >> "$GITHUB_STEP_SUMMARY"
