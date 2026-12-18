@@ -31,12 +31,21 @@ fn session_message(code: &str, english: bool) -> String {
             "Esta cuenta no tiene un perfil de Minecraft Java válido. Comprueba su licencia y renueva la sesión.",
             "This account has no valid Minecraft Java profile. Check its license and sign in again.",
         ),
-        "XBOX_LIVE_ERROR"
-        | "XBOX_XSTS_ERROR"
-        | "XBOX_PROFILE_REQUIRED"
-        | "XBOX_FAMILY_RESTRICTION" => (
+        "XBOX_PROFILE_REQUIRED" | "XBOX_FAMILY_RESTRICTION" => (
             "Xbox no pudo autorizar esta cuenta. Revisa su perfil y restricciones, y renueva la sesión en Ajustes → Cuentas.",
             "Xbox could not authorize this account. Review its profile and restrictions, then sign in again in Settings → Accounts.",
+        ),
+        "XBOX_LIVE_ERROR" | "XBOX_XSTS_ERROR" => (
+            "Xbox no pudo verificar esta cuenta ahora mismo. Reintenta en unos minutos; si sigue igual, renueva la sesión en Ajustes → Cuentas.",
+            "Xbox could not verify this account right now. Retry in a few minutes; if it persists, sign in again in Settings → Accounts.",
+        ),
+        "AUTH_RATE_LIMITED" => (
+            "Microsoft está limitando solicitudes por ahora. Espera un minuto y reintenta; tu sesión sigue guardada.",
+            "Microsoft is limiting requests for now. Wait a minute and retry; your session is still saved.",
+        ),
+        "MINECRAFT_SERVICES_ERROR" | "MINECRAFT_PROFILE_ERROR" => (
+            "Minecraft no pudo validar la sesión ahora mismo. Reintenta en unos minutos; tu sesión sigue guardada.",
+            "Minecraft could not validate the session right now. Retry in a few minutes; your session is still saved.",
         ),
         "LOCAL_STORAGE_ERROR" => (
             "No se pudieron guardar los datos de la sesión. Comprueba los permisos y el espacio disponible.",
@@ -53,9 +62,33 @@ fn session_message(code: &str, english: bool) -> String {
         pair.0.into()
     }
 }
+/// Renew only when the stored Minecraft token is close to expiry.
+const REFRESH_WINDOW_SECS: u64 = 300;
+/// One short retry before reporting a temporary failure.
+const REFRESH_RETRY_DELAY_SECS: u64 = 1;
+fn unix_now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(u64::MAX)
+}
+/// The Minecraft access token lasts hours. Reuse it while it is still valid
+/// instead of calling Microsoft on every launch.
+fn cached_token_fresh(user: &MinecraftUser, now: u64) -> bool {
+    !user.access_token.is_empty()
+        && user
+            .access_token_expires_at
+            .is_some_and(|expiry| expiry > now.saturating_add(REFRESH_WINDOW_SECS))
+}
+/// Network failures, rate limits and server outages are not session problems.
+fn is_transient(code: &str) -> bool {
+    matches!(
+        code,
+        "NETWORK_ERROR" | "AUTH_SERVICE_UNAVAILABLE" | "AUTH_RATE_LIMITED"
+    )
+}
 fn can_use_cached(user: &MinecraftUser, code: &str, now: u64) -> bool {
-    matches!(code, "NETWORK_ERROR" | "AUTH_SERVICE_UNAVAILABLE")
-        && user.cached_session_valid_at(now)
+    is_transient(code) && user.cached_session_valid_at(now)
 }
 /// A refresh must never silently swap which Minecraft account is signed in:
 /// if Microsoft's refresh grant returns a different profile UUID than the one
@@ -83,23 +116,39 @@ async fn fresh_session() -> Result<MinecraftUser, String> {
         if user.requires_reauthorization(&identity.client_id) {
             return Err("REAUTHENTICATION_REQUIRED".into());
         }
+        let now = unix_now();
+        if cached_token_fresh(&user, now) {
+            return Ok(user);
+        }
         let refresh = user
             .refresh_token
             .clone()
             .ok_or("REAUTHENTICATION_REQUIRED")?;
-        let result = tokio::task::spawn_blocking(move || {
-            MicrosoftAuth::new(identity.client_id).refresh_token(&refresh)
-        })
-        .await
-        .map_err(|_| "LOCAL_STORAGE_ERROR".to_string())?
-        .map_err(|e| crate::services::microsoft_login::safe_error(&e.to_string()));
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(u64::MAX);
+        let mut attempt = 0;
+        let result = loop {
+            let client_id = identity.client_id.clone();
+            let token = refresh.clone();
+            let result = tokio::task::spawn_blocking(move || {
+                MicrosoftAuth::new(client_id).refresh_token(&token)
+            })
+            .await
+            .map_err(|_| "LOCAL_STORAGE_ERROR".to_string())?
+            .map_err(|e| crate::services::microsoft_login::safe_error(&e.to_string()));
+            match result {
+                Err(code) if is_transient(&code) && attempt == 0 => {
+                    attempt += 1;
+                    tokio::time::sleep(std::time::Duration::from_secs(
+                        REFRESH_RETRY_DELAY_SECS,
+                    ))
+                    .await;
+                }
+                other => break other,
+            }
+        };
+        let checked_at = unix_now();
         let mut fresh = match result {
             Ok(user) => user,
-            Err(code) if can_use_cached(&user, &code, now) => {
+            Err(code) if can_use_cached(&user, &code, checked_at) => {
                 crate::core::emit(crate::core::AppEvent::AuthSessionNotice {
                     reason: "cached_valid_session".into(),
                 });
@@ -151,5 +200,32 @@ mod tests {
     fn refreshing_a_different_microsoft_account_is_rejected_not_swapped() {
         assert!(is_account_mismatch("uuid-a", "uuid-b"));
         assert!(!is_account_mismatch("uuid-a", "uuid-a"));
+    }
+
+    #[test]
+    fn valid_cached_token_is_reused_without_contacting_microsoft() {
+        let mut user =
+            MinecraftUser::premium("Fixture".into(), "id".into(), "fixture".into(), None);
+        assert!(!cached_token_fresh(&user, 1_000));
+        user.access_token_expires_at = Some(10_000);
+        assert!(cached_token_fresh(&user, 1_000));
+        assert!(cached_token_fresh(&user, 9_699));
+        assert!(!cached_token_fresh(&user, 9_700));
+        assert!(!cached_token_fresh(&user, 10_000));
+        user.access_token.clear();
+        assert!(!cached_token_fresh(&user, 1_000));
+    }
+
+    #[test]
+    fn temporary_service_failures_keep_a_valid_session_and_clear_message() {
+        let mut user =
+            MinecraftUser::premium("Fixture".into(), "id".into(), "fixture".into(), None);
+        user.access_token_expires_at = Some(2_000);
+        assert!(can_use_cached(&user, "AUTH_RATE_LIMITED", 1_000));
+        assert!(can_use_cached(&user, "AUTH_SERVICE_UNAVAILABLE", 1_000));
+        assert!(!can_use_cached(&user, "AUTH_RATE_LIMITED", 1_950));
+        assert!(!can_use_cached(&user, "MINECRAFT_SERVICES_ERROR", 1_000));
+        assert!(session_message("AUTH_RATE_LIMITED", false).contains("sesión sigue guardada"));
+        assert!(!session_message("MINECRAFT_SERVICES_ERROR", false).contains("Vuelve a iniciar sesión"));
     }
 }
