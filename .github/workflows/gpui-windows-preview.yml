@@ -48,6 +48,8 @@ jobs:
       - name: Build native portable executable
         working-directory: native
         run: cargo build --locked --release
+      - name: Bundle the same engine artwork as RC8
+        run: node scripts/fetch-engine-icons.mjs
       - name: Package
         working-directory: native
         shell: pwsh
@@ -59,6 +61,7 @@ jobs:
           Copy-Item '../static/scenes/lobby-dusk.png' $art
           Copy-Item 'assets/steve-front.png' $art
           Copy-Item 'assets/steve-head.png' $art
+          if (Test-Path '../static/engine-icons') { Copy-Item '../static/engine-icons' $art -Recurse }
           Copy-Item '../LICENSE' $out
           Copy-Item 'Cargo.lock' $out
           Copy-Item 'dependency-tree.txt' $out
@@ -66,7 +69,7 @@ jobs:
           @'
           TFL Client · GPUI Preview
           Experimental, port de la interfaz RC8; no reemplaza TFL Client RC8.
-          Los modelos de personaje y fondos animados aún usan un fotograma estático.
+          El personaje usa un modelo nativo 3D con giro en el estudio; las skins remotas, capas y animación ambiental aún están pendientes.
           Extrae el ZIP y ejecuta tflclient-gpui.exe.
           Windows x64 con Direct3D 11 y drivers actualizados.
           Perfil: %LOCALAPPDATA%\TFLClient-GPUI-Preview

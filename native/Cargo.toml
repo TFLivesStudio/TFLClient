@@ -11,6 +11,8 @@ resolver = "2"
 
 [dependencies]
 anyhow = "1"
+image = { version = "0.25", default-features = false, features = ["png"] }
+smallvec = "1"
 gpui = "=0.2.2"
 gpui-component = { version = "=0.4.2", default-features = false }
 aqua = { path = "../crates/aqua" }

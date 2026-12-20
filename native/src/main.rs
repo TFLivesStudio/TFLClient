@@ -5,6 +5,7 @@ mod backend;
 mod model;
 mod ui;
 mod visual;
+mod character;
 
 use gpui::{App, Application, Bounds, TitlebarOptions, WindowBounds, WindowOptions, px, size, prelude::*};
 use gpui_component::Root;
@@ -13,7 +14,7 @@ fn main() {
     Application::new().with_assets(visual::Assets).run(|cx: &mut App| {
         gpui_component::init(cx);
         let _ = cx.text_system().add_fonts(vec![std::borrow::Cow::Borrowed(include_bytes!("../../static/fonts/Monocraft.ttf"))]);
-        for font in [include_bytes!("../../static/fonts/inter-400.woff2").as_slice(), include_bytes!("../../static/fonts/inter-600.woff2").as_slice(), include_bytes!("../../static/fonts/inter-700.woff2").as_slice(), include_bytes!("../../static/fonts/nunito-600.woff2").as_slice(), include_bytes!("../../static/fonts/nunito-700.woff2").as_slice()] { let _ = cx.text_system().add_fonts(vec![std::borrow::Cow::Borrowed(font)]); }
+        for font in [include_bytes!("../assets/inter-400.ttf").as_slice(), include_bytes!("../assets/inter-600.ttf").as_slice(), include_bytes!("../assets/inter-700.ttf").as_slice(), include_bytes!("../assets/nunito-600.ttf").as_slice(), include_bytes!("../assets/nunito-700.ttf").as_slice()] { let _ = cx.text_system().add_fonts(vec![std::borrow::Cow::Borrowed(font)]); }
         cx.on_window_closed(|cx| {
             if cx.windows().is_empty() { cx.quit(); }
         }).detach();
