@@ -373,7 +373,8 @@ impl Launcher {
             .collect();
 
         let mut active_sec = div().flex().flex_col().gap_2();
-        let has_active = self.busy || self.running.is_some() || !running_servers.is_empty();
+        let has_active = self.busy || self.running.is_some()
+            || !self.modrinth_installs.is_empty() || !running_servers.is_empty();
         if !has_active {
             active_sec = active_sec.child(
                 p.surface(p.panel, false)
@@ -388,6 +389,13 @@ impl Launcher {
                     ))),
             );
         } else {
+            for (key, title) in &self.modrinth_installs {
+                active_sec = active_sec.child(
+                    p.surface(p.panel, false).p_3().flex().flex_col().gap_1()
+                        .child(div().font_weight(FontWeight::SEMIBOLD).child(title.clone()))
+                        .child(p.muted(format!("Modrinth · {} · {}", key.instance, key.kind.label()))),
+                );
+            }
             if self.busy || self.running.is_some() {
                 let mut card = p
                     .surface(p.panel, false)

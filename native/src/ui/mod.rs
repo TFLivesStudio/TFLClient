@@ -10,6 +10,7 @@ mod settings;
 mod studio;
 
 use crate::backend::{self, CatalogVersion, Command, CustomBackground, Event};
+use crate::modrinth::browser::{self, InstallKey};
 use crate::model::{ArchivedInstance, Instance, Loader, Preferences, Theme};
 use crate::servers::ServerEngine;
 use crate::theme::Palette;
@@ -245,6 +246,11 @@ pub struct Launcher {
     content_browse_online: bool,
     modrinth_hits: Vec<crate::modrinth::SearchHit>,
     modrinth_loading: bool,
+    modrinth_request: u64,
+    modrinth_clear_query: bool,
+    modrinth_installs: HashMap<InstallKey, String>,
+    modrinth_installed: HashMap<InstallKey, String>,
+    modrinth_icons: HashMap<String, Arc<RenderImage>>,
     worlds: Vec<crate::worlds::WorldItem>,
     backups: Vec<crate::worlds::BackupItem>,
     screenshots: Vec<crate::worlds::ScreenshotItem>,
@@ -549,6 +555,11 @@ impl Launcher {
             content_browse_online: false,
             modrinth_hits: Vec::new(),
             modrinth_loading: false,
+            modrinth_request: 0,
+            modrinth_clear_query: false,
+            modrinth_installs: HashMap::new(),
+            modrinth_installed: HashMap::new(),
+            modrinth_icons: HashMap::new(),
             worlds: Vec::new(),
             backups: Vec::new(),
             screenshots: Vec::new(),
@@ -813,23 +824,73 @@ impl Launcher {
                 items,
             } => {
                 if self.selected.as_deref() == Some(instance.as_str()) && self.content_kind == kind {
+                    self.modrinth_installed.retain(|key, filename| {
+                        key.kind != kind || key.instance != instance || items.iter().any(|item| {
+                            item.name.trim_end_matches(".disabled") == filename.trim_end_matches(".disabled")
+                        })
+                    });
                     self.content_items = items;
                 }
                 self.busy = false;
                 self.error = false;
                 self.status = "Contenido actualizado".into();
             }
-            Event::ModrinthResults {
-                instance,
-                kind,
-                hits,
-            } => {
+            Event::ModrinthResults { instance, kind, request, result } => {
+                if !self.content_browse_online || self.modrinth_request != request
+                    || self.selected.as_ref() != Some(&instance) || self.content_kind != kind
+                {
+                    return;
+                }
                 self.modrinth_loading = false;
-                if self.selected.as_deref() == Some(instance.as_str()) && self.content_kind == kind {
-                    self.modrinth_hits = hits;
+                match result {
+                    Ok((hits, installed)) => {
+                        match installed {
+                            Ok(files) => {
+                                for (project_id, file) in files {
+                                    let key = InstallKey { instance: instance.clone(), kind, project_id };
+                                    self.modrinth_installed.insert(key, file);
+                                }
+                            }
+                            Err(e) => self.push_notice(NoticeKind::Error, "Modrinth",
+                                format!("No se pudieron identificar todos los archivos instalados. {e}")),
+                        }
+                        self.request_icons(browser::icon_urls(&hits));
+                        self.modrinth_hits = hits;
+                    }
+                    Err(e) => self.push_notice(NoticeKind::Error, "Modrinth", e),
                 }
             }
+            Event::ModrinthInstalled { key, result } => {
+                let title = self.modrinth_installs.remove(&key).unwrap_or_else(|| key.project_id.clone());
+                match result {
+                    Ok(item) => {
+                        self.push_notice(NoticeKind::Success, "Modrinth",
+                            format!("{title} instalado en {} · {}", key.instance, key.kind.label()));
+                        if self.selected.as_ref() == Some(&key.instance) && self.content_kind == key.kind {
+                            self.content_items.retain(|old| old.name != item.name);
+                            self.content_items.push(item.clone());
+                            self.content_items.sort_by_key(|it| it.name.to_ascii_lowercase());
+                        }
+                        self.modrinth_installed.insert(key, item.name);
+                    }
+                    Err(e) => self.push_notice(NoticeKind::Error, title, format!("{} · {e}", key.instance)),
+                }
+            }
+            Event::ModrinthIcon { url, pixels } => {
+                let visible = |url: &String| self.modrinth_hits.iter().chain(&self.modpack_hits)
+                    .any(|h| h.icon_url.as_ref() == Some(url));
+                if self.modrinth_icons.contains_key(&url) || !visible(&url) { return; }
+                if self.modrinth_icons.len() >= 80
+                    && let Some(old) = self.modrinth_icons.keys().find(|u| !visible(u)).cloned()
+                    && let Some(texture) = self.modrinth_icons.remove(&old)
+                {
+                    self.pending_drop_images.push(texture);
+                }
+                self.modrinth_icons.insert(url,
+                    Arc::new(RenderImage::new(smallvec::smallvec![image::Frame::new(pixels)])));
+            }
             Event::ModrinthModpacks(hits) => {
+                self.request_icons(browser::icon_urls(&hits));
                 self.modpack_hits = hits;
             }
             Event::Worlds { instance, items } => {
@@ -1011,7 +1072,6 @@ impl Launcher {
                 self.auth_pending = false;
             }
             Event::Error(s) => {
-                self.modrinth_loading = false;
                 self.selection_loading = false;
                 self.preparing_game = false;
                 self.cancel_requested = false;
@@ -1097,8 +1157,41 @@ impl Launcher {
         }
     }
 
+    fn request_icons(&mut self, urls: std::collections::HashSet<String>) {
+        let missing: Vec<_> = urls.into_iter()
+            .filter(|url| !self.modrinth_icons.contains_key(url)).collect();
+        if !missing.is_empty() {
+            let _ = self.tx.try_send(Command::ModrinthIcons(missing));
+        }
+    }
+
+    fn project_icon(&self, hit: &crate::modrinth::SearchHit, p: Palette) -> AnyElement {
+        if let Some(tex) = hit.icon_url.as_ref().and_then(|url| self.modrinth_icons.get(url)) {
+            gpui::img(tex.clone()).size(px(40.)).flex_shrink_0()
+                .object_fit(gpui::ObjectFit::Contain).into_any_element()
+        } else {
+            div().size(px(40.)).flex_shrink_0().flex().items_center().justify_center()
+                .child(icon("puzzle", 24., p.accent)).into_any_element()
+        }
+    }
+
     pub(super) fn send(&mut self, command: Command, starts_busy: bool) {
         if self.visual_fixture {
+            return;
+        }
+        let changing = match &command {
+            Command::UpdateInstance { name, .. } | Command::ArchiveInstance(name)
+            | Command::DuplicateInstance(name) | Command::Launch(name)
+            | Command::RepairSelection(name) => Some(name),
+            Command::InstallSelectionTarget { instance_name, .. } => Some(instance_name),
+            _ => None,
+        };
+        if let Some(name) = changing
+            && self.modrinth_installs.keys().any(|key| key.instance.eq_ignore_ascii_case(name))
+        {
+            self.activity_drawer_open = true;
+            self.push_notice(NoticeKind::Info, "Modrinth",
+                format!("Espera a que terminen las descargas de {name} antes de continuar."));
             return;
         }
         if self.tx.try_send(command).is_err() {
@@ -1306,7 +1399,7 @@ impl Launcher {
         self.edit_memory = self.selected_instance().and_then(|i| i.max_memory);
         self.confirm_archive = false;
         self.detail_tab = DetailTab::Overview;
-        self.content_browse_online = false;
+        self.reset_explorer();
         self.choose(Page::Manage);
     }
 
@@ -1342,7 +1435,7 @@ impl Launcher {
     }
 
     pub fn can_close(&mut self, cx: &mut Context<Self>) -> bool {
-        if !self.busy {
+        if !self.busy && self.modrinth_installs.is_empty() {
             return true;
         }
         if self.auth_pending {
@@ -1386,6 +1479,10 @@ impl gpui::Render for Launcher {
         if let Some(content) = self.server_props_pending.take() {
             self.server_props_input
                 .update(cx, |inp, cx| inp.set_value(content, window, cx));
+        }
+        if self.modrinth_clear_query {
+            self.modrinth_clear_query = false;
+            self.modrinth_query.update(cx, |inp, cx| inp.set_value("", window, cx));
         }
         if self.server_cmd_clear {
             self.server_cmd_clear = false;
@@ -1580,6 +1677,7 @@ impl gpui::Render for Launcher {
             }));
 
         let active_tasks = usize::from(self.busy || self.running.is_some())
+            + self.modrinth_installs.len()
             + self.server_status.values().filter(|st| st.0).count();
         let notice_icon = if active_tasks > 0 { "download" } else { "bell" };
         let notice_badge = if active_tasks > 0 {

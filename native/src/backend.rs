@@ -1,4 +1,5 @@
 //! Native application boundary: GPUI never performs network or disk I/O in render().
+use crate::modrinth::browser::{self, InstallKey};
 use crate::model::{self, ArchivedInstance, Instance, Loader, Preferences, Store};
 use aqua::{
     DownloadManager, DownloadProgress, FabricBatch, ForgeBatch, JreBatch, JreProviderChain,
@@ -66,12 +67,10 @@ pub enum Command {
         instance: String,
         kind: crate::content::Kind,
         query: String,
+        request: u64,
     },
-    InstallModrinth {
-        instance: String,
-        kind: crate::content::Kind,
-        project_id: String,
-    },
+    InstallModrinth(InstallKey),
+    ModrinthIcons(Vec<String>),
     ListWorlds(String),
     BackupWorld(String, String),
     ListBackups(String),
@@ -178,7 +177,16 @@ pub enum Event {
     ModrinthResults {
         instance: String,
         kind: crate::content::Kind,
-        hits: Vec<crate::modrinth::SearchHit>,
+        request: u64,
+        result: Result<(Vec<crate::modrinth::SearchHit>, Result<browser::Installed>)>,
+    },
+    ModrinthInstalled {
+        key: InstallKey,
+        result: Result<crate::content::Item>,
+    },
+    ModrinthIcon {
+        url: String,
+        pixels: RgbaImage,
     },
     ModrinthModpacks(Vec<crate::modrinth::SearchHit>),
     Worlds {
@@ -297,6 +305,10 @@ async fn run(rx: &Receiver<Command>, tx: &Sender<Event>, cancel: &AtomicBool) ->
         let _ = tx.try_send(Event::Backgrounds(bgs));
     }
     let _ = tx.try_send(Event::AddonsCatalog(crate::addons::list_addons(&store)));
+    let catalog = browser::Catalog::default();
+    let downloads = Arc::new(tokio::sync::Semaphore::new(3));
+    let icons = Arc::new(tokio::sync::Semaphore::new(6));
+    let mut search_task: Option<tokio::task::JoinHandle<()>> = None;
     while let Ok(cmd) = rx.recv().await {
         // Keep command-local errors (including early returns and ?) from
         // terminating the command receiver and abandoning subsequent requests.
@@ -467,43 +479,57 @@ async fn run(rx: &Receiver<Command>, tx: &Sender<Event>, cancel: &AtomicBool) ->
             Command::OpenContentFolder(name, kind) => {
                 crate::content::folder(&store, &name, kind).and_then(open_folder)
             }
-            Command::SearchModrinth {
-                instance,
-                kind,
-                query,
-            } => {
-                let inst = store.get(&instance)?;
-                match crate::modrinth::search(&query, &inst.mc_version, inst.loader, kind).await {
-                    Ok(hits) => {
-                        let _ = tx
-                            .send(Event::ModrinthResults {
-                                instance,
-                                kind,
-                                hits,
-                            })
-                            .await;
-                        Ok(())
-                    }
-                    Err(e) => Err(e),
-                }
+            Command::SearchModrinth { instance, kind, query, request } => {
+                if let Some(old) = search_task.take() { old.abort(); }
+                let tx = tx.clone();
+                let store = store.clone();
+                let catalog = catalog.clone();
+                search_task = Some(tokio::spawn(async move {
+                    let result = async {
+                        let inst = store.get(&instance)?;
+                        let (hits, installed) = tokio::join!(
+                            crate::modrinth::search(&query, &inst.mc_version, inst.loader, kind),
+                            catalog.installed(store, instance.clone(), kind),
+                        );
+                        Ok((hits?, installed))
+                    }.await;
+                    let _ = tx.send(Event::ModrinthResults { instance, kind, request, result }).await;
+                }));
+                Ok(())
             }
-            Command::InstallModrinth {
-                instance,
-                kind,
-                project_id,
-            } => {
-                let _ = tx
-                    .send(Event::Busy("Descargando desde Modrinth…".into()))
-                    .await;
-                match crate::modrinth::install_project(&store, &instance, kind, &project_id).await {
-                    Ok(summary) => {
-                        let _ = tx
-                            .send(Event::Idle(format!("Instalado: {summary}")))
-                            .await;
-                        content_list(&store, tx, instance, kind).await
+            Command::ModrinthIcons(urls) => {
+                if let Ok(http) = crate::modrinth::client() {
+                    for url in urls {
+                        let permits = icons.clone();
+                        let tx = tx.clone();
+                        let http = http.clone();
+                        tokio::spawn(async move {
+                            let Ok(_permit) = permits.acquire_owned().await else { return };
+                            if let Some(pixels) = browser::fetch_icon(&http, &url).await {
+                                let _ = tx.send(Event::ModrinthIcon { url, pixels }).await;
+                            }
+                        });
                     }
-                    Err(e) => Err(e),
                 }
+                Ok(())
+            }
+            Command::InstallModrinth(key) => {
+                let permits = downloads.clone();
+                let store = store.clone();
+                let tx = tx.clone();
+                tokio::spawn(async move {
+                    let result = async {
+                        let _permit = permits.acquire_owned().await.map_err(err)?;
+                        let name = crate::modrinth::install_project(
+                            &store, &key.instance, key.kind, &key.project_id,
+                        ).await?;
+                        let path = crate::content::folder(&store, &key.instance, key.kind)?.join(&name);
+                        let bytes = crate::content::safe_file(&path)?.len();
+                        Ok(crate::content::Item { name, bytes, enabled: true })
+                    }.await;
+                    let _ = tx.send(Event::ModrinthInstalled { key, result }).await;
+                });
+                Ok(())
             }
             Command::ListWorlds(instance) => {
                 let items = crate::worlds::list_worlds(&store, &instance)?;

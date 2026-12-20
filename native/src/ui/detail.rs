@@ -4,7 +4,8 @@
 //! - Non-clipping Overview cards + real session heatmap
 //! - Mods/Resource Packs/Shaders with `Instalados | Explorar Modrinth` toggle + switch
 //! - Real Worlds (+ ZIP backup), Backups, Screenshots grid, Logs viewer, Management (Duplicate/Rename/RAM/Archive)
-use super::{DetailTab, Launcher, Page};
+use super::{DetailTab, Launcher, NoticeKind, Page};
+use crate::modrinth::browser::InstallKey;
 use crate::backend::Command;
 use crate::content::Kind;
 use crate::model::{Instance, Loader, format_date};
@@ -14,6 +15,44 @@ use gpui::{AnyElement, Context, FontWeight, SharedString, StyledImage, div, px, 
 use gpui_component::input::Input;
 
 impl Launcher {
+    pub(super) fn reset_explorer(&mut self) {
+        self.content_browse_online = false;
+        self.modrinth_loading = false;
+        self.modrinth_request = self.modrinth_request.wrapping_add(1);
+        self.modrinth_hits.clear();
+        self.modrinth_clear_query = true;
+    }
+
+    fn search_modrinth(&mut self, cx: &Context<Self>) {
+        if self.busy || self.visual_fixture { return; }
+        let Some(instance) = self.selected.clone() else { return };
+        let query = self.modrinth_query.read(cx).value().to_string();
+        self.modrinth_request = self.modrinth_request.wrapping_add(1);
+        let command = Command::SearchModrinth {
+            instance, kind: self.content_kind, query, request: self.modrinth_request,
+        };
+        self.modrinth_loading = self.tx.try_send(command).is_ok();
+        if self.modrinth_loading {
+            self.content_browse_online = true;
+            self.modrinth_hits.clear();
+        } else {
+            self.push_notice(NoticeKind::Error, "Modrinth", "No se pudo iniciar la búsqueda.");
+        }
+    }
+
+    fn start_download(&mut self, key: InstallKey, title: String) {
+        if self.busy || self.visual_fixture || self.modrinth_installs.contains_key(&key)
+            || self.modrinth_installed.contains_key(&key)
+        {
+            return;
+        }
+        if self.tx.try_send(Command::InstallModrinth(key.clone())).is_ok() {
+            self.modrinth_installs.insert(key, title);
+        } else {
+            self.push_notice(NoticeKind::Error, title, "No se pudo iniciar la descarga.");
+        }
+    }
+
     pub(super) fn load_content(&mut self) {
         self.content_items.clear();
         self.content_archive = None;
@@ -23,6 +62,9 @@ impl Launcher {
     }
 
     pub(super) fn open_detail_tab(&mut self, tab: DetailTab) {
+        if self.detail_tab != tab {
+            self.reset_explorer();
+        }
         self.detail_tab = tab;
         self.page = match tab {
             DetailTab::Mods => {
@@ -616,9 +658,9 @@ impl Launcher {
                 "content-mode-local",
                 "Instalados",
                 !self.content_browse_online,
-                true,
+                !self.busy,
                 |s, _| {
-                    s.content_browse_online = false;
+                    s.reset_explorer();
                     s.load_content();
                 },
             ))
@@ -627,24 +669,8 @@ impl Launcher {
                 "content-mode-online",
                 "Explorar Modrinth",
                 self.content_browse_online,
-                true,
-                |s, cx| {
-                    s.content_browse_online = true;
-                    if s.modrinth_hits.is_empty()
-                        && let Some(n) = s.selected.clone()
-                    {
-                        let q = s.modrinth_query.read(cx).value().to_string();
-                        s.modrinth_loading = true;
-                        s.send(
-                            Command::SearchModrinth {
-                                instance: n,
-                                kind: s.content_kind,
-                                query: q,
-                            },
-                            false,
-                        );
-                    }
-                },
+                !self.busy && !self.modrinth_loading,
+                |s, cx| s.search_modrinth(cx),
             ));
 
         if self.content_browse_online {
@@ -675,21 +701,8 @@ impl Launcher {
                     "modrinth-search-go",
                     "Buscar",
                     true,
-                    !self.modrinth_loading,
-                    |s, cx| {
-                        if let Some(n) = s.selected.clone() {
-                            let q = s.modrinth_query.read(cx).value().to_string();
-                            s.modrinth_loading = true;
-                            s.send(
-                                Command::SearchModrinth {
-                                    instance: n,
-                                    kind: s.content_kind,
-                                    query: q,
-                                },
-                                false,
-                            );
-                        }
-                    },
+                    !self.busy && !self.modrinth_loading,
+                    |s, cx| s.search_modrinth(cx),
                 ));
 
             let mut results = div().flex().flex_col().gap_2();
@@ -704,15 +717,28 @@ impl Launcher {
                 ))));
             } else {
                 for hit in &self.modrinth_hits {
-                    let pid = hit.project_id.clone();
-                    let inst_name = instance.name.clone();
+                    let key = InstallKey {
+                        instance: instance.name.clone(),
+                        kind: self.content_kind,
+                        project_id: hit.project_id.clone(),
+                    };
+                    let title = hit.title.clone();
+                    let installed = self.modrinth_installed.contains_key(&key);
+                    let pending = self.modrinth_installs.contains_key(&key);
+                    let label = if installed {
+                        self.t("Instalado", "Installed")
+                    } else if pending {
+                        self.t("Descargando…", "Downloading…")
+                    } else {
+                        self.t("Instalar", "Install")
+                    };
                     results = results.child(
                         p.surface(p.library_card, false)
                             .p_3()
                             .flex()
                             .items_center()
                             .gap_3()
-                            .child(icon("puzzle", 24., p.accent))
+                            .child(self.project_icon(hit, p))
                             .child(
                                 div()
                                     .flex_1()
@@ -743,19 +769,10 @@ impl Launcher {
                             .child(self.button(
                                 cx,
                                 format!("mr-install-{}", hit.slug),
-                                "Instalar",
-                                true,
-                                !self.busy,
-                                move |s, _| {
-                                    s.send(
-                                        Command::InstallModrinth {
-                                            instance: inst_name.clone(),
-                                            kind: s.content_kind,
-                                            project_id: pid.clone(),
-                                        },
-                                        true,
-                                    );
-                                },
+                                label,
+                                !installed && !pending,
+                                !self.busy && !installed && !pending,
+                                move |s, _| s.start_download(key.clone(), title.clone()),
                             )),
                     );
                 }
@@ -765,7 +782,10 @@ impl Launcher {
                 .flex_col()
                 .gap_3()
                 .child(search_bar)
-                .child(p.muted("Descargas verificadas por SHA-512 desde cdn.modrinth.com."))
+                .child(p.muted(format!(
+                    "{} · Minecraft {} · Descargas verificadas por SHA-512",
+                    self.content_kind.label(), instance.mc_version,
+                )))
                 .child(results)
                 .into_any_element();
         }

@@ -1461,6 +1461,7 @@ impl Launcher {
                         .items_center()
                         .justify_between()
                         .gap_3()
+                        .child(self.project_icon(hit, p))
                         .child(
                             div()
                                 .flex_1()
