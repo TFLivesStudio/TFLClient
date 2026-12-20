@@ -207,12 +207,13 @@ impl Launcher {
             .border_1()
             .border_t_0()
             .border_color(rgb(if p.pixel { p.frame.edge } else { p.border }))
-            .px(px(10.))
+            .px(px(8.))
             .py(px(6.))
             .flex()
             .flex_wrap()
             .items_center()
-            .gap(px(2.))
+            .justify_between()
+            .gap(px(4.))
             .flex_shrink_0();
 
         for (tab, glyph, label, enabled) in tab_defs {
@@ -230,20 +231,19 @@ impl Launcher {
                 div().rounded(px(4.))
             }
             .id(SharedString::from(format!("dtab-{label}")))
-            .flex_1()
-            .min_w(px(66.))
+            .flex_shrink_0()
             .h(px(29.))
             .px(px(6.))
             .flex()
             .items_center()
             .justify_center()
-            .gap(px(5.))
-            .text_size(px(11.5))
+            .gap(px(4.))
+            .text_size(px(11.))
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(rgb(fg))
             .opacity(if enabled { 1. } else { 0.45 })
             .whitespace_nowrap()
-            .child(icon(glyph, 13., fg))
+            .child(icon(glyph, 12.5, fg))
             .child(label);
 
             let btn = if enabled {

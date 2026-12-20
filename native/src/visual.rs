@@ -388,56 +388,30 @@ pub fn dashed_circle(_side: f32, color: u32) -> AnyElement {
     .into_any_element()
 }
 
-/// Subtle vertical/radial gradient backdrop for Studio character stage.
+/// Smooth radial vignette halo for Studio character stage (no horizontal bands).
 pub fn studio_stage_glow(light: bool) -> AnyElement {
     canvas(
         |_, _, _| (),
         move |bounds, _, window, _| {
             let w = f32::from(bounds.size.width);
             let h = f32::from(bounds.size.height);
-            let bands = 10usize;
-            for i in 0..bands {
-                let t = i as f32 / bands as f32;
-                let bh = h / bands as f32 + 1.0;
-                let alpha = if light {
-                    ((1.0 - t) * 14.0) as u32
-                } else {
-                    ((1.0 - t) * 34.0) as u32
-                };
-                let color = if light {
-                    rgba((0x203556 << 8) | alpha)
-                } else {
-                    rgba((0x070a12 << 8) | alpha)
-                };
-                window.paint_quad(fill(
-                    Bounds {
-                        origin: bounds.origin + point(px(0.), px(i as f32 * (h / bands as f32))),
-                        size: size(px(w), px(bh)),
-                    },
-                    color,
-                ));
-            }
-            // Soft centered halo behind the character.
-            let rings = 6usize;
+            let rings = 24usize;
             for i in (0..rings).rev() {
-                let frac = (i as f32 + 1.0) / rings as f32;
-                let rw = w * 0.72 * frac;
-                let rh = h * 0.78 * frac;
-                let alpha = if light {
-                    ((1.0 - frac * 0.75) * 10.0) as u32
-                } else {
-                    ((1.0 - frac * 0.72) * 14.0) as u32
-                };
+                let t = (i as f32 + 1.0) / rings as f32;
+                let frac = t.powf(0.85);
+                let rw = w * 0.92 * frac;
+                let rh = h * 0.92 * frac;
+                let alpha = 2u32;
                 let color = if light {
                     rgba((0x3b6cb5 << 8) | alpha)
                 } else {
-                    rgba((0x6b88b8 << 8) | alpha)
+                    rgba((0x7c97c4 << 8) | alpha)
                 };
                 window.paint_quad(
                     fill(
                         Bounds {
                             origin: bounds.origin
-                                + point(px((w - rw) * 0.5), px((h - rh) * 0.52)),
+                                + point(px((w - rw) * 0.5), px((h - rh) * 0.48)),
                             size: size(px(rw), px(rh)),
                         },
                         color,

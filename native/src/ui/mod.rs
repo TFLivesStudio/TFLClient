@@ -161,6 +161,8 @@ pub struct Launcher {
     cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
     preparing_game: bool,
     cancel_requested: bool,
+    pending_drop_images: Vec<std::sync::Arc<gpui::RenderImage>>,
+    focus_handle: gpui::FocusHandle,
 }
 
 impl Launcher {
@@ -376,6 +378,8 @@ impl Launcher {
             hardware: None,
             hardware_loaded: false,
             dusk_image: None,
+            pending_drop_images: Vec::new(),
+            focus_handle: cx.focus_handle(),
         };
         if let Ok(mode) = std::env::var("TFL_GPUI_VISUAL_FIXTURE") {
             view.setup_fixture(&mode);
@@ -508,11 +512,15 @@ impl Launcher {
                 }
             }
             Event::Cosmetics { skin, cape, slim } => {
-                self.character.set_remote_profile(skin, cape, slim);
+                if let Some(old) = self.character.set_remote_profile(skin, cape, slim) {
+                    self.pending_drop_images.extend(old);
+                }
             }
             Event::LocalSkin { name, skin } => {
                 self.local_skin_name = Some(name.clone());
-                self.character.set_custom_skin(skin);
+                if let Some(old) = self.character.set_custom_skin(skin) {
+                    self.pending_drop_images.extend(old);
+                }
                 self.status = format!("Skin cargada en vista previa: {name}");
             }
             Event::AuthAccount(name) => {
@@ -939,6 +947,9 @@ impl gpui::Render for Launcher {
         if let Some(old) = self.eldervale.take_old() {
             let _ = window.drop_image(old);
         }
+        for texture in self.pending_drop_images.drain(..) {
+            let _ = window.drop_image(texture);
+        }
 
         let size = window.viewport_size();
         let width = f32::from(size.width);
@@ -1163,7 +1174,7 @@ impl gpui::Render for Launcher {
             .flex()
             .flex_col()
             .overflow_hidden()
-            .child(div().flex_1().min_h_0().min_w_0().child(page));
+            .child(div().flex_1().min_h_0().min_w_0().flex().flex_col().child(page));
 
         if self.busy || self.error {
             let mut status = div()
@@ -1232,6 +1243,8 @@ impl gpui::Render for Launcher {
         }
 
         let mut root = div()
+            .id("launcher-root")
+            .track_focus(&self.focus_handle)
             .relative()
             .size_full()
             .flex()
@@ -1240,6 +1253,35 @@ impl gpui::Render for Launcher {
             .text_color(rgb(p.text))
             .font_family("Inter")
             .text_size(px(13.))
+            .on_key_down(cx.listener(|s, ev: &gpui::KeyDownEvent, _, cx| {
+                let key = ev.keystroke.key.as_str();
+                if key == "k" && ev.keystroke.modifiers.control {
+                    s.command_palette_open = !s.command_palette_open;
+                    s.account_menu_open = false;
+                    cx.notify();
+                } else if key == "escape" {
+                    let mut changed = false;
+                    if s.command_palette_open {
+                        s.command_palette_open = false;
+                        changed = true;
+                    }
+                    if s.account_menu_open {
+                        s.account_menu_open = false;
+                        changed = true;
+                    }
+                    if s.picker {
+                        s.picker = false;
+                        changed = true;
+                    }
+                    if s.page == Page::Create {
+                        s.choose(Page::Library);
+                        changed = true;
+                    }
+                    if changed {
+                        cx.notify();
+                    }
+                }
+            }))
             .child(titlebar)
             .child(div().flex_1().min_h_0().flex().child(rail).child(content));
 

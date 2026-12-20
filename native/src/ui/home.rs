@@ -64,9 +64,9 @@ impl Launcher {
         let quick_reserve = if self.prefs.home_quick { 74. } else { 22. };
         let play_h = (height * 0.095).clamp(56., 74.);
         let name_size = (width * 0.036).clamp(26., 48.);
-        let name_block_h = name_size * 1.18 + 8.;
-        let avail_for_stage = (height - top_bar_h - 16. - quick_reserve - play_h - 32. - name_block_h).max(120.);
-        let char_h = (avail_for_stage * 0.98).clamp(130., 460.);
+        let name_block_h = name_size * 1.15 + 4.;
+        let avail_for_stage = (height - top_bar_h - 16. - quick_reserve - play_h - 24. - name_block_h).max(120.);
+        let char_h = (avail_for_stage * 1.04).clamp(130., 460.);
         let char_w = char_h * (crate::character::CHAR_W as f32 / crate::character::CHAR_H as f32);
 
         // Split Play + Picker bar matching RC8 pixel/modern geometry.
@@ -230,8 +230,8 @@ impl Launcher {
         // Nametag strictly separated above the character head.
         let nametag = div()
             .flex_shrink_0()
-            .pt(px((height * 0.035).clamp(16., 34.)))
-            .pb(px(8.))
+            .pt(px((height * 0.025).clamp(12., 28.)))
+            .pb(px(2.))
             .flex()
             .justify_center()
             .child(
@@ -275,7 +275,16 @@ impl Launcher {
                     "mc.hycraft.us".into(),
                 ]
             };
-            let max_show = if hero_w < 680. { 2 } else if hero_w < 820. { 3 } else { 4 };
+            let max_show = if hero_w < 520. { 2 } else if hero_w < 600. { 3 } else { 4 };
+            let compact_addr = hero_w < 780.;
+            let truncate_addr = |addr: &str| -> String {
+                if !compact_addr || addr.chars().count() <= 11 {
+                    addr.to_owned()
+                } else {
+                    let prefix: String = addr.chars().take(10).collect();
+                    format!("{prefix}…")
+                }
+            };
             let mut row = visual::surface(
                 p.pixel,
                 p.quick_bg,
@@ -290,22 +299,24 @@ impl Launcher {
             .flex()
             .items_center()
             .justify_center()
-            .gap(px(if p.pixel { 10. } else { 8. }))
+            .gap(px(if p.pixel { 10. } else { 6. }))
             .h(px(42.))
-            .px(px(12.))
-            .max_w(px(hero_w - 24.));
+            .px(px(10.))
+            .max_w(px(hero_w - 20.));
 
             row = row.child(
                 div()
                     .font_family(if p.pixel { "Monocraft" } else { "Inter" })
-                    .text_size(px(if p.pixel { 10.5 } else { 10. }))
+                    .text_size(px(if p.pixel { 10. } else { 9.5 }))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(rgb(p.accent))
                     .whitespace_nowrap()
+                    .flex_shrink_0()
                     .child("ACCESO RÁPIDO"),
             );
 
             for (idx, addr) in addresses.into_iter().take(max_show).enumerate() {
+                let display = truncate_addr(&addr);
                 let chip = if p.pixel {
                     div()
                         .id(gpui::SharedString::from(format!("quick-{idx}")))
@@ -315,13 +326,13 @@ impl Launcher {
                         .px_1()
                         .cursor_pointer()
                         .hover(|s| s.opacity(0.82))
-                        .child(icon("globe", 13., 0x9da7ba))
+                        .child(icon("globe", 12., 0x9da7ba))
                         .child(
                             div()
-                                .text_size(px(11.))
+                                .text_size(px(10.5))
                                 .text_color(rgb(0xc6cbd6))
                                 .whitespace_nowrap()
-                                .child(addr),
+                                .child(display),
                         )
                         .on_click(cx.listener(|s, _, _, cx| {
                             s.choose(Page::Servers);
@@ -335,20 +346,20 @@ impl Launcher {
                         .items_center()
                         .gap_1()
                         .h(px(26.))
-                        .px(px(10.))
+                        .px(px(8.))
                         .rounded(px(4.))
                         .bg(rgb(p.quick_pill_bg))
                         .border_1()
                         .border_color(rgb(p.quick_pill_border))
                         .cursor_pointer()
                         .hover(|s| s.bg(rgb(0x26354d)))
-                        .child(icon("globe", 12., 0x9de6da))
+                        .child(icon("globe", 11.5, 0x9de6da))
                         .child(
                             div()
-                                .text_size(px(11.))
+                                .text_size(px(10.5))
                                 .text_color(rgb(0xe5eaf4))
                                 .whitespace_nowrap()
-                                .child(addr),
+                                .child(display),
                         )
                         .on_click(cx.listener(|s, _, _, cx| {
                             s.choose(Page::Servers);
@@ -411,13 +422,14 @@ impl Launcher {
                             .min_h(px(120.))
                             .w_full()
                             .flex()
-                            .items_center()
+                            .items_end()
                             .justify_center()
                             .overflow_hidden()
                             .child(
                                 gpui::img(self.character.image.clone())
                                     .h(px(char_h))
                                     .w(px(char_w))
+                                    .mb(px(-10.))
                                     .object_fit(gpui::ObjectFit::Contain),
                             ),
                     )
@@ -625,7 +637,7 @@ impl Launcher {
             }
 
             if self.prefs.home_system {
-                let mut specs = div().p_3().flex().flex_col().gap(px(8.));
+                let mut specs = div().w_full().p_3().flex().flex_col().gap(px(8.));
                 let data = if self.visual_fixture {
                     vec![
                         ("cpu", "CPU", "Synthetic test CPU".to_owned()),
@@ -686,10 +698,11 @@ impl Launcher {
                 for (glyph, label, value) in data {
                     specs = specs.child(
                         div()
+                            .w_full()
                             .flex()
                             .items_center()
                             .gap_2()
-                            .min_w_0()
+                            .flex_shrink_0()
                             .child(icon(glyph, 14., p.muted))
                             .child(
                                 div()
@@ -697,15 +710,22 @@ impl Launcher {
                                     .min_w_0()
                                     .flex()
                                     .flex_col()
+                                    .gap(px(1.))
                                     .child(
                                         div()
+                                            .w_full()
                                             .text_size(px(10.5))
+                                            .line_height(px(14.))
                                             .text_color(rgb(p.muted))
+                                            .whitespace_nowrap()
+                                            .overflow_hidden()
                                             .child(label),
                                     )
                                     .child(
                                         div()
+                                            .w_full()
                                             .text_size(px(11.5))
+                                            .line_height(px(15.))
                                             .text_color(rgb(p.text))
                                             .overflow_hidden()
                                             .whitespace_nowrap()
@@ -715,7 +735,9 @@ impl Launcher {
                     );
                 }
                 feed = feed.child(
-                    Self::feed_panel(p, "Información del equipo", "cpu", None).child(specs),
+                    Self::feed_panel(p, "Información del equipo", "cpu", None)
+                        .flex_shrink_0()
+                        .child(specs),
                 );
             }
 

@@ -425,8 +425,8 @@ impl Launcher {
                                 .w_full(),
                         )
                         .child(
-                            visual::surface(pixel, p.accent, preview_frame, pixel, 4.)
-                                .h(px(9.))
+                            visual::surface(pixel, p.accent, preview_frame, false, 4.)
+                                .h(px(11.))
                                 .w(gpui::relative(0.45)),
                         ),
                 );
