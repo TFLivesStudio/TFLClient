@@ -1,0 +1,67 @@
+# TFL Client — GPUI Native Preview
+
+Rama experimental: `feat/gpui-native`. Base: `feat/frontend-reimagined`, commit
+`1c9b1fc196a0415162d0fdc039921c65873b1897`, que culmina la publicación de 0.16.0-rc.8.
+No se modifica main, el updater firmado ni los recursos de la versión publicada.
+
+## Qué se implementa
+
+- Ejecutable propio en `native/`, con GPUI 0.2.2 y GPUI Component 0.4.2 para campos de entrada;
+  sin activar su WebView opcional. Workspace independiente.
+- Ventana nativa, navegación, inicio, biblioteca, creación de instancias, ajustes, cuenta local,
+  actividad y consola reciente, temas claro/oscuro/OLED y acentos.
+- Reutilización de `aqua` para Java, Minecraft y loaders y `launchwerk`/`zellkern` para procesos.
+  El backend corre en Tokio fuera del hilo de render; el UI recibe eventos acotados y progreso real.
+- Perfil aislado, persistencia de ajustes y manifiestos compatibles con el formato RC8, bloqueo
+  de segunda instancia de la vista previa, validación de nombres, pruebas de persistencia.
+- Vanilla/Fabric/Quilt; Forge/NeoForge con versión de loader explícita. La compatibilidad de
+  lanzamiento de cada combinación debe probarse en Windows.
+- Build/test Windows x64 y comprobación de dependencias normales sin Tauri/Wry/WebView2.
+  El artefacto contiene el ejecutable, licencia, lockfile resuelto por CI y SHA256.
+
+## Ejecutar
+
+En Windows x64 con rustup y VS Build Tools (MSVC y Windows SDK):
+
+```powershell
+cd native
+cargo run --release
+cargo test --release
+```
+
+Se usa el toolchain fijado del repositorio. El primer build genera `native/Cargo.lock`;
+conservar el lockfile de una compilación exitosa antes de fijar una release reproducible.
+El workflow no publica releases ni instala nada en el perfil normal.
+
+Perfil experimental: `%LOCALAPPDATA%\TFLClient-GPUI-Preview`.
+Los usuarios de RC8 deben conservar su instalación normal para usar cualquier función no migrada.
+No copiar/mover los datos de producción al perfil experimental.
+
+## Contrato de migración
+
+| Área | Estado de implementación | Cierre requerido |
+|---|---|---|
+| Ventana y UI nativa | Implementada, pendiente build y revisión visual | Win x64, layout y DPI 100/150/200% |
+| Instancias | Crear/listar/abrir carpeta, guardar compatible | Editar, duplicar, borrar con confirmación, importación, iconos |
+| Launchwerk/Aqua | Adaptador directo y gestión de proceso | Verificar ejecución real, errores, cancelación, Java, todos los loaders |
+| Cuenta | Local | Microsoft con almacén seguro y flujos sin WebView, sesiones, cambio de cuentas |
+| Descargas | Progreso real, errores | Reintento, recuperación al reiniciar, cola, cancelación |
+| TFL Selection | No migrado | Catálogo firmado, integridad, reparación, identidad, instalación |
+| Mods/contenido | No migrado | Modrinth/CurseForge, dependencia, rollback, export/import, shaders |
+| Servidores y mundos | No migrado | Consola interactiva, tareas, copias, EULA, permisos, túneles |
+| Experiencia | Temas y acentos básicos | Pixel, fondos, skins, traducciones, accesibilidad, menús, animaciones |
+| Plataforma | Vista previa Windows | Instalador firmado, shortcuts, tray, updater, macOS/Linux |
+| Seguridad | Perfil aislado, sin secretos almacenados | Auditoría de permisos, credenciales, rutas y ejecución concurrente |
+| Rendimiento | Sin WebView por diseño | Comparar RAM, CPU en reposo, arranque, min/restore y frametime con RC8 |
+
+No se declara paridad, compatibilidad universal ni mejoras porcentuales de rendimiento
+hasta medirlas. El workflow comprueba el arranque de una ventana, no el funcionamiento
+de Minecraft ni los flujos de juego. Pruebas reales adicionales son necesarias.
+
+## Siguiente paso
+
+Separar los módulos de `src-tauri/src/services` y `core` de AppHandle/comandos/IPC,
+pasando a interfaces comunes de eventos, apertura de archivos/enlaces, auth y preferencias.
+Migrar funcionalidad detrás de esas interfaces para evitar mantener dos backends distintos.
+No se debe ligar la UI nativa a un runtime Tauri oculto ni a un servidor HTTP local.
+

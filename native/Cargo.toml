@@ -1,0 +1,33 @@
+[package]
+name = "tflclient-gpui"
+version = "0.16.0-gpui.1"
+edition = "2024"
+publish = false
+license = "AGPL-3.0-or-later"
+
+# Experimental isolated workspace: never changes the signed React release lockfile.
+[workspace]
+resolver = "2"
+
+[dependencies]
+gpui = "=0.2.2"
+gpui-component = { version = "=0.4.2", default-features = false }
+aqua = { path = "../crates/aqua" }
+launchwerk = { path = "../crates/launchwerk" }
+directories = "6"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+uuid = { version = "1", features = ["v4"] }
+tokio = { version = "1.52", features = ["full"] }
+async-channel = "2"
+fs2 = "0.4"
+reqwest = { version = "0.13", features = ["json"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+opt-level = 2
+lto = "thin"
+codegen-units = 8
+strip = "symbols"

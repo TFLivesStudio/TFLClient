@@ -1,0 +1,93 @@
+name: GPUI Windows Preview
+on:
+  push:
+    branches: [feat/gpui-native]
+    paths:
+      - native/**
+      - crates/aqua/**
+      - crates/launchwerk/**
+      - crates/zellkern/**
+      - .github/workflows/gpui-windows-preview.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gpui-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    if: github.ref_name == 'feat/gpui-native'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-rust
+      - name: Resolve dependencies
+        working-directory: native
+        shell: pwsh
+        run: |
+          if (!(Test-Path Cargo.lock)) { cargo generate-lockfile }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo tree --locked --target x86_64-pc-windows-msvc --edges normal | Tee-Object -FilePath dependency-tree.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (Select-String -Path dependency-tree.txt -Pattern '\b(tauri|wry|lb-wry|webview2-com) v\d' -Quiet) {
+            throw 'Native preview unexpectedly depends on WebView/Tauri'
+          }
+      - name: Test native profile and backend
+        working-directory: native
+        run: cargo test --locked --release
+      - name: Build native portable executable
+        working-directory: native
+        run: cargo build --locked --release
+      - name: Package
+        working-directory: native
+        shell: pwsh
+        run: |
+          $out = New-Item -ItemType Directory -Path 'TFLClient-GPUI-Preview'
+          Copy-Item 'target/release/tflclient-gpui.exe' $out
+          Copy-Item '../LICENSE' $out
+          Copy-Item 'Cargo.lock' $out
+          Copy-Item 'dependency-tree.txt' $out
+          Get-FileHash (Join-Path $out 'tflclient-gpui.exe') -Algorithm SHA256 | Format-List | Out-File (Join-Path $out 'SHA256.txt')
+          @'
+          TFL Client · GPUI Preview
+          Experimental, no reemplaza TFL Client RC8.
+          Extrae el ZIP y ejecuta tflclient-gpui.exe.
+          Windows x64 con Direct3D 11 y drivers actualizados.
+          Perfil: %LOCALAPPDATA%\TFLClient-GPUI-Preview
+          Sin Tauri, WebView2, Bun o Node en la cadena de ejecución.
+          Cuenta local únicamente; no importes tu perfil de producción.
+          Vanilla/Fabric/Quilt y Forge/NeoForge con versión explícita.
+          TFL Selection, Microsoft, servidores, addons y updater pendientes.
+          '@ | Set-Content (Join-Path $out 'LEEME.txt') -Encoding utf8
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: TFLClient-GPUI-Preview-Windows-x64
+          path: native/TFLClient-GPUI-Preview/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Native window smoke test
+        working-directory: native
+        shell: pwsh
+        run: |
+          $process = Start-Process -FilePath './TFLClient-GPUI-Preview/tflclient-gpui.exe' -PassThru
+          try {
+            $deadline = (Get-Date).AddSeconds(40)
+            do {
+              Start-Sleep -Milliseconds 500
+              $process.Refresh()
+              if ($process.HasExited) { throw "GPUI exited with $($process.ExitCode)" }
+              if ($process.MainWindowHandle -ne 0 -and $process.Responding -and $process.MainWindowTitle -like '*GPUI Preview*') {
+                Write-Host "GPUI created a responsive native window"
+                exit 0
+              }
+            } while ((Get-Date) -lt $deadline)
+            throw 'GPUI did not create a responsive native window on this runner'
+          } finally {
+            if (!$process.HasExited) { Stop-Process -Id $process.Id -Force }
+          }

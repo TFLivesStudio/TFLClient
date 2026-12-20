@@ -14,6 +14,8 @@ Para conocer el launcher y obtener una descarga, visita la
 
 ## Interfaz y rendimiento
 
+- [GPUI Native Preview](changes/2026-12-19-gpui-native-preview.md).
+
 - [Frontend Reimagined](changes/2026-12-05-frontend-reimagined.md) y [dirección del diseño](experience/DESIGN.md).
 
 - [Beta 3: escenas, Pixel y Addons](changes/2026-11-16-beta3-scenes-addons.md).
