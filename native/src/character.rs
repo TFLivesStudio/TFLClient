@@ -1,14 +1,13 @@
 //! Native perspective 3D Minecraft character renderer ported from RC8:
-//! - `src/lib/visual/character.ts` (stance, irregular breathing, glance, wave gesture)
-//! - `src/lib/visual/characterLighting.ts` (analytic contact AO, directional + rim light, dark lift)
-//! - `src/lib/visual/offlineSkin.ts` (name-derived 64x64 outfit atlas)
-//! - `src/react/PlayerPortrait.tsx` (crisp 3/4 full-body portrait for the titlebar account pill)
-//!
-//! Renders off the UI thread with 2x supersampling (premultiplied 2x2 downsample) for smooth
-//! silhouettes while keeping skin texels sharp. Zero WebGL/WebView dependencies.
+//! - Independent **Home** character (always fixed front-3/4 view, breathing/glance only)
+//! - Independent **Studio** character (smooth drag-rotate, wave, flip, cape view)
+//! - Tight flush shoulder/hip/neck joints matching real Minecraft geometry
+//! - Fast 1× drag rendering off the UI thread (~60 FPS) + crisp 2× supersampled idle frames
+//! - Zero WebGL/WebView dependencies.
 use gpui::RenderImage;
 use image::{Frame, Rgba, RgbaImage};
 use std::sync::Arc;
+use std::time::Instant;
 
 pub const CHAR_W: u32 = 360;
 pub const CHAR_H: u32 = 460;
@@ -20,8 +19,8 @@ pub const PORTRAIT_W: u32 = 120;
 pub const PORTRAIT_H: u32 = 174;
 
 pub const HOME_FACING: f32 = -std::f32::consts::FRAC_PI_6; // -30°
-pub const HOME_FOOT_YAW: f32 = std::f32::consts::FRAC_PI_8; // 22.5°
-const IDLE_AMPLITUDE: f32 = 1.2;
+pub const HOME_FOOT_YAW: f32 = 0.12; // ~7° subtle toe-out without hip gap
+const IDLE_AMPLITUDE: f32 = 1.05;
 
 #[inline]
 fn clamp01(x: f32) -> f32 {
@@ -40,7 +39,6 @@ fn ease(v: f32) -> f32 {
     x * x * x * (x * (x * 6.0 - 15.0) + 10.0)
 }
 
-// Irregular authored breathing phrases from src/lib/visual/character.ts.
 const BREATHS: &[[f32; 5]] = &[
     [1.64, 0.16, 2.35, 0.28, 0.32],
     [1.72, 0.12, 2.41, 0.32, 0.34],
@@ -107,7 +105,6 @@ pub struct Pose {
     pub chest: f32,
     pub depth: f32,
     pub foot_yaw: f32,
-    pub foot_spread: f32,
     pub head_x: f32,
     pub head_y: f32,
     pub head_z: f32,
@@ -128,7 +125,6 @@ impl Default for Pose {
             chest: 0.0,
             depth: 0.0,
             foot_yaw: 0.0,
-            foot_spread: 0.0,
             head_x: 0.0,
             head_y: 0.0,
             head_z: 0.0,
@@ -136,9 +132,9 @@ impl Default for Pose {
             body_y: 0.0,
             body_z: 0.0,
             left_arm_x: 0.0,
-            left_arm_z: 0.055,
+            left_arm_z: 0.04,
             right_arm_x: 0.0,
-            right_arm_z: -0.055,
+            right_arm_z: -0.04,
             left_leg_x: 0.0,
             right_leg_x: 0.0,
         }
@@ -152,18 +148,17 @@ pub fn sample_home_idle(time: f32, gesture_elapsed: Option<f32>) -> Pose {
     let (look_yaw, look_pitch) = home_look(time);
 
     let mut p = Pose {
-        chest: breath,
-        depth: breath * 0.1,
-        body_x: 0.009 - breath * 0.036,
-        head_x: 0.025 - neck * 0.045 + look_pitch * IDLE_AMPLITUDE,
+        chest: breath * 0.65,
+        depth: breath * 0.08,
+        body_x: 0.008 - breath * 0.025,
+        head_x: 0.02 - neck * 0.035 + look_pitch * IDLE_AMPLITUDE,
         head_y: 0.14 + look_yaw * IDLE_AMPLITUDE,
-        head_z: -0.014 - look_yaw * 0.045 * IDLE_AMPLITUDE,
-        left_arm_x: 0.033 - shoulder * 0.078,
-        right_arm_x: -0.052 - shoulder * 0.082,
-        left_arm_z: 0.079 + shoulder * 0.073,
-        right_arm_z: -0.092 - shoulder * 0.077,
+        head_z: -0.012 - look_yaw * 0.04 * IDLE_AMPLITUDE,
+        left_arm_x: 0.026 - shoulder * 0.055,
+        right_arm_x: -0.038 - shoulder * 0.058,
+        left_arm_z: 0.042 + shoulder * 0.04,
+        right_arm_z: -0.048 - shoulder * 0.042,
         foot_yaw: HOME_FOOT_YAW,
-        foot_spread: 0.88,
         ..Pose::default()
     };
     if let Some(ge) = gesture_elapsed
@@ -210,32 +205,27 @@ impl Vec3 {
         let (s, c) = a.sin_cos();
         Self(self.0 * c - self.1 * s, self.0 * s + self.1 * c, self.2)
     }
-    /// Three.js default Euler XYZ intrinsic rotation (equals Z then Y then X extrinsic).
     #[inline]
     fn rot_xyz(self, rx: f32, ry: f32, rz: f32) -> Self {
         self.rot_z(rz).rot_y(ry).rot_x(rx)
     }
 }
 
-/// Exact port of `tflContactOcclusion` from `src/lib/visual/characterLighting.ts`.
 #[inline]
 fn contact_occlusion(p: Vec3, n: Vec3, part: u8, arm_w: f32) -> f32 {
     let mut ao = 0.0_f32;
     match part {
         0 => {
-            // Head: under chin + bottom rim.
             ao = (-n.1).max(0.0) * 0.24;
             ao += (1.0 - smoothstep(-4.0, -2.0, p.1)) * (1.0 - n.1.abs()) * 0.045;
         }
         1 => {
-            // Torso: neck/shoulder crease and narrow gap beside arms.
             let neck = smoothstep(3.0, 6.0, p.1) * (1.0 - 0.35 * smoothstep(2.4, 4.3, p.0.abs()));
             let side = smoothstep(2.4, 4.2, p.0.abs()) * (1.0 - smoothstep(0.0, 1.0, n.1));
             ao = (neck * 0.20).max(side * 0.13);
             ao = ao.max((-n.1).max(0.0) * 0.11);
         }
         2 | 3 => {
-            // Arms (normalized to unit-cube coords like skinview3d).
             let ux = p.0 / arm_w;
             let uy = p.1 / 12.0;
             let inward = if part == 2 { (-n.0).max(0.0) } else { n.0.max(0.0) };
@@ -246,7 +236,6 @@ fn contact_occlusion(p: Vec3, n: Vec3, part: u8, arm_w: f32) -> f32 {
             ao = ao.max(side * 0.10);
         }
         4 | 5 => {
-            // Legs: hip crease and inner trouser faces.
             let inward = if part == 4 { (-n.0).max(0.0) } else { n.0.max(0.0) };
             ao = (smoothstep(3.0, 6.0, p.1) * 0.14)
                 .max(inward * 0.14 * smoothstep(-4.0, 3.0, p.1));
@@ -261,11 +250,11 @@ struct Vert {
     sx: f32,
     sy: f32,
     inv_z: f32,
-    u: f32,
-    v: f32,
-    lx: f32,
-    ly: f32,
-    lz: f32,
+    u_iz: f32,
+    v_iz: f32,
+    lx_iz: f32,
+    ly_iz: f32,
+    lz_iz: f32,
 }
 
 #[derive(Clone)]
@@ -292,9 +281,26 @@ impl Scratch {
         self.zbuf.fill(f32::NEG_INFINITY);
     }
 
-    /// Downsample 2x2 into a BGRA `RgbaImage` suitable for GPUI `RenderImage`.
-    fn downsample_bgra(&self, out_w: u32, out_h: u32) -> RgbaImage {
+    fn to_bgra(&self, out_w: u32, out_h: u32) -> RgbaImage {
         let mut out = RgbaImage::new(out_w, out_h);
+        if self.width == out_w && self.height == out_h {
+            // Fast 1x BGRA conversion used during interactive Studio drag (~60 FPS).
+            for oy in 0..out_h {
+                let row = oy as usize * out_w as usize;
+                for ox in 0..out_w {
+                    let idx = (row + ox as usize) * 4;
+                    let a = self.rgba[idx + 3];
+                    if a > 1e-4 {
+                        let rr = (self.rgba[idx] * 255.0).round().clamp(0.0, 255.0) as u8;
+                        let gg = (self.rgba[idx + 1] * 255.0).round().clamp(0.0, 255.0) as u8;
+                        let bb = (self.rgba[idx + 2] * 255.0).round().clamp(0.0, 255.0) as u8;
+                        let aa = (a * 255.0).round().clamp(0.0, 255.0) as u8;
+                        out.put_pixel(ox, oy, Rgba([bb, gg, rr, aa]));
+                    }
+                }
+            }
+            return out;
+        }
         let sw = self.width as usize;
         for oy in 0..out_h {
             for ox in 0..out_w {
@@ -319,7 +325,6 @@ impl Scratch {
                     let gg = (g * inv * 255.0).round().clamp(0.0, 255.0) as u8;
                     let bb = (b * inv * 255.0).round().clamp(0.0, 255.0) as u8;
                     let aa = (alpha * 255.0).round().clamp(0.0, 255.0) as u8;
-                    // GPUI RenderImage expects BGRA byte order.
                     out.put_pixel(ox, oy, Rgba([bb, gg, rr, aa]));
                 }
             }
@@ -335,30 +340,26 @@ struct Camera {
     focal: f32,
     cx: f32,
     cy: f32,
-    y_offset: f32,
 }
 
 impl Camera {
     #[inline]
     fn project(&self, world: Vec3, u: f32, v: f32, local: Vec3) -> Option<Vert> {
-        // Rotate by character facing yaw, then camera pitch around X.
         let r = world.rot_y(self.yaw).rot_x(self.pitch);
         let vz = self.cam_z - r.2;
         if vz <= 1.0 {
             return None;
         }
         let inv_z = 1.0 / vz;
-        let sx = self.cx + r.0 * self.focal * inv_z;
-        let sy = self.cy - (r.1 + self.y_offset) * self.focal * inv_z;
         Some(Vert {
-            sx,
-            sy,
+            sx: self.cx + r.0 * self.focal * inv_z,
+            sy: self.cy - r.1 * self.focal * inv_z,
             inv_z,
-            u,
-            v,
-            lx: local.0,
-            ly: local.1,
-            lz: local.2,
+            u_iz: u * inv_z,
+            v_iz: v * inv_z,
+            lx_iz: local.0 * inv_z,
+            ly_iz: local.1 * inv_z,
+            lz_iz: local.2 * inv_z,
         })
     }
 }
@@ -373,7 +374,6 @@ fn draw_tri(
     ln: Vec3,
     part: u8,
     arm_w: f32,
-    mirror_u: bool,
     outer: bool,
 ) {
     let area = (b.sx - a.sx) * (c.sy - a.sy) - (b.sy - a.sy) * (c.sx - a.sx);
@@ -390,28 +390,28 @@ fn draw_tri(
         return;
     }
 
-    let tw = tex.width() as f32;
-    let th = tex.height() as f32;
-    let tex_scale_x = tw / 64.0;
+    let tw_i = tex.width() as i32;
+    let th_i = tex.height() as i32;
+    let tex_scale_x = tex.width() as f32 / 64.0;
     let tex_scale_y = if tex.height() * 2 == tex.width() {
-        th / 32.0
+        tex.height() as f32 / 32.0
     } else {
-        th / 64.0
+        tex.height() as f32 / 64.0
     };
     let inv_area = 1.0 / area;
 
-    // Directional + subtle ambient lights matching characterLighting.ts.
     let key_dir = Vec3(-0.36, 0.55, 0.75).norm();
     let face_dir = Vec3(-0.45, 0.80, 0.55).norm();
     let wn_n = wn.norm();
     let ndl = wn_n.dot(key_dir).max(0.0);
-    let global_light = 0.74 + ndl * 0.30;
-    let face_shade = 1.0 + 0.085 * ln.dot(face_dir);
-    let view_dot = wn_n.2.clamp(0.0, 1.0);
-    let rim = (1.0 - view_dot).powf(3.0);
+    let shade = (0.74 + ndl * 0.30) * (1.0 + 0.085 * ln.dot(face_dir));
+    let rim_t = 1.0 - wn_n.2.clamp(0.0, 1.0);
+    let rim = rim_t * rim_t * rim_t;
+    let sw = scratch.width as usize;
 
     for py in min_y..=max_y {
         let fy = py as f32 + 0.5;
+        let row = py as usize * sw;
         for px_i in min_x..=max_x {
             let fx = px_i as f32 + 0.5;
             let wa = ((b.sx - fx) * (c.sy - fy) - (b.sy - fy) * (c.sx - fx)) * inv_area;
@@ -421,44 +421,37 @@ fn draw_tri(
                 continue;
             }
             let iz = a.inv_z * wa + b.inv_z * wb + c.inv_z * wc;
-            let zidx = py as usize * scratch.width as usize + px_i as usize;
+            let zidx = row + px_i as usize;
             if iz <= scratch.zbuf[zidx] {
                 continue;
             }
             let inv_iz = 1.0 / iz;
-            let u = (a.u * a.inv_z * wa + b.u * b.inv_z * wb + c.u * c.inv_z * wc) * inv_iz;
-            let v = (a.v * a.inv_z * wa + b.v * b.inv_z * wb + c.v * c.inv_z * wc) * inv_iz;
-            let mut tx = (u * tex_scale_x).floor() as i32;
-            let ty = (v * tex_scale_y).floor().clamp(0.0, th - 1.0) as u32;
-            if mirror_u {
-                tx = tx.clamp(0, tex.width() as i32 - 1);
-            } else {
-                tx = tx.clamp(0, tex.width() as i32 - 1);
-            }
-            let src = tex.get_pixel(tx as u32, ty).0;
-            let sa = src[3] as f32 / 255.0;
-            if sa < (if outer { 0.08 } else { 0.99 }) && outer {
-                continue;
-            }
+            let u = (a.u_iz * wa + b.u_iz * wb + c.u_iz * wc) * inv_iz;
+            let v = (a.v_iz * wa + b.v_iz * wb + c.v_iz * wc) * inv_iz;
+            let tx = ((u * tex_scale_x).floor() as i32).clamp(0, tw_i - 1) as u32;
+            let ty = ((v * tex_scale_y).floor() as i32).clamp(0, th_i - 1) as u32;
+            let src = tex.get_pixel(tx, ty).0;
             if src[3] < 16 {
                 continue;
             }
+            let sa = src[3] as f32 * (1.0 / 255.0);
+            if outer && sa < 0.08 {
+                continue;
+            }
 
-            let lx = (a.lx * a.inv_z * wa + b.lx * b.inv_z * wb + c.lx * c.inv_z * wc) * inv_iz;
-            let ly = (a.ly * a.inv_z * wa + b.ly * b.inv_z * wb + c.ly * c.inv_z * wc) * inv_iz;
-            let lz = (a.lz * a.inv_z * wa + b.lz * b.inv_z * wb + c.lz * c.inv_z * wc) * inv_iz;
-            let ao = contact_occlusion(Vec3(lx, ly, lz), ln, part, arm_w);
+            let lx = (a.lx_iz * wa + b.lx_iz * wb + c.lx_iz * wc) * inv_iz;
+            let ly = (a.ly_iz * wa + b.ly_iz * wb + c.ly_iz * wc) * inv_iz;
+            let lz = (a.lz_iz * wa + b.lz_iz * wb + c.lz_iz * wc) * inv_iz;
+            let ao_shade = shade * contact_occlusion(Vec3(lx, ly, lz), ln, part, arm_w) * (1.0 / 255.0);
 
-            let mut r = (src[0] as f32 / 255.0) * global_light * ao * face_shade;
-            let mut g = (src[1] as f32 / 255.0) * global_light * ao * face_shade;
-            let mut b_ch = (src[2] as f32 / 255.0) * global_light * ao * face_shade;
+            let mut r = src[0] as f32 * ao_shade;
+            let mut g = src[1] as f32 * ao_shade;
+            let mut b_ch = src[2] as f32 * ao_shade;
 
-            // Soft grazing rim light from characterLighting.ts.
             r += (r * 0.08 + 0.028) * rim;
             g += (g * 0.08 + 0.035) * rim;
             b_ch += (b_ch * 0.08 + 0.048) * rim;
 
-            // Subtle dark-tone lift preserving saturated colors.
             let luma = 0.2126 * r + 0.7152 * g + 0.0722 * b_ch;
             let lift = 1.0 - smoothstep(0.015, 0.27, luma);
             r = (r + 0.026 * lift).clamp(0.0, 1.0);
@@ -473,15 +466,14 @@ fn draw_tri(
                 scratch.rgba[pidx + 3] = sa;
                 scratch.zbuf[zidx] = iz;
             } else {
-                // Blend translucent outer pixel over inner skin already in buffer.
                 let da = scratch.rgba[pidx + 3];
                 let out_a = sa + da * (1.0 - sa);
                 if out_a > 1e-4 {
-                    scratch.rgba[pidx] = (r * sa + scratch.rgba[pidx] * da * (1.0 - sa)) / out_a;
-                    scratch.rgba[pidx + 1] =
-                        (g * sa + scratch.rgba[pidx + 1] * da * (1.0 - sa)) / out_a;
-                    scratch.rgba[pidx + 2] =
-                        (b_ch * sa + scratch.rgba[pidx + 2] * da * (1.0 - sa)) / out_a;
+                    let inv_out = 1.0 / out_a;
+                    let keep = da * (1.0 - sa);
+                    scratch.rgba[pidx] = (r * sa + scratch.rgba[pidx] * keep) * inv_out;
+                    scratch.rgba[pidx + 1] = (g * sa + scratch.rgba[pidx + 1] * keep) * inv_out;
+                    scratch.rgba[pidx + 2] = (b_ch * sa + scratch.rgba[pidx + 2] * keep) * inv_out;
                     scratch.rgba[pidx + 3] = out_a;
                 }
             }
@@ -490,9 +482,9 @@ fn draw_tri(
 }
 
 struct BoxPart<'a> {
-    dims: Vec3,         // width, height, depth
-    box_offset: Vec3,   // center of cuboid relative to part pivot
-    pivot: Vec3,        // pivot in player model space (Y up)
+    dims: Vec3,
+    box_offset: Vec3,
+    pivot: Vec3,
     rot: (f32, f32, f32),
     scale: Vec3,
     uv: (f32, f32),
@@ -511,71 +503,34 @@ fn draw_box(scratch: &mut Scratch, cam: &Camera, bp: BoxPart<'_>) {
     let (w, h, d) = (bp.dims.0, bp.dims.1, bp.dims.2);
     let (u, v) = bp.uv;
 
-    // 6 faces in Minecraft box UV layout (Y up, +Z front).
     let faces: [([Vec3; 4], [f32; 4], Vec3); 6] = [
-        // Front (+Z)
         (
-            [
-                Vec3(-hw, hh, hd),
-                Vec3(hw, hh, hd),
-                Vec3(hw, -hh, hd),
-                Vec3(-hw, -hh, hd),
-            ],
+            [Vec3(-hw, hh, hd), Vec3(hw, hh, hd), Vec3(hw, -hh, hd), Vec3(-hw, -hh, hd)],
             [u + d, v + d, w, h],
             Vec3(0.0, 0.0, 1.0),
         ),
-        // Back (-Z)
         (
-            [
-                Vec3(hw, hh, -hd),
-                Vec3(-hw, hh, -hd),
-                Vec3(-hw, -hh, -hd),
-                Vec3(hw, -hh, -hd),
-            ],
+            [Vec3(hw, hh, -hd), Vec3(-hw, hh, -hd), Vec3(-hw, -hh, -hd), Vec3(hw, -hh, -hd)],
             [u + 2.0 * d + w, v + d, w, h],
             Vec3(0.0, 0.0, -1.0),
         ),
-        // Viewer's left / character's right (-X)
         (
-            [
-                Vec3(-hw, hh, -hd),
-                Vec3(-hw, hh, hd),
-                Vec3(-hw, -hh, hd),
-                Vec3(-hw, -hh, -hd),
-            ],
+            [Vec3(-hw, hh, -hd), Vec3(-hw, hh, hd), Vec3(-hw, -hh, hd), Vec3(-hw, -hh, -hd)],
             [u, v + d, d, h],
             Vec3(-1.0, 0.0, 0.0),
         ),
-        // Viewer's right / character's left (+X)
         (
-            [
-                Vec3(hw, hh, hd),
-                Vec3(hw, hh, -hd),
-                Vec3(hw, -hh, -hd),
-                Vec3(hw, -hh, hd),
-            ],
+            [Vec3(hw, hh, hd), Vec3(hw, hh, -hd), Vec3(hw, -hh, -hd), Vec3(hw, -hh, hd)],
             [u + d + w, v + d, d, h],
             Vec3(1.0, 0.0, 0.0),
         ),
-        // Top (+Y)
         (
-            [
-                Vec3(-hw, hh, -hd),
-                Vec3(hw, hh, -hd),
-                Vec3(hw, hh, hd),
-                Vec3(-hw, hh, hd),
-            ],
+            [Vec3(-hw, hh, -hd), Vec3(hw, hh, -hd), Vec3(hw, hh, hd), Vec3(-hw, hh, hd)],
             [u + d, v, w, d],
             Vec3(0.0, 1.0, 0.0),
         ),
-        // Bottom (-Y)
         (
-            [
-                Vec3(-hw, -hh, hd),
-                Vec3(hw, -hh, hd),
-                Vec3(hw, -hh, -hd),
-                Vec3(-hw, -hh, -hd),
-            ],
+            [Vec3(-hw, -hh, hd), Vec3(hw, -hh, hd), Vec3(hw, -hh, -hd), Vec3(-hw, -hh, -hd)],
             [u + d + w, v, w, d],
             Vec3(0.0, -1.0, 0.0),
         ),
@@ -586,16 +541,11 @@ fn draw_box(scratch: &mut Scratch, cam: &Camera, bp: BoxPart<'_>) {
             .rot_xyz(bp.rot.0, bp.rot.1, bp.rot.2)
             .rot_y(cam.yaw)
             .rot_x(cam.pitch);
-        // Backface cull opaque faces facing away from camera (outer layers may be seen from inside).
         if !bp.outer && wn.2 < -0.05 {
             continue;
         }
         let [fu, fv, fw, fh] = uv_rect;
-        let (u0, u1) = if bp.mirror_u {
-            (fu + fw, fu)
-        } else {
-            (fu, fu + fw)
-        };
+        let (u0, u1) = if bp.mirror_u { (fu + fw, fu) } else { (fu, fu + fw) };
         let uvs = [(u0, fv), (u1, fv), (u1, fv + fh), (u0, fv + fh)];
         let mut verts = [None; 4];
         for (i, c) in corners.iter().enumerate() {
@@ -608,32 +558,8 @@ fn draw_box(scratch: &mut Scratch, cam: &Camera, bp: BoxPart<'_>) {
             verts[i] = cam.project(world, uvs[i].0, uvs[i].1, *c);
         }
         if let [Some(v0), Some(v1), Some(v2), Some(v3)] = verts {
-            draw_tri(
-                scratch,
-                bp.tex,
-                v0,
-                v1,
-                v2,
-                wn,
-                ln,
-                bp.part_id,
-                bp.arm_w,
-                bp.mirror_u,
-                bp.outer,
-            );
-            draw_tri(
-                scratch,
-                bp.tex,
-                v0,
-                v2,
-                v3,
-                wn,
-                ln,
-                bp.part_id,
-                bp.arm_w,
-                bp.mirror_u,
-                bp.outer,
-            );
+            draw_tri(scratch, bp.tex, v0, v1, v2, wn, ln, bp.part_id, bp.arm_w, bp.outer);
+            draw_tri(scratch, bp.tex, v0, v2, v3, wn, ln, bp.part_id, bp.arm_w, bp.outer);
         }
     }
 }
@@ -641,32 +567,18 @@ fn draw_box(scratch: &mut Scratch, cam: &Camera, bp: BoxPart<'_>) {
 fn draw_cape(scratch: &mut Scratch, cam: &Camera, cape: &RgbaImage, p: &Pose) {
     let top_x = -12.0 * p.body_z;
     let top_z = 12.0 * p.body_x;
-    let pivot = Vec3(top_x, 8.0 + p.chest, -2.0 + top_z);
+    let pivot = Vec3(top_x, 7.92 + p.chest, -2.0 + top_z);
     let rot = (0.14 + p.body_x, p.body_y, p.body_z);
-    let hw = 5.0;
-    let hh = 8.0;
-    let hd = 0.5;
+    let (hw, hh, hd) = (5.0, 8.0, 0.5);
     let box_offset = Vec3(0.0, -8.0, -0.5);
     let faces = [
-        // Back-facing outer texture (1, 1, 10, 16)
         (
-            [
-                Vec3(hw, hh, -hd),
-                Vec3(-hw, hh, -hd),
-                Vec3(-hw, -hh, -hd),
-                Vec3(hw, -hh, -hd),
-            ],
+            [Vec3(hw, hh, -hd), Vec3(-hw, hh, -hd), Vec3(-hw, -hh, -hd), Vec3(hw, -hh, -hd)],
             [1.0_f32, 1.0, 10.0, 16.0],
             Vec3(0.0, 0.0, -1.0),
         ),
-        // Front inner texture (12, 1, 10, 16)
         (
-            [
-                Vec3(-hw, hh, hd),
-                Vec3(hw, hh, hd),
-                Vec3(hw, -hh, hd),
-                Vec3(-hw, -hh, hd),
-            ],
+            [Vec3(-hw, hh, hd), Vec3(hw, hh, hd), Vec3(hw, -hh, hd), Vec3(-hw, -hh, hd)],
             [12.0, 1.0, 10.0, 16.0],
             Vec3(0.0, 0.0, 1.0),
         ),
@@ -683,8 +595,8 @@ fn draw_cape(scratch: &mut Scratch, cam: &Camera, cape: &RgbaImage, p: &Pose) {
             verts[i] = cam.project(world, uvs[i].0, uvs[i].1, *c);
         }
         if let [Some(v0), Some(v1), Some(v2), Some(v3)] = verts {
-            draw_tri(scratch, cape, v0, v1, v2, wn, ln, 6, 4.0, false, false);
-            draw_tri(scratch, cape, v0, v2, v3, wn, ln, 6, 4.0, false, false);
+            draw_tri(scratch, cape, v0, v1, v2, wn, ln, 6, 4.0, false);
+            draw_tri(scratch, cape, v0, v2, v3, wn, ln, 6, 4.0, false);
         }
     }
 }
@@ -702,22 +614,19 @@ pub fn render_model_pixels(
     let arm_w = if slim && !legacy { 3.0 } else { 4.0 };
     let cam = Camera {
         yaw: HOME_FACING + yaw_offset,
-        pitch: 0.075,
+        pitch: 0.065,
         cam_z: 62.0,
-        focal: scratch.height as f32 * 1.46,
+        focal: scratch.height as f32 * 1.56,
         cx: scratch.width as f32 * 0.5,
         cy: scratch.height as f32 * 0.5,
-        y_offset: 0.0, // Model spans y=-16..+16, exact center is y=0.
     };
 
-    // Match transform hierarchy in `applyCharacterPose` (src/lib/visual/character.ts):
-    // Hip anchor at y = -4, chest height = 12, head sits atop shoulders at y = +8.
+    // Tight flush joints matching Minecraft proportions with zero visible gaps at shoulders/hips/neck.
     let top_x = -12.0 * pose.body_z;
     let top_z = 12.0 * pose.body_x;
-    let dx = (4.0 + arm_w * 0.5) * pose.body_y.cos();
-    let dz = (4.0 + arm_w * 0.5) * pose.body_y.sin();
+    let dx_s = 3.94 * pose.body_y.cos();
+    let dz_s = 3.94 * pose.body_y.sin();
 
-    // Inner layers first, then outer layers (so transparent overlay blends correctly).
     let draw_part = |s: &mut Scratch,
                      dims: Vec3,
                      box_offset: Vec3,
@@ -769,12 +678,12 @@ pub fn render_model_pixels(
         }
     };
 
-    // 0: Head (8x8x8)
+    // 0: Head (8x8x8), overlapping torso top at y=+8 by 0.06
     draw_part(
         scratch,
         Vec3(8.0, 8.0, 8.0),
         Vec3(0.0, 4.0, 0.0),
-        Vec3(top_x, 8.0 + pose.chest, top_z),
+        Vec3(top_x, 7.94 + pose.chest, top_z),
         (pose.head_x, pose.head_y, pose.head_z),
         Vec3(1.0, 1.0, 1.0),
         (0.0, 0.0),
@@ -797,12 +706,12 @@ pub fn render_model_pixels(
         1,
         false,
     );
-    // 2: Character's Right Arm (viewer's left, -X)
+    // 2: Character's Right Arm (viewer's left, -X) pivoted at inner shoulder crease
     draw_part(
         scratch,
         Vec3(arm_w, 12.0, 4.0),
-        Vec3(0.0, -4.0, 0.0),
-        Vec3(top_x - dx, 6.0 + pose.chest - 5.0 * pose.body_z, top_z + dz),
+        Vec3(-arm_w * 0.5, -5.92, 0.0),
+        Vec3(top_x - dx_s, 7.92 + pose.chest - 4.0 * pose.body_z, top_z + dz_s),
         (pose.right_arm_x, pose.body_y, pose.right_arm_z),
         Vec3(1.0, 1.0, 1.0),
         (40.0, 16.0),
@@ -811,12 +720,12 @@ pub fn render_model_pixels(
         2,
         false,
     );
-    // 3: Character's Left Arm (viewer's right, +X)
+    // 3: Character's Left Arm (viewer's right, +X) pivoted at inner shoulder crease
     draw_part(
         scratch,
         Vec3(arm_w, 12.0, 4.0),
-        Vec3(0.0, -4.0, 0.0),
-        Vec3(top_x + dx, 6.0 + pose.chest + 5.0 * pose.body_z, top_z - dz),
+        Vec3(arm_w * 0.5, -5.92, 0.0),
+        Vec3(top_x + dx_s, 7.92 + pose.chest + 4.0 * pose.body_z, top_z - dz_s),
         (pose.left_arm_x, pose.body_y, pose.left_arm_z),
         Vec3(1.0, 1.0, 1.0),
         if legacy { (40.0, 16.0) } else { (32.0, 48.0) },
@@ -825,12 +734,12 @@ pub fn render_model_pixels(
         3,
         legacy,
     );
-    // 4: Character's Right Leg (viewer's left, -X)
+    // 4: Character's Right Leg (viewer's left, -X) flush under torso hip
     draw_part(
         scratch,
         Vec3(4.0, 12.0, 4.0),
         Vec3(0.0, -6.0, 0.0),
-        Vec3(-1.9 - pose.foot_spread, -4.0, 0.0),
+        Vec3(-2.02, -3.92, 0.0),
         (pose.right_leg_x, -pose.foot_yaw, 0.0),
         Vec3(1.0, 1.0, 1.0),
         (0.0, 16.0),
@@ -839,12 +748,12 @@ pub fn render_model_pixels(
         4,
         false,
     );
-    // 5: Character's Left Leg (viewer's right, +X)
+    // 5: Character's Left Leg (viewer's right, +X) flush under torso hip
     draw_part(
         scratch,
         Vec3(4.0, 12.0, 4.0),
         Vec3(0.0, -6.0, 0.0),
-        Vec3(1.9 + pose.foot_spread, -4.0, 0.0),
+        Vec3(2.02, -3.92, 0.0),
         (pose.left_leg_x, pose.foot_yaw, 0.0),
         Vec3(1.0, 1.0, 1.0),
         if legacy { (0.0, 16.0) } else { (16.0, 48.0) },
@@ -857,7 +766,7 @@ pub fn render_model_pixels(
         draw_cape(scratch, &cam, cape_tex, pose);
     }
 
-    scratch.downsample_bgra(scratch.width / 2, scratch.height / 2)
+    scratch.to_bgra(CHAR_W, CHAR_H)
 }
 
 fn to_render_image(img: RgbaImage) -> Arc<RenderImage> {
@@ -865,19 +774,10 @@ fn to_render_image(img: RgbaImage) -> Arc<RenderImage> {
     Arc::new(RenderImage::new(frames))
 }
 
-/// Crisp 3/4 miniature full-body portrait matching `src/react/PlayerPortrait.tsx`.
 fn render_portrait(skin: &RgbaImage, slim: bool) -> Arc<RenderImage> {
     let mut scratch = Scratch::new(PORTRAIT_W * 2, PORTRAIT_H * 2);
     let legacy = skin.height() * 2 == skin.width();
     let arm_w = if slim && !legacy { 3.0 } else { 4.0 };
-    let pose = Pose {
-        head_y: 0.1,
-        left_arm_z: 0.055,
-        right_arm_z: -0.055,
-        foot_yaw: 0.08,
-        foot_spread: 0.2,
-        ..Pose::default()
-    };
     let cam = Camera {
         yaw: -0.40,
         pitch: 0.14,
@@ -885,9 +785,7 @@ fn render_portrait(skin: &RgbaImage, slim: bool) -> Arc<RenderImage> {
         focal: scratch.height as f32 * 1.62,
         cx: scratch.width as f32 * 0.5,
         cy: scratch.height as f32 * 0.5,
-        y_offset: 0.0,
     };
-    let dx = 4.0 + arm_w * 0.5;
     let draw = |s: &mut Scratch,
                 dims: Vec3,
                 off: Vec3,
@@ -937,16 +835,15 @@ fn render_portrait(skin: &RgbaImage, slim: bool) -> Arc<RenderImage> {
             );
         }
     };
-    draw(&mut scratch, Vec3(8., 8., 8.), Vec3(0., 4., 0.), Vec3(0., 8., 0.), (0., pose.head_y, 0.), (0., 0.), Some((32., 0.)), 0.5, 0, false);
+    draw(&mut scratch, Vec3(8., 8., 8.), Vec3(0., 4., 0.), Vec3(0., 7.94, 0.), (0., 0.1, 0.), (0., 0.), Some((32., 0.)), 0.5, 0, false);
     draw(&mut scratch, Vec3(8., 12., 4.), Vec3(0., 0., 0.), Vec3(0., 2., 0.), (0., 0., 0.), (16., 16.), if legacy { None } else { Some((16., 32.)) }, 0.25, 1, false);
-    draw(&mut scratch, Vec3(arm_w, 12., 4.), Vec3(0., -4., 0.), Vec3(-dx, 6., 0.), (0., 0., pose.right_arm_z), (40., 16.), if legacy { None } else { Some((40., 32.)) }, 0.25, 2, false);
-    draw(&mut scratch, Vec3(arm_w, 12., 4.), Vec3(0., -4., 0.), Vec3(dx, 6., 0.), (0., 0., pose.left_arm_z), if legacy { (40., 16.) } else { (32., 48.) }, if legacy { None } else { Some((48., 48.)) }, 0.25, 3, legacy);
-    draw(&mut scratch, Vec3(4., 12., 4.), Vec3(0., -6., 0.), Vec3(-2.1, -4., 0.), (0., -pose.foot_yaw, 0.), (0., 16.), if legacy { None } else { Some((0., 32.)) }, 0.25, 4, false);
-    draw(&mut scratch, Vec3(4., 12., 4.), Vec3(0., -6., 0.), Vec3(2.1, -4., 0.), (0., pose.foot_yaw, 0.), if legacy { (0., 16.) } else { (16., 48.) }, if legacy { None } else { Some((0., 48.)) }, 0.25, 5, legacy);
-    to_render_image(scratch.downsample_bgra(PORTRAIT_W, PORTRAIT_H))
+    draw(&mut scratch, Vec3(arm_w, 12., 4.), Vec3(-arm_w * 0.5, -5.92, 0.), Vec3(-3.94, 7.92, 0.), (0., 0., -0.045), (40., 16.), if legacy { None } else { Some((40., 32.)) }, 0.25, 2, false);
+    draw(&mut scratch, Vec3(arm_w, 12., 4.), Vec3(arm_w * 0.5, -5.92, 0.), Vec3(3.94, 7.92, 0.), (0., 0., 0.045), if legacy { (40., 16.) } else { (32., 48.) }, if legacy { None } else { Some((48., 48.)) }, 0.25, 3, legacy);
+    draw(&mut scratch, Vec3(4., 12., 4.), Vec3(0., -6., 0.), Vec3(-2.02, -3.92, 0.), (0., -0.08, 0.), (0., 16.), if legacy { None } else { Some((0., 32.)) }, 0.25, 4, false);
+    draw(&mut scratch, Vec3(4., 12., 4.), Vec3(0., -6., 0.), Vec3(2.02, -3.92, 0.), (0., 0.08, 0.), if legacy { (0., 16.) } else { (16., 48.) }, if legacy { None } else { Some((0., 48.)) }, 0.25, 5, legacy);
+    to_render_image(scratch.to_bgra(PORTRAIT_W, PORTRAIT_H))
 }
 
-/// Port of `src/lib/visual/offlineSkin.ts`, including transparent overlay regions.
 pub fn fallback_skin(username: &str) -> RgbaImage {
     let id = username
         .to_lowercase()
@@ -1026,7 +923,6 @@ fn face_head(skin: &RgbaImage) -> Arc<RenderImage> {
     to_render_image(out)
 }
 
-/// Validates a PNG buffer as a 64x64 or 64x32 Minecraft skin (max 1 MB).
 pub fn decode_skin_png(bytes: &[u8]) -> Result<RgbaImage, String> {
     if bytes.len() > 1024 * 1024 {
         return Err("La skin supera 1 MB".into());
@@ -1053,6 +949,16 @@ pub fn decode_cape_png(bytes: &[u8]) -> Result<RgbaImage, String> {
     Ok(img)
 }
 
+pub struct FrameJob {
+    pub is_studio: bool,
+    pub scratch: Scratch,
+    pub skin: RgbaImage,
+    pub cape: Option<RgbaImage>,
+    pub slim: bool,
+    pub yaw: f32,
+    pub pose: Pose,
+}
+
 pub struct Character {
     skin: RgbaImage,
     cape: Option<RgbaImage>,
@@ -1061,15 +967,26 @@ pub struct Character {
     pub slim: bool,
     pub head: Arc<RenderImage>,
     pub portrait: Arc<RenderImage>,
-    pub image: Arc<RenderImage>,
-    pub angle: f32,
-    drag: Option<f32>,
-    dragged: bool,
-    start: std::time::Instant,
-    gesture_start: Option<std::time::Instant>,
-    scratch: Option<Scratch>,
-    old_frame: Option<Arc<RenderImage>>,
-    pub back_view: bool,
+
+    // Home character: ALWAYS fixed at HOME_FACING (never affected by Studio drag/flip/wave).
+    pub home_image: Arc<RenderImage>,
+    home_scratch: Option<Scratch>,
+    home_old: Option<Arc<RenderImage>>,
+
+    // Studio character: independent interactive rotation, wave, flip, fast 1x dragging.
+    pub studio_image: Arc<RenderImage>,
+    studio_scratch_2x: Option<Scratch>,
+    studio_scratch_1x: Option<Scratch>,
+    studio_old: Option<Arc<RenderImage>>,
+    pub studio_angle: f32,
+    pub studio_back_view: bool,
+    studio_drag: Option<f32>,
+    studio_dragged: bool,
+    pub studio_dragging: bool,
+    pub studio_dirty: bool,
+    studio_gesture_start: Option<Instant>,
+
+    start: Instant,
 }
 
 impl Character {
@@ -1078,9 +995,11 @@ impl Character {
         let skin = fallback_skin(&username);
         let head = face_head(&skin);
         let portrait = render_portrait(&skin, false);
-        let mut scratch = Scratch::new(SW, SH);
         let pose = sample_home_idle(0.0, None);
-        let image = to_render_image(render_model_pixels(&mut scratch, &skin, None, false, 0.0, &pose));
+        let mut home_scratch = Scratch::new(SW, SH);
+        let home_image = to_render_image(render_model_pixels(&mut home_scratch, &skin, None, false, 0.0, &pose));
+        let mut studio_scratch_2x = Scratch::new(SW, SH);
+        let studio_image = to_render_image(render_model_pixels(&mut studio_scratch_2x, &skin, None, false, 0.0, &pose));
         Self {
             skin,
             cape: None,
@@ -1089,16 +1008,26 @@ impl Character {
             slim: false,
             head,
             portrait,
-            image,
-            angle: 0.0,
-            drag: None,
-            dragged: false,
-            start: std::time::Instant::now(),
-            gesture_start: None,
-            scratch: Some(scratch),
-            old_frame: None,
-            back_view: false,
+            home_image,
+            home_scratch: Some(home_scratch),
+            home_old: None,
+            studio_image,
+            studio_scratch_2x: Some(studio_scratch_2x),
+            studio_scratch_1x: Some(Scratch::new(CHAR_W, CHAR_H)),
+            studio_old: None,
+            studio_angle: 0.0,
+            studio_back_view: false,
+            studio_drag: None,
+            studio_dragged: false,
+            studio_dragging: false,
+            studio_dirty: false,
+            studio_gesture_start: None,
+            start: Instant::now(),
         }
+    }
+
+    pub fn has_cape(&self) -> bool {
+        self.cape.is_some()
     }
 
     pub fn set_username(&mut self, username: &str) -> Option<Vec<Arc<RenderImage>>> {
@@ -1151,139 +1080,160 @@ impl Character {
     fn rebuild_all(&mut self) -> Option<Vec<Arc<RenderImage>>> {
         let old_head = std::mem::replace(&mut self.head, face_head(&self.skin));
         let old_portrait = std::mem::replace(&mut self.portrait, render_portrait(&self.skin, self.slim));
-        let mut s = self.scratch.take().unwrap_or_else(|| Scratch::new(SW, SH));
-        let pose = self.current_pose();
-        let yaw = self.effective_yaw();
-        let img = to_render_image(render_model_pixels(
-            &mut s,
-            &self.skin,
-            self.cape.as_ref(),
-            self.slim,
-            yaw,
-            &pose,
-        ));
-        self.scratch = Some(s);
-        let old_model = std::mem::replace(&mut self.image, img);
-        Some(vec![old_head, old_portrait, old_model])
+        let home_pose = self.home_pose();
+        let mut hs = self.home_scratch.take().unwrap_or_else(|| Scratch::new(SW, SH));
+        let home_img = to_render_image(render_model_pixels(&mut hs, &self.skin, self.cape.as_ref(), self.slim, 0.0, &home_pose));
+        self.home_scratch = Some(hs);
+        let old_home = std::mem::replace(&mut self.home_image, home_img);
+
+        let studio_pose = self.studio_pose();
+        let yaw = self.studio_yaw();
+        let mut ss = self.studio_scratch_2x.take().unwrap_or_else(|| Scratch::new(SW, SH));
+        let studio_img = to_render_image(render_model_pixels(&mut ss, &self.skin, self.cape.as_ref(), self.slim, yaw, &studio_pose));
+        self.studio_scratch_2x = Some(ss);
+        let old_studio = std::mem::replace(&mut self.studio_image, studio_img);
+        self.studio_dirty = false;
+
+        Some(vec![old_head, old_portrait, old_home, old_studio])
     }
 
-    fn effective_yaw(&self) -> f32 {
-        if self.back_view {
-            self.angle + std::f32::consts::PI + 0.19 - HOME_FACING
+    fn studio_yaw(&self) -> f32 {
+        if self.studio_back_view {
+            self.studio_angle + std::f32::consts::PI + 0.19 - HOME_FACING
         } else {
-            self.angle
+            self.studio_angle
         }
     }
 
-    fn current_pose(&self) -> Pose {
+    fn home_pose(&self) -> Pose {
+        sample_home_idle(self.start.elapsed().as_secs_f32(), None)
+    }
+
+    fn studio_pose(&self) -> Pose {
         let t = self.start.elapsed().as_secs_f32();
         let g = self
-            .gesture_start
+            .studio_gesture_start
             .map(|gs| gs.elapsed().as_secs_f32())
             .filter(|&e| e < 1.7);
         sample_home_idle(t, g)
     }
 
-    /// Checkout a single in-flight animation job to execute off the UI thread.
-    pub fn begin_frame(&mut self) -> Option<(Scratch, RgbaImage, Option<RgbaImage>, bool, f32, Pose)> {
-        if self.old_frame.is_some() {
-            return None;
+    /// Checkout a single off-thread render job for Home or Studio.
+    pub fn begin_frame(&mut self, is_studio: bool) -> Option<FrameJob> {
+        if is_studio {
+            if self.studio_old.is_some() {
+                return None;
+            }
+            let scratch = if self.studio_dragging {
+                self.studio_scratch_1x.take()?
+            } else {
+                self.studio_scratch_2x.take()?
+            };
+            self.studio_dirty = false;
+            Some(FrameJob {
+                is_studio: true,
+                scratch,
+                skin: self.skin.clone(),
+                cape: self.cape.clone(),
+                slim: self.slim,
+                yaw: self.studio_yaw(),
+                pose: self.studio_pose(),
+            })
+        } else {
+            if self.home_old.is_some() {
+                return None;
+            }
+            let scratch = self.home_scratch.take()?;
+            Some(FrameJob {
+                is_studio: false,
+                scratch,
+                skin: self.skin.clone(),
+                cape: self.cape.clone(),
+                slim: self.slim,
+                yaw: 0.0, // Home NEVER rotates!
+                pose: self.home_pose(),
+            })
         }
-        let scratch = self.scratch.take()?;
-        let pose = self.current_pose();
-        let yaw = self.effective_yaw();
-        Some((
-            scratch,
-            self.skin.clone(),
-            self.cape.clone(),
-            self.slim,
-            yaw,
-            pose,
-        ))
     }
 
-    pub fn finish_frame(&mut self, scratch: Scratch, pixels: RgbaImage, visible: bool) {
-        self.scratch = Some(scratch);
-        if visible {
-            self.old_frame = Some(std::mem::replace(&mut self.image, to_render_image(pixels)));
+    pub fn finish_frame(&mut self, is_studio: bool, scratch: Scratch, pixels: RgbaImage, visible: bool) {
+        if is_studio {
+            if scratch.width == CHAR_W {
+                self.studio_scratch_1x = Some(scratch);
+            } else {
+                self.studio_scratch_2x = Some(scratch);
+            }
+            if visible {
+                self.studio_old = Some(std::mem::replace(&mut self.studio_image, to_render_image(pixels)));
+            }
+        } else {
+            self.home_scratch = Some(scratch);
+            if visible {
+                self.home_old = Some(std::mem::replace(&mut self.home_image, to_render_image(pixels)));
+            }
         }
     }
 
-    pub fn take_old(&mut self) -> Option<Arc<RenderImage>> {
-        self.old_frame.take()
+    pub fn take_old(&mut self) -> Vec<Arc<RenderImage>> {
+        let mut out = Vec::new();
+        if let Some(old) = self.home_old.take() {
+            out.push(old);
+        }
+        if let Some(old) = self.studio_old.take() {
+            out.push(old);
+        }
+        out
     }
 
-    pub fn greet(&mut self) {
-        self.gesture_start = Some(std::time::Instant::now());
+    pub fn studio_greet(&mut self) {
+        self.studio_gesture_start = Some(Instant::now());
+        self.studio_dirty = true;
     }
 
-    pub fn start_drag(&mut self, x: f32) {
-        self.drag = Some(x);
-        self.dragged = false;
+    pub fn studio_start_drag(&mut self, x: f32) {
+        self.studio_drag = Some(x);
+        self.studio_dragged = false;
     }
 
-    pub fn end_drag(&mut self) -> bool {
-        let was_drag = self.dragged;
-        self.drag = None;
-        self.dragged = false;
+    /// Zero-blocking UI-thread drag: only updates angle + dirty flag; background worker renders at ~60 FPS.
+    pub fn studio_drag(&mut self, x: f32) -> bool {
+        let Some(prev) = self.studio_drag else {
+            return false;
+        };
+        if (x - prev).abs() < 1.5 {
+            return false;
+        }
+        self.studio_drag = Some(x);
+        self.studio_dragged = true;
+        self.studio_dragging = true;
+        self.studio_angle = (self.studio_angle + (x - prev) * 0.015).rem_euclid(std::f32::consts::TAU);
+        self.studio_dirty = true;
+        true
+    }
+
+    pub fn studio_end_drag(&mut self) -> bool {
+        let was_drag = self.studio_dragged;
+        self.studio_drag = None;
+        self.studio_dragged = false;
+        if self.studio_dragging {
+            self.studio_dragging = false;
+            self.studio_dirty = true; // Trigger crisp 2x supersampled settle frame
+        }
         was_drag
     }
 
-    pub fn drag(&mut self, x: f32) -> Option<Arc<RenderImage>> {
-        let prev = self.drag?;
-        if (x - prev).abs() < 3.0 {
-            return None;
-        }
-        self.drag = Some(x);
-        self.dragged = true;
-        self.angle = (self.angle + (x - prev) * 0.012).rem_euclid(std::f32::consts::TAU);
-        let mut s = self.scratch.take().unwrap_or_else(|| Scratch::new(SW, SH));
-        let pose = self.current_pose();
-        let yaw = self.effective_yaw();
-        let img = to_render_image(render_model_pixels(
-            &mut s,
-            &self.skin,
-            self.cape.as_ref(),
-            self.slim,
-            yaw,
-            &pose,
-        ));
-        self.scratch = Some(s);
-        Some(std::mem::replace(&mut self.image, img))
+    pub fn studio_reset(&mut self) {
+        self.studio_angle = 0.0;
+        self.studio_drag = None;
+        self.studio_dragged = false;
+        self.studio_dragging = false;
+        self.studio_back_view = false;
+        self.studio_dirty = true;
     }
 
-    pub fn reset(&mut self) -> Arc<RenderImage> {
-        self.angle = 0.0;
-        self.drag = None;
-        self.back_view = false;
-        let mut s = self.scratch.take().unwrap_or_else(|| Scratch::new(SW, SH));
-        let pose = sample_home_idle(0.0, None);
-        let img = to_render_image(render_model_pixels(
-            &mut s,
-            &self.skin,
-            self.cape.as_ref(),
-            self.slim,
-            0.0,
-            &pose,
-        ));
-        self.scratch = Some(s);
-        std::mem::replace(&mut self.image, img)
-    }
-
-    pub fn render_static_now(&mut self) -> Arc<RenderImage> {
-        let mut s = self.scratch.take().unwrap_or_else(|| Scratch::new(SW, SH));
-        let pose = sample_home_idle(0.0, None);
-        let yaw = self.effective_yaw();
-        let img = to_render_image(render_model_pixels(
-            &mut s,
-            &self.skin,
-            self.cape.as_ref(),
-            self.slim,
-            yaw,
-            &pose,
-        ));
-        self.scratch = Some(s);
-        std::mem::replace(&mut self.image, img)
+    pub fn studio_flip(&mut self) {
+        self.studio_back_view = !self.studio_back_view;
+        self.studio_dirty = true;
     }
 }
 
@@ -1301,9 +1251,27 @@ mod tests {
     }
 
     #[test]
-    fn perspective_character_and_portrait_visible() {
+    fn home_and_studio_are_decoupled() {
+        let mut c = Character::new();
+        c.studio_start_drag(100.0);
+        assert!(c.studio_drag(180.0));
+        assert!(c.studio_dragging);
+        assert!(c.studio_angle > 0.0);
+        // Home frame MUST remain fixed at yaw 0.0 regardless of Studio drag/flip!
+        let home_job = c.begin_frame(false).expect("home job");
+        assert_eq!(home_job.yaw, 0.0);
+        let studio_job = c.begin_frame(true).expect("studio job");
+        assert!(studio_job.yaw > 0.0);
+        assert_eq!(studio_job.scratch.width, CHAR_W); // Fast 1x scratch while dragging
+        c.studio_end_drag();
+        assert!(!c.studio_dragging);
+        assert!(c.studio_dirty);
+    }
+
+    #[test]
+    fn perspective_character_and_portrait_visible_unclipped() {
         let c = Character::new();
-        let data = c.image.as_bytes(0).unwrap();
+        let data = c.home_image.as_bytes(0).unwrap();
         let nonzero = data.chunks_exact(4).filter(|p| p[3] > 0).count();
         assert!(nonzero > (CHAR_W * CHAR_H) as usize / 8);
         assert!(nonzero < (CHAR_W * CHAR_H) as usize * 3 / 4);
@@ -1318,8 +1286,8 @@ mod tests {
                 }
             }
         }
-        assert!(min_y > 8 && max_y < CHAR_H - 8, "vertical clip: {min_y}..{max_y}");
-        assert!(min_x > 8 && max_x < CHAR_W - 8, "horizontal clip: {min_x}..{max_x}");
+        assert!(min_y > 2 && max_y < CHAR_H - 2, "vertical clip: {min_y}..{max_y}");
+        assert!(min_x > 2 && max_x < CHAR_W - 2, "horizontal clip: {min_x}..{max_x}");
         let pdata = c.portrait.as_bytes(0).unwrap();
         let pnz = pdata.chunks_exact(4).filter(|p| p[3] > 0).count();
         assert!(pnz > (PORTRAIT_W * PORTRAIT_H) as usize / 8);

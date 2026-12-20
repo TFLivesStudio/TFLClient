@@ -48,7 +48,15 @@ impl Launcher {
             (width * 0.235).clamp(220., 340.)
         };
         let hero_w = (width - 86. - 14. - if show_feed { feed_w + 12. } else { 0. }).max(320.);
-        let backdrop: gpui::ImageSource = if self.prefs.dusk {
+        let backdrop: gpui::ImageSource = if !self.prefs.background_id.starts_with("animated:")
+            && self.prefs.background_id != "static:dusk"
+            && let Some(bg) = self
+                .custom_backgrounds
+                .iter()
+                .find(|b| format!("custom:{}", b.id) == self.prefs.background_id)
+        {
+            bg.path.clone().into()
+        } else if self.prefs.dusk {
             self.dusk_image
                 .as_ref()
                 .expect("dusk prepared before Home render")
@@ -58,15 +66,21 @@ impl Launcher {
             self.eldervale.image.clone().into()
         };
 
-        // Explicit vertical bands so the nametag NEVER overlaps the character's head,
-        // and feet sit cleanly right above the Play bar across 1008x711 and 1280x820.
+        // Window-size-independent hero framing:
+        // The fixed Home character ALWAYS spans from just below the user tag
+        // down behind the Play button (Play button slightly overlaps the feet!).
         let top_bar_h = if height <= 635. { 44. } else { 56. };
-        let quick_reserve = if self.prefs.home_quick { 74. } else { 22. };
-        let play_h = (height * 0.095).clamp(56., 74.);
-        let name_size = (width * 0.036).clamp(26., 48.);
-        let name_block_h = name_size * 1.15 + 4.;
-        let avail_for_stage = (height - top_bar_h - 16. - quick_reserve - play_h - 24. - name_block_h).max(120.);
-        let char_h = (avail_for_stage * 1.04).clamp(130., 460.);
+        let quick_h = if self.prefs.home_quick { 70. } else { 22. };
+        let play_h = (height * 0.092).clamp(56., 74.);
+        let detail_pill_h = 26.;
+        let name_size = (width * 0.036).clamp(24., 46.);
+        let name_top_pad = (height * 0.022).clamp(10., 24.);
+        let name_block_h = name_top_pad + name_size * 1.15 + 8.;
+        let stage_h = (height - top_bar_h - 14.).max(260.);
+        let char_top = name_block_h + 2.;
+        // Let the character bottom extend slightly past the top of the Play bar so Play overlaps the feet.
+        let char_bottom_reserve = quick_h + play_h * 0.34;
+        let char_h = (stage_h - char_top - char_bottom_reserve).max(160.);
         let char_w = char_h * (crate::character::CHAR_W as f32 / crate::character::CHAR_H as f32);
 
         // Split Play + Picker bar matching RC8 pixel/modern geometry.
@@ -102,7 +116,7 @@ impl Launcher {
             .flex()
             .items_center()
             .gap_1()
-            .h(px(26.))
+            .h(px(detail_pill_h))
             .px_2()
             .mb(if p.pixel { px(-1.) } else { px(4.) })
             .text_color(rgb(0xeef1f6))
@@ -227,38 +241,48 @@ impl Launcher {
             );
         }
 
-        // Nametag strictly separated above the character head.
+        // Authentic Minecraft translucent nametag so the background clearly shows through.
+        let uname = self.account_name().to_owned();
         let nametag = div()
             .flex_shrink_0()
-            .pt(px((height * 0.025).clamp(12., 28.)))
+            .pt(px(name_top_pad))
             .pb(px(2.))
             .flex()
             .justify_center()
             .child(
                 div()
-                    .px(px(if p.pixel { 10. } else { 4. }))
-                    .py(px(if p.pixel { 2. } else { 0. }))
+                    .relative()
+                    .px(px(12.))
+                    .py(px(3.))
+                    .bg(rgba(0x00000048))
+                    .rounded(px(if p.pixel { 0. } else { 3. }))
                     .font_family("Monocraft")
-                    .font_weight(FontWeight::BOLD)
+                    .font_weight(FontWeight::NORMAL)
                     .text_size(px(name_size))
                     .line_height(px(name_size * 1.12))
-                    .text_color(rgb(0xffffff))
-                    .bg(if p.pixel {
-                        rgba(0x102a40bf)
-                    } else {
-                        rgba(0x00000000)
-                    })
-                    .child(self.account_name().to_owned()),
+                    .child(
+                        div()
+                            .relative()
+                            .child(
+                                div()
+                                    .absolute()
+                                    .top(px(2.))
+                                    .left(px(2.))
+                                    .text_color(rgba(0x0000007a))
+                                    .child(uname.clone()),
+                            )
+                            .child(div().relative().text_color(rgb(0xffffff)).child(uname)),
+                    ),
             );
 
-        // Quick access bar matching RC8 Pixel (#080c15 flat) and Modern (dark pill buttons).
+        // Quick access bar matching RC8 Pixel and Modern with crisp Monocraft & real favicons.
         let quick_bar: AnyElement = if self.prefs.home_quick {
             let addresses: Vec<String> = if self.visual_fixture {
                 vec![
-                    "play.example.test".into(),
                     "mc.hypixel.net".into(),
-                    "jogar.mush.com.br".into(),
+                    "play.wynncraft.com".into(),
                     "mc.universocraft.com".into(),
+                    "play.mccisland.net".into(),
                 ]
             } else if !self.prefs.favorite_servers.is_empty() {
                 self.prefs
@@ -270,7 +294,7 @@ impl Launcher {
             } else {
                 vec![
                     "mc.hypixel.net".into(),
-                    "jogar.mush.com.br".into(),
+                    "play.wynncraft.com".into(),
                     "mc.universocraft.com".into(),
                     "mc.hycraft.us".into(),
                 ]
@@ -301,15 +325,23 @@ impl Launcher {
             .justify_center()
             .gap(px(if p.pixel { 10. } else { 6. }))
             .h(px(42.))
-            .px(px(10.))
+            .px(px(12.))
             .max_w(px(hero_w - 20.));
 
             row = row.child(
                 div()
                     .font_family(if p.pixel { "Monocraft" } else { "Inter" })
-                    .text_size(px(if p.pixel { 10. } else { 9.5 }))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(rgb(p.accent))
+                    .text_size(px(if p.pixel { 11.5 } else { 9.5 }))
+                    .font_weight(if p.pixel {
+                        FontWeight::NORMAL
+                    } else {
+                        FontWeight::SEMIBOLD
+                    })
+                    .text_color(rgb(if p.pixel {
+                        crate::theme::mix_rgb(p.accent, p.text, 0.16)
+                    } else {
+                        p.accent
+                    }))
                     .whitespace_nowrap()
                     .flex_shrink_0()
                     .child("ACCESO RÁPIDO"),
@@ -317,6 +349,17 @@ impl Launcher {
 
             for (idx, addr) in addresses.into_iter().take(max_show).enumerate() {
                 let display = truncate_addr(&addr);
+                let fav_icon: AnyElement = if let Some(st) =
+                    self.server_pings.get(&addr.to_ascii_lowercase())
+                    && let Some(img) = &st.favicon
+                {
+                    gpui::img(img.clone())
+                        .size(px(13.))
+                        .object_fit(gpui::ObjectFit::Contain)
+                        .into_any_element()
+                } else {
+                    icon("globe", 12., if p.pixel { 0x9da7ba } else { 0x9de6da }).into_any_element()
+                };
                 let chip = if p.pixel {
                     div()
                         .id(gpui::SharedString::from(format!("quick-{idx}")))
@@ -326,7 +369,7 @@ impl Launcher {
                         .px_1()
                         .cursor_pointer()
                         .hover(|s| s.opacity(0.82))
-                        .child(icon("globe", 12., 0x9da7ba))
+                        .child(fav_icon)
                         .child(
                             div()
                                 .text_size(px(10.5))
@@ -353,7 +396,7 @@ impl Launcher {
                         .border_color(rgb(p.quick_pill_border))
                         .cursor_pointer()
                         .hover(|s| s.bg(rgb(0x26354d)))
-                        .child(icon("globe", 11.5, 0x9de6da))
+                        .child(fav_icon)
                         .child(
                             div()
                                 .text_size(px(10.5))
@@ -408,6 +451,24 @@ impl Launcher {
                     .size_full()
                     .bg(rgba(0x101b3622)),
             )
+            // Fixed Home character layered BEHIND the Play button, spanning from below nametag to behind feet.
+            .child(
+                div()
+                    .absolute()
+                    .left_0()
+                    .right_0()
+                    .top(px(char_top))
+                    .bottom(px(char_bottom_reserve))
+                    .flex()
+                    .items_end()
+                    .justify_center()
+                    .child(
+                        gpui::img(self.character.home_image.clone())
+                            .h(px(char_h))
+                            .w(px(char_w))
+                            .object_fit(gpui::ObjectFit::Contain),
+                    ),
+            )
             .child(
                 div()
                     .relative()
@@ -416,23 +477,7 @@ impl Launcher {
                     .flex_col()
                     .items_center()
                     .child(nametag)
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_h(px(120.))
-                            .w_full()
-                            .flex()
-                            .items_end()
-                            .justify_center()
-                            .overflow_hidden()
-                            .child(
-                                gpui::img(self.character.image.clone())
-                                    .h(px(char_h))
-                                    .w(px(char_w))
-                                    .mb(px(-10.))
-                                    .object_fit(gpui::ObjectFit::Contain),
-                            ),
-                    )
+                    .child(div().flex_1())
                     .child(play)
                     .child(quick_bar),
             );

@@ -128,7 +128,7 @@ impl Launcher {
                     .relative()
                     .pt(px(14.))
                     .child(
-                        gpui::img(self.character.image.clone())
+                        gpui::img(self.character.studio_image.clone())
                             .h(px(char_h))
                             .w(px(char_w))
                             .object_fit(gpui::ObjectFit::Contain),
@@ -137,25 +137,24 @@ impl Launcher {
             .on_mouse_down(
                 gpui::MouseButton::Left,
                 cx.listener(|s, e: &gpui::MouseDownEvent, _, _| {
-                    s.character.start_drag(f32::from(e.position.x));
+                    s.character.studio_start_drag(f32::from(e.position.x));
                 }),
             )
-            .on_mouse_move(cx.listener(|s, e: &gpui::MouseMoveEvent, w, cx| {
+            .on_mouse_move(cx.listener(|s, e: &gpui::MouseMoveEvent, _, cx| {
                 if e.pressed_button == Some(gpui::MouseButton::Left) {
-                    if let Some(old) = s.character.drag(f32::from(e.position.x)) {
-                        let _ = w.drop_image(old);
+                    if s.character.studio_drag(f32::from(e.position.x)) {
                         cx.notify();
                     }
                 } else {
-                    s.character.end_drag();
+                    s.character.studio_end_drag();
                 }
             }))
             .on_mouse_up(
                 gpui::MouseButton::Left,
                 cx.listener(|s, _: &gpui::MouseUpEvent, _, cx| {
-                    let dragged = s.character.end_drag();
+                    let dragged = s.character.studio_end_drag();
                     if !dragged {
-                        s.character.greet();
+                        s.character.studio_greet();
                         cx.notify();
                     }
                 }),
@@ -197,7 +196,7 @@ impl Launcher {
                         icon("hand", 14., p.text).into_any_element(),
                         false,
                         true,
-                        |s, _| s.character.greet(),
+                        |s, _| s.character.studio_greet(),
                     ))
                     .child(self.control(
                         cx,
@@ -205,10 +204,7 @@ impl Launcher {
                         icon("switch", 14., p.text).into_any_element(),
                         false,
                         true,
-                        |s, _| {
-                            s.character.back_view = !s.character.back_view;
-                            s.pending_rerender = true;
-                        },
+                        |s, _| s.character.studio_flip(),
                     )),
             );
 
@@ -228,9 +224,8 @@ impl Launcher {
                     .hover(|s| s.text_color(rgb(p.text)).opacity(0.9))
                     .child(icon("refresh", 13., p.muted))
                     .child("Restaurar vista")
-                    .on_click(cx.listener(|s, _, w, cx| {
-                        let old = s.character.reset();
-                        let _ = w.drop_image(old);
+                    .on_click(cx.listener(|s, _, _, cx| {
+                        s.character.studio_reset();
                         cx.notify();
                     })),
             );
@@ -309,11 +304,31 @@ impl Launcher {
                         .child("Mis capas"),
                 )
                 .child(
-                    p.panel().child(p.muted(if self.microsoft.is_some() {
-                        "La capa activa de tu cuenta Microsoft se muestra automáticamente en el modelo 3D."
-                    } else {
-                        "Inicia sesión con Microsoft en Ajustes → Cuentas para cargar tu skin y capa oficial."
-                    })),
+                    p.panel()
+                        .child(
+                            div()
+                                .font_weight(FontWeight::BOLD)
+                                .child(if self.character.has_cape() {
+                                    "Capa oficial detectada"
+                                } else {
+                                    "Sin capa activa"
+                                }),
+                        )
+                        .child(p.muted(if self.character.has_cape() {
+                            "Tu perfil tiene una capa oficial cargada. Gira el modelo 3D o pulsa el botón de voltear para verla en la espalda."
+                        } else if self.microsoft.is_some() {
+                            "Tu cuenta Microsoft no tiene una capa equipada actualmente."
+                        } else {
+                            "Si tu nombre de usuario corresponde a una cuenta premium, la capa oficial se descarga automáticamente desde Mojang."
+                        }))
+                        .child(self.button(
+                            cx,
+                            "studio-flip-cape",
+                            "Ver espalda",
+                            false,
+                            true,
+                            |s, _| s.character.studio_flip(),
+                        )),
                 )
                 .into_any_element(),
             _ => {
@@ -368,7 +383,7 @@ impl Launcher {
                         .justify_center()
                         .gap_1()
                         .child(
-                            gpui::img(self.character.image.clone())
+                            gpui::img(self.character.home_image.clone())
                                 .h(px(130.))
                                 .w(px(100.))
                                 .object_fit(gpui::ObjectFit::Contain),

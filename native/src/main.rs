@@ -8,9 +8,11 @@ mod model;
 mod modrinth;
 mod scene;
 mod scene_data;
+mod servers;
 mod theme;
 mod ui;
 mod visual;
+mod win_window;
 mod worlds;
 
 use gpui::{

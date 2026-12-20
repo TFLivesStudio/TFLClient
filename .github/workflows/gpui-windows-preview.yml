@@ -62,22 +62,29 @@ jobs:
           Copy-Item 'assets/steve-front.png' $art
           Copy-Item 'assets/steve-head.png' $art
           if (Test-Path '../static/engine-icons') { Copy-Item '../static/engine-icons' $art -Recurse }
+          if (Test-Path '../static/banners/thumbnails') {
+            New-Item -ItemType Directory -Path (Join-Path $art 'banners') -Force | Out-Null
+            Copy-Item '../static/banners/thumbnails' (Join-Path $art 'banners') -Recurse
+          }
           Copy-Item '../LICENSE' $out
           Copy-Item 'Cargo.lock' $out
           Copy-Item 'dependency-tree.txt' $out
           Get-FileHash (Join-Path $out 'tflclient-gpui.exe') -Algorithm SHA256 | Format-List | Out-File (Join-Path $out 'SHA256.txt')
           @'
           TFL Client · GPUI Preview
-          Experimental, port de la interfaz RC8; no reemplaza TFL Client RC8.
-          Eldervale conserva su escena procedural; el personaje usa un modelo nativo 3D con giro en el estudio. Skins remotas y capas aún pendientes.
+          Experimental, port nativo completo de la interfaz RC8; no reemplaza TFL Client RC8.
+          Incluye:
+          - Lobby de Inicio con personaje 3D independiente (fijo) y fondos divididos en Estáticos (con carga de imágenes propias) y Animados (Eldervale).
+          - Estudio de Personaje 3D fluido fuera del hilo UI con skins y capas automáticas desde Mojang (incluso para nombres offline premium).
+          - Directorio de 24 servidores públicos con ping TCP en vivo, favoritos guardados y creador de servidores locales (11 motores, consola interactiva, EULA y server.properties).
+          - Asistente de creación de instancias (cuadrícula con portadas/lista, experimentales, loaders dinámicos) y explorador de modpacks de Modrinth.
+          - Panel lateral derecho unificado de notificaciones y actividad.
+          - Configuración completa con Modo avanzado funcional y correcciones nativas de ventana en Windows (maximizar/restaurar y arrastre).
           Extrae el ZIP y ejecuta tflclient-gpui.exe.
           Windows x64 con Direct3D 11 y drivers actualizados.
-          Perfil: %LOCALAPPDATA%\TFLClient-GPUI-Preview
+          Perfil aislado: %LOCALAPPDATA%\TFLClient-GPUI-Preview
           Sin Tauri, WebView2, Bun o Node en la cadena de ejecución.
-          Cuenta local o Microsoft temporal (no se guardan credenciales); no importes tu perfil de producción.
-          Vanilla/Fabric/Quilt y Forge/NeoForge con versión explícita.
-          Contenido local JAR/ZIP con activación, desactivación y archivado.
-          TFL Selection, sesiones persistentes, tiendas de contenido, servidores, addons y updater pendientes.
+          Aún pendiente: TFL Selection, persistencia de sesión en el llavero del sistema y actualizador firmado.
           '@ | Set-Content (Join-Path $out 'LEEME.txt') -Encoding utf8
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

@@ -104,6 +104,9 @@ impl Launcher {
         let Some(i) = self.selected_instance() else {
             return div().child("Selecciona una instancia.").into_any_element();
         };
+        if i.is_server() {
+            return self.server_detail(i, cx, p);
+        }
 
         let header = p
             .surface(p.library, false)
@@ -1242,6 +1245,414 @@ impl Launcher {
                     ),
             )
             .child(archive)
+            .into_any_element()
+    }
+
+    fn server_detail(&self, i: &Instance, cx: &Context<Self>, p: Palette) -> AnyElement {
+        let name = i.name.clone();
+        let name_toggle = name.clone();
+        let name_eula = name.clone();
+        let name_cmd = name.clone();
+        let name_reload = name.clone();
+        let name_save_props = name.clone();
+        let name_folder = name.clone();
+        let engine = i
+            .extra
+            .get("server_type")
+            .and_then(|v| v.as_str())
+            .unwrap_or("vanilla")
+            .to_ascii_uppercase();
+        let (running, local_ip, port, eula_accepted) = self
+            .server_status
+            .get(&name)
+            .cloned()
+            .unwrap_or((false, None, 25565, true));
+        let local_addr = format!("localhost:{port}");
+        let lan_addr = local_ip.map(|ip| format!("{ip}:{port}"));
+
+        let header = p
+            .surface(p.library, false)
+            .min_h(px(86.))
+            .flex_shrink_0()
+            .px(px(18.))
+            .py(px(12.))
+            .flex()
+            .items_center()
+            .gap_4()
+            .child(self.instance_mark(i, p, 56.))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .child(
+                                div()
+                                    .text_size(px(22.))
+                                    .font_weight(FontWeight::BOLD)
+                                    .overflow_hidden()
+                                    .whitespace_nowrap()
+                                    .child(name.clone()),
+                            )
+                            .child(
+                                div()
+                                    .px_2()
+                                    .py(px(2.))
+                                    .rounded(px(99.))
+                                    .bg(rgb(if running { 0x166534 } else { p.elevated }))
+                                    .text_size(px(10.5))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(rgb(if running { 0x86efac } else { p.muted }))
+                                    .child(if running { "En línea" } else { "Detenido" }),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .child(
+                                p.surface(p.library_card, false)
+                                    .px_2()
+                                    .py(px(2.))
+                                    .text_size(px(11.))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child(i.mc_version.clone()),
+                            )
+                            .child(
+                                p.surface(p.library_card, false)
+                                    .px_2()
+                                    .py(px(2.))
+                                    .text_size(px(11.))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child(engine),
+                            )
+                            .child(p.muted(format!("Puerto {port}"))),
+                    ),
+            )
+            .child(self.control(
+                cx,
+                "srv-det-folder",
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .whitespace_nowrap()
+                    .child(icon("folder", 15., p.text))
+                    .child("Carpeta")
+                    .into_any_element(),
+                false,
+                true,
+                move |s, _| s.send(Command::OpenFolder(Some(name_folder.clone())), false),
+            ))
+            .child(self.control(
+                cx,
+                "srv-det-power",
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .whitespace_nowrap()
+                    .child(icon(
+                        if running { "stop" } else { "play" },
+                        14.,
+                        if running { 0xffffff } else { p.accent_fg },
+                    ))
+                    .child(if running { "Detener" } else { "Iniciar" })
+                    .into_any_element(),
+                !running,
+                running || eula_accepted,
+                move |s, _| {
+                    if running {
+                        s.send(Command::StopServer(name_toggle.clone()), false);
+                    } else {
+                        s.send(Command::LaunchServer(name_toggle.clone()), false);
+                    }
+                },
+            ));
+
+        let tab_bar = div()
+            .bg(rgb(p.input))
+            .border_1()
+            .border_t_0()
+            .border_color(rgb(if p.pixel { p.frame.edge } else { p.border }))
+            .px(px(10.))
+            .py(px(6.))
+            .flex()
+            .items_center()
+            .gap_2()
+            .flex_shrink_0()
+            .child(self.button(
+                cx,
+                "srv-dtab-console",
+                "Consola",
+                !matches!(self.detail_tab, DetailTab::Logs | DetailTab::Settings),
+                true,
+                |s, _| s.detail_tab = DetailTab::Overview,
+            ))
+            .child(self.button(
+                cx,
+                "srv-dtab-props",
+                "server.properties",
+                self.detail_tab == DetailTab::Logs,
+                true,
+                move |s, _| {
+                    s.detail_tab = DetailTab::Logs;
+                    if let Some(sel) = s.selected.clone() {
+                        s.send(Command::ReadServerProperties(sel), false);
+                    }
+                },
+            ))
+            .child(self.button(
+                cx,
+                "srv-dtab-settings",
+                "Configuración",
+                self.detail_tab == DetailTab::Settings,
+                true,
+                |s, _| s.detail_tab = DetailTab::Settings,
+            ));
+
+        let local_copy = local_addr.clone();
+        let conn_strip = p
+            .surface(p.panel, false)
+            .px_3()
+            .py_2()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .justify_between()
+            .gap_3()
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_4()
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .child(icon("signal", 14., p.accent))
+                            .child(div().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).child(format!("Local: {local_addr}"))),
+                    )
+                    .when_some(lan_addr.clone(), |d, lan| {
+                        d.child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap_2()
+                                .child(icon("globe-2", 14., p.muted))
+                                .child(p.muted(format!("LAN: {lan}"))),
+                        )
+                    }),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(self.button(
+                        cx,
+                        "srv-copy-local",
+                        "Copiar local",
+                        false,
+                        true,
+                        move |s, cx| {
+                            cx.write_to_clipboard(gpui::ClipboardItem::new_string(local_copy.clone()));
+                            s.push_notice(super::NoticeKind::Info, "Dirección copiada", local_copy.clone());
+                        },
+                    ))
+                    .when_some(lan_addr, |d, lan| {
+                        d.child(self.button(
+                            cx,
+                            "srv-copy-lan",
+                            "Copiar LAN",
+                            false,
+                            true,
+                            move |s, cx| {
+                                cx.write_to_clipboard(gpui::ClipboardItem::new_string(lan.clone()));
+                                s.push_notice(super::NoticeKind::Info, "IP LAN copiada", lan.clone());
+                            },
+                        ))
+                    }),
+            );
+
+        let body: AnyElement = match self.detail_tab {
+            DetailTab::Logs => p
+                .panel()
+                .flex_1()
+                .min_h_0()
+                .gap_3()
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .child(div().font_weight(FontWeight::BOLD).child("Editor de server.properties"))
+                        .child(
+                            div()
+                                .flex()
+                                .gap_2()
+                                .child(self.button(
+                                    cx,
+                                    "srv-props-reload",
+                                    "Recargar",
+                                    false,
+                                    true,
+                                    move |s, _| {
+                                        s.send(Command::ReadServerProperties(name_reload.clone()), false);
+                                    },
+                                ))
+                                .child(self.button(
+                                    cx,
+                                    "srv-props-save",
+                                    "Guardar",
+                                    true,
+                                    true,
+                                    move |s, cx| {
+                                        let content = s.server_props_input.read(cx).value().to_string();
+                                        s.send(
+                                            Command::SaveServerProperties(name_save_props.clone(), content),
+                                            false,
+                                        );
+                                    },
+                                )),
+                        ),
+                )
+                .child(
+                    p.surface(p.input, false)
+                        .flex_1()
+                        .min_h(px(180.))
+                        .p_2()
+                        .child(Input::new(&self.server_props_input).appearance(false)),
+                )
+                .child(p.muted("Reinicia el servidor después de guardar cambios para que surtan efecto."))
+                .into_any_element(),
+            DetailTab::Settings => self.management_panel(cx, p, i),
+            _ => {
+                let mut log_el = div()
+                    .id("srv-console-scroll")
+                    .flex_1()
+                    .min_h(px(200.))
+                    .overflow_y_scroll()
+                    .bg(rgb(p.input))
+                    .border_1()
+                    .border_color(rgb(p.border_subtle))
+                    .rounded(px(4.))
+                    .p_3()
+                    .flex()
+                    .flex_col()
+                    .gap(px(2.));
+                if let Some(lines) = self.server_logs.get(&name) {
+                    if lines.is_empty() {
+                        log_el = log_el.child(p.muted("El servidor aún no ha emitido salida."));
+                    } else {
+                        for line in lines {
+                            log_el = log_el.child(
+                                div()
+                                    .text_size(px(11.5))
+                                    .text_color(rgb(p.secondary))
+                                    .child(line.clone()),
+                            );
+                        }
+                    }
+                } else {
+                    log_el = log_el.child(p.muted("Inicia el servidor para ver la consola en tiempo real."));
+                }
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(log_el)
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .child(
+                                p.surface(p.input, false)
+                                    .flex_1()
+                                    .h(px(36.))
+                                    .px_2()
+                                    .flex()
+                                    .items_center()
+                                    .child(Input::new(&self.server_cmd_input).appearance(false)),
+                            )
+                            .child(self.control(
+                                cx,
+                                "srv-send-cmd",
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap_2()
+                                    .whitespace_nowrap()
+                                    .child(icon("send", 13., p.accent_fg))
+                                    .child("Enviar")
+                                    .into_any_element(),
+                                true,
+                                running,
+                                move |s, cx| {
+                                    let cmd = s.server_cmd_input.read(cx).value().trim().to_owned();
+                                    if !cmd.is_empty() {
+                                        s.send(Command::SendServerCommand(name_cmd.clone(), cmd), false);
+                                        s.server_cmd_clear = true;
+                                    }
+                                },
+                            )),
+                    )
+                    .into_any_element()
+            }
+        };
+
+        div()
+            .size_full()
+            .min_h_0()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .p_4()
+            .bg(rgb(p.workspace))
+            .border_1()
+            .border_color(rgb(if p.pixel { p.frame.edge } else { p.border }))
+            .rounded(px(if p.pixel { 0. } else { 6. }))
+            .child(div().flex().flex_col().child(header).child(tab_bar))
+            .when(!eula_accepted, |d| {
+                d.child(
+                    p.surface_outlined(0x422006, 0xeab308, false, 5.)
+                        .p_3()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap_3()
+                        .child(
+                            div()
+                                .flex_1()
+                                .text_size(px(12.))
+                                .text_color(rgb(0xfef08a))
+                                .child("Debes aceptar la EULA de Minecraft antes de iniciar este servidor."),
+                        )
+                        .child(self.button(
+                            cx,
+                            "srv-accept-eula",
+                            "Aceptar EULA",
+                            true,
+                            true,
+                            move |s, _| {
+                                s.send(Command::AcceptServerEula(name_eula.clone()), false);
+                            },
+                        )),
+                )
+            })
+            .child(conn_strip)
+            .child(body)
             .into_any_element()
     }
 }

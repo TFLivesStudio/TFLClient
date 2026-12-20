@@ -1,5 +1,7 @@
-//! Overlays: Command Palette (Ctrl+K), Account dropdown menu, and Create Instance dialog.
-use super::{Launcher, Page, SettingsTab};
+//! Overlays: Command Palette (Ctrl+K), Account dropdown menu, and unified
+//! RIGHT-docked Notifications + Activity sidebar drawer (allows multitasking).
+use super::{Launcher, NoticeKind, Page, SettingsTab};
+use crate::backend::Command;
 use crate::theme::Palette;
 use crate::visual::icon;
 use gpui::{AnyElement, Context, FontWeight, SharedString, div, px, rgb, rgba, prelude::*};
@@ -17,14 +19,22 @@ impl Launcher {
 
         for inst in &self.instances {
             let name = inst.name.clone();
-            let hint = format!("{} · {}", inst.mc_version, inst.loader.label());
+            let hint = if inst.is_server() {
+                format!("Servidor · {}", inst.mc_version)
+            } else {
+                format!("{} · {}", inst.mc_version, inst.loader.label())
+            };
+            let is_srv = inst.is_server();
             items.push((
                 inst.name.clone(),
                 hint,
-                "boxes",
+                if is_srv { "server" } else { "boxes" },
                 Box::new(move |s: &mut Self| {
                     s.selected = Some(name.clone());
                     s.open_manage();
+                    if is_srv {
+                        s.send(Command::ReadServerProperties(name.clone()), false);
+                    }
                     s.command_palette_open = false;
                 }),
             ));
@@ -49,17 +59,26 @@ impl Launcher {
         ));
         items.push((
             "Crear instancia".into(),
-            "Acción".into(),
+            "Asistente".into(),
             "plus",
             Box::new(|s: &mut Self| {
-                s.choose(Page::Create);
+                s.open_create_chooser();
+                s.command_palette_open = false;
+            }),
+        ));
+        items.push((
+            "Crear servidor".into(),
+            "Instancia local".into(),
+            "server",
+            Box::new(|s: &mut Self| {
+                s.open_create_server();
                 s.command_palette_open = false;
             }),
         ));
         items.push((
             "Servidores".into(),
-            "Favoritos".into(),
-            "globe",
+            "Directorio y favoritos".into(),
+            "globe-2",
             Box::new(|s: &mut Self| {
                 s.choose(Page::Servers);
                 s.command_palette_open = false;
@@ -81,6 +100,16 @@ impl Launcher {
             Box::new(|s: &mut Self| {
                 s.settings_tab = SettingsTab::Appearance;
                 s.choose(Page::Settings);
+                s.command_palette_open = false;
+            }),
+        ));
+        items.push((
+            "Notificaciones y actividad".into(),
+            "Panel lateral".into(),
+            "bell",
+            Box::new(|s: &mut Self| {
+                s.activity_drawer_open = true;
+                s.unread_notices = 0;
                 s.command_palette_open = false;
             }),
         ));
@@ -289,6 +318,327 @@ impl Launcher {
                 cx.notify();
             }))
             .child(menu)
+            .into_any_element()
+    }
+
+    /// Unified RIGHT-docked Notifications + Activity sidebar drawer (360px wide, never fullscreen).
+    pub(super) fn activity_drawer_overlay(&self, cx: &Context<Self>, p: Palette, top_h: f32) -> AnyElement {
+        let running_servers: Vec<String> = self
+            .server_status
+            .iter()
+            .filter_map(|(k, st)| st.0.then(|| k.clone()))
+            .collect();
+
+        // Section 1: En curso
+        let mut active_sec = div().flex().flex_col().gap_2();
+        let has_active = self.busy || self.running.is_some() || !running_servers.is_empty();
+        if !has_active {
+            active_sec = active_sec.child(
+                p.surface(p.panel, false)
+                    .p_3()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(icon("check", 14., p.muted))
+                    .child(p.muted("Sin tareas activas en este momento.")),
+            );
+        } else {
+            if self.busy || self.running.is_some() {
+                let mut card = p
+                    .surface(p.panel, false)
+                    .p_3()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .child(
+                                div()
+                                    .size(px(8.))
+                                    .rounded_full()
+                                    .bg(rgb(if self.error {
+                                        p.error
+                                    } else if self.running.is_some() {
+                                        0x22c55e
+                                    } else {
+                                        p.accent
+                                    })),
+                            )
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .font_weight(FontWeight::BOLD)
+                                    .text_size(px(12.5))
+                                    .overflow_hidden().whitespace_nowrap()
+                                    .child(self.status.clone()),
+                            ),
+                    );
+                if let Some((cur, tot)) = self.progress {
+                    let frac = if tot == 0 {
+                        0.0
+                    } else {
+                        (cur as f32 / tot as f32).clamp(0.0, 1.0)
+                    };
+                    card = card.child(
+                        div()
+                            .h(px(4.))
+                            .w_full()
+                            .bg(rgb(p.border))
+                            .child(div().h(px(4.)).bg(rgb(p.accent)).w(gpui::relative(frac))),
+                    );
+                }
+                let mut actions = div().flex().items_center().gap_2();
+                if self.preparing_game {
+                    actions = actions.child(self.button(
+                        cx,
+                        "drawer-cancel-prep",
+                        if self.cancel_requested {
+                            "Cancelando…"
+                        } else {
+                            "Cancelar"
+                        },
+                        false,
+                        !self.cancel_requested,
+                        |s, _| s.cancel_preparation(),
+                    ));
+                }
+                if self.running.is_some() {
+                    actions = actions.child(self.button(
+                        cx,
+                        "drawer-stop-game",
+                        "Detener",
+                        false,
+                        true,
+                        |s, _| {
+                            s.running = None;
+                            s.send(Command::Stop, false);
+                        },
+                    ));
+                }
+                actions = actions.child(self.button(
+                    cx,
+                    "drawer-toggle-console",
+                    if self.drawer_show_console {
+                        "Ocultar consola"
+                    } else {
+                        "Ver consola"
+                    },
+                    false,
+                    true,
+                    |s, _| s.drawer_show_console = !s.drawer_show_console,
+                ));
+                card = card.child(actions);
+                if self.drawer_show_console {
+                    let mut log = div()
+                        .id("drawer-console-scroll")
+                        .max_h(px(150.))
+                        .overflow_y_scroll()
+                        .bg(rgb(p.input))
+                        .p_2()
+                        .rounded(px(4.))
+                        .flex()
+                        .flex_col()
+                        .gap(px(2.));
+                    if self.logs.is_empty() {
+                        log = log.child(p.muted("Sin salida de consola todavía."));
+                    } else {
+                        for line in self.logs.iter().rev().take(40).rev() {
+                            log = log.child(
+                                div()
+                                    .text_size(px(10.5))
+                                    .text_color(rgb(p.secondary))
+                                    .child(line.clone()),
+                            );
+                        }
+                    }
+                    card = card.child(log);
+                }
+                active_sec = active_sec.child(card);
+            }
+
+            for (idx, srv_name) in running_servers.into_iter().enumerate() {
+                let n = srv_name.clone();
+                active_sec = active_sec.child(
+                    p.surface(p.panel, false)
+                        .p_3()
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .child(icon("server", 15., 0x22c55e))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .flex()
+                                .flex_col()
+                                .child(div().font_weight(FontWeight::BOLD).overflow_hidden().whitespace_nowrap().child(srv_name))
+                                .child(p.muted("Servidor en línea")),
+                        )
+                        .child(self.button(
+                            cx,
+                            SharedString::from(format!("drawer-stop-srv-{idx}")),
+                            "Detener",
+                            false,
+                            true,
+                            move |s, _| s.send(Command::StopServer(n.clone()), false),
+                        )),
+                );
+            }
+        }
+
+        // Section 2: Historial
+        let mut history = div().flex().flex_col().gap_2();
+        if self.notifications.is_empty() {
+            history = history.child(
+                p.surface(p.panel, false)
+                    .p_3()
+                    .child(p.muted("No hay avisos recientes.")),
+            );
+        } else {
+            for (idx, n) in self.notifications.iter().enumerate() {
+                let (glyph, color) = match n.kind {
+                    NoticeKind::Success => ("check", 0x22c55e),
+                    NoticeKind::Error => ("x", p.error),
+                    NoticeKind::Info => ("bell", p.accent),
+                };
+                history = history.child(
+                    p.surface(p.panel, false)
+                        .id(SharedString::from(format!("notice-{idx}")))
+                        .p_3()
+                        .flex()
+                        .items_start()
+                        .gap_2()
+                        .child(div().pt(px(2.)).child(icon(glyph, 14., color)))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .flex()
+                                .flex_col()
+                                .gap(px(2.))
+                                .child(
+                                    div()
+                                        .text_size(px(12.))
+                                        .font_weight(FontWeight::BOLD)
+                                        .child(n.title.clone()),
+                                )
+                                .child(
+                                    div()
+                                        .text_size(px(11.5))
+                                        .text_color(rgb(p.muted))
+                                        .child(n.message.clone()),
+                                ),
+                        ),
+                );
+            }
+        }
+
+        div()
+            .id("activity-drawer-shell")
+            .absolute()
+            .top(px(top_h))
+            .right_0()
+            .bottom_0()
+            .w(px(360.))
+            .bg(rgb(p.workspace))
+            .border_l_1()
+            .border_t_1()
+            .border_color(rgb(p.border))
+            .flex()
+            .flex_col()
+            .shadow_lg()
+            .on_click(|_, _, _| {})
+            .child(
+                div()
+                    .h(px(48.))
+                    .flex_shrink_0()
+                    .px_4()
+                    .border_b_1()
+                    .border_color(rgb(p.border_subtle))
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .font_weight(FontWeight::BOLD)
+                            .text_size(px(14.))
+                            .child(icon("bell", 15., p.accent))
+                            .child("Notificaciones y actividad"),
+                    )
+                    .child(self.control(
+                        cx,
+                        "drawer-close",
+                        icon("x", 14., p.text).into_any_element(),
+                        false,
+                        true,
+                        |s, _| s.activity_drawer_open = false,
+                    )),
+            )
+            .child(
+                div()
+                    .id("drawer-scroll")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .p_4()
+                    .flex()
+                    .flex_col()
+                    .gap_4()
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap_2()
+                            .child(
+                                div()
+                                    .text_size(px(11.))
+                                    .font_weight(FontWeight::BOLD)
+                                    .text_color(rgb(p.secondary))
+                                    .child("EN CURSO"),
+                            )
+                            .child(active_sec),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap_2()
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .justify_between()
+                                    .child(
+                                        div()
+                                            .text_size(px(11.))
+                                            .font_weight(FontWeight::BOLD)
+                                            .text_color(rgb(p.secondary))
+                                            .child("HISTORIAL"),
+                                    )
+                                    .when(!self.notifications.is_empty(), |d| {
+                                        d.child(self.button(
+                                            cx,
+                                            "drawer-clear-notices",
+                                            "Limpiar",
+                                            false,
+                                            true,
+                                            |s, _| {
+                                                s.notifications.clear();
+                                                s.unread_notices = 0;
+                                            },
+                                        ))
+                                    }),
+                            )
+                            .child(history),
+                    ),
+            )
             .into_any_element()
     }
 }

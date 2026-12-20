@@ -1,19 +1,26 @@
 //! Modular native GPUI shell matching RC8 (`feat/frontend-reimagined`, `1c9b1fc`).
 //! All controls render directly through GPUI with zero WebView/Tauri dependencies.
+mod creation;
 mod detail;
 mod home;
 mod library;
 mod overlays;
+mod servers;
 mod settings;
 mod studio;
 
-use crate::backend::{self, CatalogVersion, Command, Event};
+use crate::backend::{self, CatalogVersion, Command, CustomBackground, Event};
 use crate::model::{ArchivedInstance, Instance, Loader, Preferences, Theme};
+use crate::servers::ServerEngine;
 use crate::theme::Palette;
 use crate::visual::{self, icon};
-use gpui::{AnyElement, Context, Entity, FontWeight, SharedString, StyledImage, Window, div, px, rgb, rgba, prelude::*};
+use gpui::{
+    AnyElement, Context, Entity, FontWeight, RenderImage, SharedString, StyledImage, Window, div,
+    px, rgb, prelude::*,
+};
 use gpui_component::input::InputState;
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
+use std::sync::Arc;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Page {
@@ -21,11 +28,9 @@ pub(super) enum Page {
     Library,
     Servers,
     Studio,
-    Create,
     Manage,
     Content,
     Settings,
-    Activity,
 }
 
 impl Page {
@@ -35,9 +40,7 @@ impl Page {
             Self::Library | Self::Manage | Self::Content => "Biblioteca",
             Self::Servers => "Servidores",
             Self::Studio => "Personaje",
-            Self::Create => "Crear",
             Self::Settings => "Configuración",
-            Self::Activity => "Actividad",
         }
     }
     fn icon(self) -> &'static str {
@@ -47,8 +50,6 @@ impl Page {
             Self::Servers => "globe",
             Self::Studio => "shirt",
             Self::Settings => "settings",
-            Self::Activity => "activity",
-            Self::Create => "plus",
         }
     }
 }
@@ -96,6 +97,29 @@ pub(super) enum DetailTab {
     Settings,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum NoticeKind {
+    Info,
+    Success,
+    Error,
+}
+
+pub(super) struct NoticeItem {
+    pub kind: NoticeKind,
+    pub title: String,
+    pub message: String,
+}
+
+pub(super) struct ServerPingDisplay {
+    pub online: bool,
+    pub latency_ms: Option<u64>,
+    pub players_online: Option<u32>,
+    pub players_max: Option<u32>,
+    pub version: Option<String>,
+    pub motd: Option<String>,
+    pub favicon: Option<Arc<RenderImage>>,
+}
+
 pub struct Launcher {
     page: Page,
     detail_tab: DetailTab,
@@ -121,8 +145,23 @@ pub struct Launcher {
     username: Entity<InputState>,
     server_name: Entity<InputState>,
     server_addr: Entity<InputState>,
+    server_search: Entity<InputState>,
+    server_cmd_input: Entity<InputState>,
+    server_props_input: Entity<InputState>,
+    server_props_pending: Option<String>,
+    server_cmd_clear: bool,
+    create_server_port: Entity<InputState>,
+    modpack_query: Entity<InputState>,
     modrinth_query: Entity<InputState>,
     palette_query: Entity<InputState>,
+    accent_hex_input: Entity<InputState>,
+    jvm_args_input: Entity<InputState>,
+    env_vars_input: Entity<InputState>,
+    jre8_input: Entity<InputState>,
+    jre17_input: Entity<InputState>,
+    jre21_input: Entity<InputState>,
+    jre25_input: Entity<InputState>,
+    prefs_inputs_pending: bool,
     loader: Loader,
     edit_name: Entity<InputState>,
     edit_memory: Option<u32>,
@@ -133,18 +172,44 @@ pub struct Launcher {
     picker: bool,
     account_menu_open: bool,
     command_palette_open: bool,
+    activity_drawer_open: bool,
+    drawer_show_console: bool,
+    notifications: VecDeque<NoticeItem>,
+    unread_notices: usize,
     settings_tab: SettingsTab,
+    bg_tab: u8,
+    custom_backgrounds: Vec<CustomBackground>,
+    java_status: Vec<(u8, bool)>,
+    servers_tab: u8,
+    servers_pinged: bool,
+    server_pings: HashMap<String, ServerPingDisplay>,
+    server_filter_lang: &'static str,
+    server_sort: u8,
+    server_page: usize,
+    server_logs: HashMap<String, VecDeque<String>>,
+    server_status: HashMap<String, (bool, Option<String>, u16, bool)>,
+    create_modal: u8,
+    create_step: u8,
+    create_grid: bool,
+    create_experimental: bool,
+    create_loader_versions: Vec<String>,
+    selected_loader_version: String,
+    create_server_engine: ServerEngine,
+    create_server_versions: Vec<String>,
+    create_server_version: String,
+    create_server_mem: u32,
+    create_server_eula: bool,
+    modpack_hits: Vec<crate::modrinth::SearchHit>,
     visual_fixture: bool,
     component_theme: Option<bool>,
     character: crate::character::Character,
     pending_slim: Option<bool>,
-    pending_rerender: bool,
     pending_clear_skin: bool,
     local_skin_name: Option<String>,
     studio_tab: u8,
     eldervale: crate::scene::Scene,
     hardware: Option<crate::hardware::SystemStatus>,
-    dusk_image: Option<std::sync::Arc<gpui::RenderImage>>,
+    dusk_image: Option<Arc<RenderImage>>,
     hardware_loaded: bool,
     microsoft: Option<String>,
     auth_device: Option<(String, String)>,
@@ -158,10 +223,10 @@ pub struct Launcher {
     worlds: Vec<crate::worlds::WorldItem>,
     backups: Vec<crate::worlds::BackupItem>,
     screenshots: Vec<crate::worlds::ScreenshotItem>,
-    cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    cancel: Arc<std::sync::atomic::AtomicBool>,
     preparing_game: bool,
     cancel_requested: bool,
-    pending_drop_images: Vec<std::sync::Arc<gpui::RenderImage>>,
+    pending_drop_images: Vec<Arc<RenderImage>>,
     focus_handle: gpui::FocusHandle,
 }
 
@@ -193,7 +258,8 @@ impl Launcher {
         let executor = cx.background_executor().clone();
         cx.spawn(async move |weak, cx| loop {
             let Ok((visible, work)) = weak.update(cx, |s, _| {
-                let visible = s.page == Page::Home && !s.prefs.dusk && !s.visual_fixture;
+                let is_eldervale = !s.prefs.dusk && s.prefs.background_id == "animated:eldervale";
+                let visible = s.page == Page::Home && is_eldervale && !s.visual_fixture;
                 (visible, if visible { s.eldervale.begin() } else { None })
             }) else {
                 break;
@@ -207,7 +273,9 @@ impl Launcher {
                     .await;
                 if weak
                     .update(cx, |s, cx| {
-                        let visible = s.page == Page::Home && !s.prefs.dusk && !s.visual_fixture;
+                        let is_eldervale =
+                            !s.prefs.dusk && s.prefs.background_id == "animated:eldervale";
+                        let visible = s.page == Page::Home && is_eldervale && !s.visual_fixture;
                         s.eldervale.finish(world, pixels, visible);
                         if visible {
                             cx.notify();
@@ -224,34 +292,47 @@ impl Launcher {
         })
         .detach();
 
-        // Background 3D character breathing/glance/wave animation worker (~20 fps when visible).
+        // Background decoupled 3D character worker:
+        // - Home stays fixed front-3/4 (never affected by Studio rotation).
+        // - Studio runs fast 1x frames (~60 FPS) while dragging, crisp 2x on idle/release.
         let executor = cx.background_executor().clone();
         cx.spawn(async move |weak, cx| loop {
-            let Ok((visible, job)) = weak.update(cx, |s, _| {
+            let Ok((visible, fast, job)) = weak.update(cx, |s, _| {
+                let is_studio = s.page == Page::Studio;
                 let visible = matches!(s.page, Page::Home | Page::Studio) && !s.visual_fixture;
-                (visible, if visible { s.character.begin_frame() } else { None })
+                let fast = is_studio && (s.character.studio_dragging || s.character.studio_dirty);
+                (
+                    visible,
+                    fast,
+                    if visible {
+                        s.character.begin_frame(is_studio)
+                    } else {
+                        None
+                    },
+                )
             }) else {
                 break;
             };
-            if let Some((mut scratch, skin, cape, slim, yaw, pose)) = job {
+            if let Some(mut job) = job {
+                let job_is_studio = job.is_studio;
                 let (scratch, pixels) = executor
                     .spawn(async move {
                         let pixels = crate::character::render_model_pixels(
-                            &mut scratch,
-                            &skin,
-                            cape.as_ref(),
-                            slim,
-                            yaw,
-                            &pose,
+                            &mut job.scratch,
+                            &job.skin,
+                            job.cape.as_ref(),
+                            job.slim,
+                            job.yaw,
+                            &job.pose,
                         );
-                        (scratch, pixels)
+                        (job.scratch, pixels)
                     })
                     .await;
                 if weak
                     .update(cx, |s, cx| {
                         let visible =
                             matches!(s.page, Page::Home | Page::Studio) && !s.visual_fixture;
-                        s.character.finish_frame(scratch, pixels, visible);
+                        s.character.finish_frame(job_is_studio, scratch, pixels, visible);
                         if visible {
                             cx.notify();
                         }
@@ -261,8 +342,15 @@ impl Launcher {
                     break;
                 }
             }
+            let delay_ms = if fast {
+                16
+            } else if visible {
+                50
+            } else {
+                250
+            };
             executor
-                .timer(std::time::Duration::from_millis(if visible { 50 } else { 250 }))
+                .timer(std::time::Duration::from_millis(delay_ms))
                 .await;
         })
         .detach();
@@ -308,10 +396,18 @@ impl Launcher {
         cx.observe(&search, |_, _, cx| cx.notify()).detach();
         let settings_search = cx.new(|cx| InputState::new(window, cx).placeholder("Buscar…"));
         cx.observe(&settings_search, |_, _, cx| cx.notify()).detach();
-        let palette_query = cx.new(|cx| InputState::new(window, cx).placeholder("Buscar instancia o acción…"));
+        let palette_query =
+            cx.new(|cx| InputState::new(window, cx).placeholder("Buscar instancia o acción…"));
         cx.observe(&palette_query, |_, _, cx| cx.notify()).detach();
-        let modrinth_query = cx.new(|cx| InputState::new(window, cx).placeholder("Buscar en Modrinth…"));
+        let modrinth_query =
+            cx.new(|cx| InputState::new(window, cx).placeholder("Buscar en Modrinth…"));
         cx.observe(&modrinth_query, |_, _, cx| cx.notify()).detach();
+        let server_search =
+            cx.new(|cx| InputState::new(window, cx).placeholder("Buscar servidor o IP…"));
+        cx.observe(&server_search, |_, _, cx| cx.notify()).detach();
+        let version =
+            cx.new(|cx| InputState::new(window, cx).placeholder("Buscar versión (ej. 1.21.4)"));
+        cx.observe(&version, |_, _, cx| cx.notify()).detach();
 
         let mut view = Self {
             page: Page::Home,
@@ -333,13 +429,42 @@ impl Launcher {
             instance_log: Vec::new(),
             path: String::new(),
             name: cx.new(|cx| InputState::new(window, cx).placeholder("Ej. Survival 1.21")),
-            version: cx.new(|cx| InputState::new(window, cx).placeholder("O escribe una versión exacta")),
-            loader_version: cx.new(|cx| InputState::new(window, cx).placeholder("Automática para Fabric / Quilt")),
-            username: cx.new(|cx| InputState::new(window, cx).placeholder("Nuevo nombre local (3–16)")),
+            version,
+            loader_version: cx
+                .new(|cx| InputState::new(window, cx).placeholder("Automática para Fabric / Quilt")),
+            username: cx
+                .new(|cx| InputState::new(window, cx).placeholder("Nuevo nombre local (3–16)")),
             server_name: cx.new(|cx| InputState::new(window, cx).placeholder("Nombre del servidor")),
             server_addr: cx.new(|cx| InputState::new(window, cx).placeholder("mc.ejemplo.net")),
+            server_search,
+            server_cmd_input: cx
+                .new(|cx| InputState::new(window, cx).placeholder("Comando de consola (ej. list, say hola)")),
+            server_props_input: cx.new(|cx| {
+                InputState::new(window, cx).placeholder("server-port=25565\nmotd=Mi servidor")
+            }),
+            server_props_pending: None,
+            server_cmd_clear: false,
+            create_server_port: cx
+                .new(|cx| InputState::new(window, cx).placeholder("25565 (opcional)")),
+            modpack_query: cx
+                .new(|cx| InputState::new(window, cx).placeholder("Buscar modpack en Modrinth…")),
             modrinth_query,
             palette_query,
+            accent_hex_input: cx.new(|cx| InputState::new(window, cx).placeholder("#3b82f6")),
+            jvm_args_input: cx.new(|cx| {
+                InputState::new(window, cx).placeholder("Argumentos JVM (ej. -XX:+UseG1GC)")
+            }),
+            env_vars_input: cx.new(|cx| {
+                InputState::new(window, cx).placeholder("Variables de entorno (KEY=VALUE)")
+            }),
+            jre8_input: cx.new(|cx| InputState::new(window, cx).placeholder("Ruta Java 8 (opcional)")),
+            jre17_input: cx
+                .new(|cx| InputState::new(window, cx).placeholder("Ruta Java 17 (opcional)")),
+            jre21_input: cx
+                .new(|cx| InputState::new(window, cx).placeholder("Ruta Java 21 (opcional)")),
+            jre25_input: cx
+                .new(|cx| InputState::new(window, cx).placeholder("Ruta Java 25 (opcional)")),
+            prefs_inputs_pending: false,
             loader: Loader::Vanilla,
             microsoft: None,
             auth_device: None,
@@ -356,7 +481,9 @@ impl Launcher {
             cancel,
             preparing_game: false,
             cancel_requested: false,
-            edit_name: cx.new(|cx| InputState::new(window, cx).placeholder("Dejar vacío para conservar el nombre")),
+            edit_name: cx.new(|cx| {
+                InputState::new(window, cx).placeholder("Dejar vacío para conservar el nombre")
+            }),
             edit_memory: None,
             confirm_archive: false,
             search,
@@ -365,12 +492,38 @@ impl Launcher {
             picker: false,
             account_menu_open: false,
             command_palette_open: false,
+            activity_drawer_open: false,
+            drawer_show_console: false,
+            notifications: VecDeque::new(),
+            unread_notices: 0,
             settings_tab: SettingsTab::General,
+            bg_tab: 0,
+            custom_backgrounds: Vec::new(),
+            java_status: Vec::new(),
+            servers_tab: 0,
+            servers_pinged: false,
+            server_pings: HashMap::new(),
+            server_filter_lang: "all",
+            server_sort: 0,
+            server_page: 0,
+            server_logs: HashMap::new(),
+            server_status: HashMap::new(),
+            create_modal: 0,
+            create_step: 0,
+            create_grid: true,
+            create_experimental: false,
+            create_loader_versions: Vec::new(),
+            selected_loader_version: String::new(),
+            create_server_engine: ServerEngine::Paper,
+            create_server_versions: Vec::new(),
+            create_server_version: String::new(),
+            create_server_mem: 4096,
+            create_server_eula: false,
+            modpack_hits: Vec::new(),
             visual_fixture: false,
             component_theme: None,
             character: crate::character::Character::new(),
             pending_slim: None,
-            pending_rerender: false,
             pending_clear_skin: false,
             local_skin_name: None,
             studio_tab: 0,
@@ -387,12 +540,36 @@ impl Launcher {
         view
     }
 
+    pub(super) fn push_notice(
+        &mut self,
+        kind: NoticeKind,
+        title: impl Into<String>,
+        message: impl Into<String>,
+    ) {
+        if self.notifications.len() >= 40 {
+            self.notifications.pop_back();
+        }
+        self.notifications.push_front(NoticeItem {
+            kind,
+            title: title.into(),
+            message: message.into(),
+        });
+        if !self.activity_drawer_open {
+            self.unread_notices = self.unread_notices.saturating_add(1);
+        }
+    }
+
     fn setup_fixture(&mut self, mode: &str) {
         self.visual_fixture = true;
         self.ready = true;
         self.prefs.username = "Alex".into();
         self.prefs.offline_accounts = vec!["Alex".into()];
         self.prefs.dusk = !mode.contains("animated");
+        self.prefs.background_id = if mode.contains("animated") {
+            "animated:eldervale".into()
+        } else {
+            "static:dusk".into()
+        };
         self.prefs.theme = if mode.contains("oled") {
             Theme::Oled
         } else if mode.contains("light") {
@@ -402,6 +579,30 @@ impl Launcher {
         };
         self.prefs.pixel = !mode.contains("modern");
         self.prefs.accent = 0x3b82f6;
+        self.java_status = vec![(8, true), (17, true), (21, true), (25, false)];
+
+        for (addr, ms, online, max, ver, motd) in [
+            ("mc.hypixel.net", 42, 34210, 200000, "1.8-1.21", "Hypixel Network [1.8-1.21]"),
+            ("play.wynncraft.com", 68, 1840, 5000, "1.20.4", "Wynncraft · The Minecraft MMORPG"),
+            ("mc.universocraft.com", 55, 8920, 25000, "1.8-1.21", "UniversoCraft · Comunidad ES"),
+            ("play.mccisland.net", 91, 2150, 10000, "1.21.4", "MCC Island · Open Beta"),
+            ("play.cubecraft.net", 112, 4310, 15000, "1.20.6", "CubeCraft Games"),
+            ("play.infection.fun", 74, 420, 2000, "1.21.1", "Infection · Survival ES"),
+        ] {
+            self.server_pings.insert(
+                addr.to_owned(),
+                ServerPingDisplay {
+                    online: true,
+                    latency_ms: Some(ms),
+                    players_online: Some(online),
+                    players_max: Some(max),
+                    version: Some(ver.into()),
+                    motd: Some(motd.into()),
+                    favicon: None,
+                },
+            );
+        }
+
         for (name, uuid, loader, version) in [
             ("Horizontes", "horizons", Loader::Fabric, "1.21.1"),
             ("Create · New beginnings", "create", Loader::Forge, "1.21.1"),
@@ -426,6 +627,16 @@ impl Launcher {
         self.selected = Some("Horizontes".into());
         if mode.contains("library") {
             self.page = Page::Library;
+        } else if mode.contains("servers") {
+            self.page = Page::Servers;
+            self.servers_tab = 0;
+        } else if mode.contains("settings-scenes") {
+            self.page = Page::Settings;
+            self.settings_tab = SettingsTab::Scenes;
+            self.bg_tab = 0;
+        } else if mode.contains("settings-general") {
+            self.page = Page::Settings;
+            self.settings_tab = SettingsTab::General;
         } else if mode.contains("settings") {
             self.page = Page::Settings;
             self.settings_tab = SettingsTab::Appearance;
@@ -451,20 +662,52 @@ impl Launcher {
                 self.ready = true;
                 self.pending_slim = Some(prefs.slim_model);
                 self.prefs = prefs;
+                self.prefs_inputs_pending = true;
                 self.path = path;
                 self.set_instances(instances);
                 self.status = "Todo listo".into();
+                // Ping quick-access / favorite servers so Home displays real favicons.
+                let mut addrs: Vec<String> = self
+                    .prefs
+                    .favorite_servers
+                    .iter()
+                    .take(4)
+                    .map(|s| s.address.clone())
+                    .collect();
+                if addrs.is_empty() {
+                    addrs = vec![
+                        "mc.hypixel.net".into(),
+                        "play.wynncraft.com".into(),
+                        "mc.universocraft.com".into(),
+                        "mc.hycraft.us".into(),
+                    ];
+                }
+                let _ = self.tx.try_send(Command::PingServers(addrs));
             }
             Event::Instances(instances) => self.set_instances(instances),
             Event::Versions(versions) => self.catalog_versions = versions,
+            Event::LoaderVersions {
+                mc_version,
+                loader,
+                versions,
+            } => {
+                if self.chosen_version == mc_version && self.loader == loader {
+                    self.selected_loader_version = versions.first().cloned().unwrap_or_default();
+                    self.create_loader_versions = versions;
+                }
+            }
             Event::Archived(items) => self.archived = items,
             Event::Preferences(prefs) => {
                 self.busy = false;
                 self.prefs = prefs;
+                self.prefs_inputs_pending = true;
                 self.status = "Preferencias guardadas".into();
                 self.error = false;
             }
-            Event::Notice(s) => self.status = s,
+            Event::Notice(s) => {
+                self.status = s.clone();
+                self.push_notice(NoticeKind::Info, "Aviso", s);
+            }
             Event::AuthDevice { code, url } => {
                 self.auth_device = Some((code, url));
                 self.status = "Esperando autorización en Microsoft".into();
@@ -491,6 +734,9 @@ impl Launcher {
                     self.modrinth_hits = hits;
                 }
             }
+            Event::ModrinthModpacks(hits) => {
+                self.modpack_hits = hits;
+            }
             Event::Worlds { instance, items } => {
                 if self.selected.as_deref() == Some(instance.as_str()) {
                     self.worlds = items;
@@ -511,8 +757,70 @@ impl Launcher {
                     self.instance_log = lines;
                 }
             }
-            Event::Cosmetics { skin, cape, slim } => {
-                if let Some(old) = self.character.set_remote_profile(skin, cape, slim) {
+            Event::ServerPing(status) => {
+                let key = status.address.to_ascii_lowercase();
+                let favicon = status.favicon_bgra.map(|img| {
+                    Arc::new(RenderImage::new(smallvec::smallvec![image::Frame::new(img)]))
+                });
+                if let Some(old) = self.server_pings.insert(
+                    key,
+                    ServerPingDisplay {
+                        online: status.online,
+                        latency_ms: status.latency_ms,
+                        players_online: status.players_online,
+                        players_max: status.players_max,
+                        version: status.version,
+                        motd: status.motd,
+                        favicon,
+                    },
+                ) && let Some(old_tex) = old.favicon
+                {
+                    self.pending_drop_images.push(old_tex);
+                }
+            }
+            Event::ServerVersions { engine, versions } => {
+                if self.create_server_engine == engine {
+                    self.create_server_version = versions.first().cloned().unwrap_or_default();
+                    self.create_server_versions = versions;
+                }
+            }
+            Event::ServerStatus {
+                instance,
+                running,
+                local_ip,
+                port,
+                eula_accepted,
+            } => {
+                self.server_status
+                    .insert(instance, (running, local_ip, port, eula_accepted));
+            }
+            Event::ServerLog { instance, line } => {
+                let entry = self.server_logs.entry(instance).or_default();
+                if entry.len() >= 250 {
+                    entry.pop_front();
+                }
+                entry.push_back(line);
+            }
+            Event::ServerProperties { instance, content } => {
+                if self.selected.as_deref() == Some(instance.as_str()) {
+                    self.server_props_pending = Some(content);
+                }
+            }
+            Event::JavaStatus(statuses) => {
+                self.java_status = statuses;
+            }
+            Event::Backgrounds(bgs) => {
+                self.custom_backgrounds = bgs;
+            }
+            Event::Cosmetics {
+                username,
+                skin,
+                cape,
+                slim,
+            } => {
+                if username.eq_ignore_ascii_case(self.account_name())
+                    && let Some(old) = self.character.set_remote_profile(skin, cape, slim)
+                {
                     self.pending_drop_images.extend(old);
                 }
             }
@@ -522,6 +830,11 @@ impl Launcher {
                     self.pending_drop_images.extend(old);
                 }
                 self.status = format!("Skin cargada en vista previa: {name}");
+                self.push_notice(
+                    NoticeKind::Success,
+                    "Skin aplicada",
+                    format!("Vista previa actualizada con {name}."),
+                );
             }
             Event::AuthAccount(name) => {
                 self.microsoft = name;
@@ -538,7 +851,8 @@ impl Launcher {
                 self.running = None;
                 self.progress = None;
                 self.error = true;
-                self.status = s;
+                self.status = s.clone();
+                self.push_notice(NoticeKind::Error, "Error", s);
             }
             Event::Busy(s) => {
                 self.busy = true;
@@ -563,6 +877,7 @@ impl Launcher {
                 self.busy = true;
                 self.status = format!("{s} en ejecución");
                 self.progress = None;
+                self.push_notice(NoticeKind::Success, "Instancia iniciada", format!("{s} está en ejecución."));
             }
             Event::Log(s) => {
                 if self.logs.len() >= 150 {
@@ -577,9 +892,12 @@ impl Launcher {
                 self.auth_device = None;
                 self.running = None;
                 self.busy = false;
-                self.status = s;
+                self.status = s.clone();
                 self.progress = None;
                 self.error = false;
+                if !s.is_empty() && s != "Todo listo" {
+                    self.push_notice(NoticeKind::Success, "Completado", s);
+                }
             }
         }
     }
@@ -625,6 +943,13 @@ impl Launcher {
         self.page = page;
         self.picker = false;
         self.account_menu_open = false;
+        if page == Page::Servers && !self.servers_pinged && !self.visual_fixture {
+            self.servers_pinged = true;
+            self.ping_all_directory();
+        }
+        if page == Page::Settings && self.settings_tab == SettingsTab::Game && !self.visual_fixture {
+            self.send(Command::CheckJavaStatus, false);
+        }
     }
 
     pub(super) fn launch_selected(&mut self) {
@@ -661,7 +986,14 @@ impl Launcher {
         action: impl Fn(&mut Self, &mut Context<Self>) + 'static,
     ) -> AnyElement {
         let label: SharedString = label.into();
-        self.control(cx, id, div().whitespace_nowrap().child(label).into_any_element(), active, enabled, action)
+        self.control(
+            cx,
+            id,
+            div().whitespace_nowrap().child(label).into_any_element(),
+            active,
+            enabled,
+            action,
+        )
     }
 
     pub(super) fn control(
@@ -727,8 +1059,7 @@ impl Launcher {
 
     fn nav(&self, cx: &Context<Self>, page: Page, p: Palette, compact: bool) -> AnyElement {
         let selected = self.page == page
-            || (page == Page::Library
-                && matches!(self.page, Page::Create | Page::Manage | Page::Content));
+            || (page == Page::Library && matches!(self.page, Page::Manage | Page::Content));
         let color = if selected { p.text } else { p.nav_idle_text };
         let base = if selected {
             p.surface_outlined(p.nav_active_bg, p.nav_active_border, false, 5.)
@@ -773,16 +1104,12 @@ impl Launcher {
     }
 
     pub(super) fn header(p: Palette, title: &str, desc: &str) -> gpui::Div {
-        let mut h = div()
-            .flex()
-            .flex_col()
-            .gap_1()
-            .child(
-                div()
-                    .text_size(px(20.))
-                    .font_weight(FontWeight::BOLD)
-                    .child(title.to_owned()),
-            );
+        let mut h = div().flex().flex_col().gap_1().child(
+            div()
+                .text_size(px(20.))
+                .font_weight(FontWeight::BOLD)
+                .child(title.to_owned()),
+        );
         if !desc.is_empty() {
             h = h.child(p.muted(desc.to_owned()));
         }
@@ -838,68 +1165,21 @@ impl Launcher {
             cx.notify();
             return false;
         }
-        self.page = Page::Activity;
+        self.activity_drawer_open = true;
+        self.unread_notices = 0;
         self.status = "Espera a que termine la operación o detén Minecraft antes de cerrar.".into();
         cx.notify();
         false
-    }
-
-    pub(super) fn activity(&self, cx: &Context<Self>, p: Palette) -> AnyElement {
-        let mut log = div()
-            .id("native-console")
-            .flex()
-            .flex_col()
-            .gap_1()
-            .max_h(px(360.))
-            .overflow_y_scroll();
-        if self.logs.is_empty() {
-            log = log.child(p.muted("Las líneas del proceso aparecen al lanzar una instancia."));
-        }
-        for line in &self.logs {
-            log = log.child(
-                div()
-                    .text_size(px(12.))
-                    .text_color(rgb(p.muted))
-                    .child(line.clone()),
-            );
-        }
-        div()
-            .flex()
-            .flex_col()
-            .gap_4()
-            .child(Self::header(
-                p,
-                "Actividad",
-                "Estado de descargas y sesiones de Minecraft.",
-            ))
-            .child(
-                p.panel()
-                    .child(div().font_weight(FontWeight::BOLD).child(self.status.clone()))
-                    .child(div().child(self.button(
-                        cx,
-                        "stop-game",
-                        "Detener",
-                        false,
-                        self.running.is_some(),
-                        |s, _| {
-                            s.running = None;
-                            s.send(Command::Stop, false);
-                        },
-                    ))),
-            )
-            .child(
-                p.panel()
-                    .child(div().font_weight(FontWeight::BOLD).child("Consola reciente"))
-                    .child(log),
-            )
-            .into_any_element()
     }
 }
 
 impl gpui::Render for Launcher {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = Palette::new(&self.prefs);
-        if self.page == Page::Home && self.prefs.dusk && self.dusk_image.is_none() {
+        if self.page == Page::Home
+            && (self.prefs.dusk || self.prefs.background_id == "static:dusk")
+            && self.dusk_image.is_none()
+        {
             self.dusk_image = Some(crate::scene::dusk_texture());
         }
         let light = self.prefs.theme == Theme::Light;
@@ -915,6 +1195,40 @@ impl gpui::Render for Launcher {
                 cx,
             );
         }
+        if let Some(content) = self.server_props_pending.take() {
+            self.server_props_input
+                .update(cx, |inp, cx| inp.set_value(content, window, cx));
+        }
+        if self.server_cmd_clear {
+            self.server_cmd_clear = false;
+            self.server_cmd_input
+                .update(cx, |inp, cx| inp.set_value("", window, cx));
+        }
+        if self.prefs_inputs_pending {
+            self.prefs_inputs_pending = false;
+            let hex = format!("#{:06x}", self.prefs.accent & 0xffffff);
+            let jvm = self.prefs.jvm_args.clone();
+            let env = self.prefs.env_vars.clone();
+            let j8 = self.prefs.jre8_path.clone();
+            let j17 = self.prefs.jre17_path.clone();
+            let j21 = self.prefs.jre21_path.clone();
+            let j25 = self.prefs.jre25_path.clone();
+            self.accent_hex_input
+                .update(cx, |inp, cx| inp.set_value(hex, window, cx));
+            self.jvm_args_input
+                .update(cx, |inp, cx| inp.set_value(jvm, window, cx));
+            self.env_vars_input
+                .update(cx, |inp, cx| inp.set_value(env, window, cx));
+            self.jre8_input
+                .update(cx, |inp, cx| inp.set_value(j8, window, cx));
+            self.jre17_input
+                .update(cx, |inp, cx| inp.set_value(j17, window, cx));
+            self.jre21_input
+                .update(cx, |inp, cx| inp.set_value(j21, window, cx));
+            self.jre25_input
+                .update(cx, |inp, cx| inp.set_value(j25, window, cx));
+        }
+
         let username = self.account_name().to_owned();
         if let Some(old) = self.character.set_username(&username) {
             for texture in old {
@@ -936,12 +1250,7 @@ impl gpui::Render for Launcher {
                 }
             }
         }
-        if self.pending_rerender {
-            self.pending_rerender = false;
-            let old = self.character.render_static_now();
-            let _ = window.drop_image(old);
-        }
-        if let Some(old) = self.character.take_old() {
+        for old in self.character.take_old() {
             let _ = window.drop_image(old);
         }
         if let Some(old) = self.eldervale.take_old() {
@@ -955,6 +1264,7 @@ impl gpui::Render for Launcher {
         let width = f32::from(size.width);
         let height = f32::from(size.height);
         let compact = height <= 680.;
+        let titlebar_h = if height <= 635. { 44. } else { 54. };
 
         // Left rail: 86px wide, 5px horizontal padding -> 76px inner button width so "Configuración" fits on ONE line!
         let mut rail = div()
@@ -987,7 +1297,7 @@ impl gpui::Render for Launcher {
         );
 
         let mut titlebar = div()
-            .h(px(if height <= 635. { 44. } else { 54. }))
+            .h(px(titlebar_h))
             .flex_shrink_0()
             .flex()
             .items_center()
@@ -996,13 +1306,24 @@ impl gpui::Render for Launcher {
             .bg(rgb(p.bg))
             .child(
                 div()
+                    .id("titlebar-brand-drag")
                     .flex()
                     .items_center()
                     .gap_1()
                     .window_control_area(gpui::WindowControlArea::Drag)
                     .text_size(px(20.))
                     .child(div().font_weight(FontWeight::BOLD).child("TFL"))
-                    .child("Client"),
+                    .child("Client")
+                    .on_mouse_down(
+                        gpui::MouseButton::Left,
+                        cx.listener(|_, ev: &gpui::MouseDownEvent, w, _| {
+                            if ev.click_count >= 2 {
+                                crate::win_window::toggle_maximize(w);
+                            } else {
+                                crate::win_window::start_drag(w);
+                            }
+                        }),
+                    ),
             );
         if matches!(self.page, Page::Manage | Page::Content) {
             titlebar = titlebar
@@ -1067,12 +1388,59 @@ impl gpui::Render for Launcher {
                 cx.notify();
             }));
 
+        let active_tasks = usize::from(self.busy || self.running.is_some())
+            + self.server_status.values().filter(|st| st.0).count();
+        let notice_icon = if active_tasks > 0 { "download" } else { "bell" };
+        let notice_badge = if active_tasks > 0 {
+            Some(active_tasks)
+        } else if self.unread_notices > 0 {
+            Some(self.unread_notices.min(99))
+        } else {
+            None
+        };
+
+        let notices_content = div()
+            .relative()
+            .flex()
+            .items_center()
+            .gap_1()
+            .child(icon(
+                notice_icon,
+                15.,
+                if active_tasks > 0 { p.accent } else { p.text },
+            ))
+            .when_some(notice_badge, |d, count| {
+                d.child(
+                    div()
+                        .px(px(4.))
+                        .py(px(1.))
+                        .rounded(px(99.))
+                        .bg(rgb(p.accent))
+                        .text_size(px(9.5))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(p.accent_fg))
+                        .child(count.to_string()),
+                )
+            })
+            .into_any_element();
+
         titlebar = titlebar
             .child(
                 div()
+                    .id("titlebar-spacer-drag")
                     .flex_1()
                     .h_full()
-                    .window_control_area(gpui::WindowControlArea::Drag),
+                    .window_control_area(gpui::WindowControlArea::Drag)
+                    .on_mouse_down(
+                        gpui::MouseButton::Left,
+                        cx.listener(|_, ev: &gpui::MouseDownEvent, w, _| {
+                            if ev.click_count >= 2 {
+                                crate::win_window::toggle_maximize(w);
+                            } else {
+                                crate::win_window::start_drag(w);
+                            }
+                        }),
+                    ),
             )
             .child(self.control(
                 cx,
@@ -1095,24 +1463,24 @@ impl gpui::Render for Launcher {
             .child(self.control(
                 cx,
                 "notices",
-                icon("bell", 15., p.text).into_any_element(),
-                false,
+                notices_content,
+                self.activity_drawer_open,
                 true,
-                |s, _| s.choose(Page::Activity),
-            ))
-            .child(self.control(
-                cx,
-                "tasks",
-                icon("activity", 16., p.text).into_any_element(),
-                false,
-                true,
-                |s, _| s.choose(Page::Activity),
+                |s, _| {
+                    s.activity_drawer_open = !s.activity_drawer_open;
+                    s.account_menu_open = false;
+                    s.command_palette_open = false;
+                    if s.activity_drawer_open {
+                        s.unread_notices = 0;
+                    }
+                },
             ))
             .child(account_pill);
 
+        let is_max = crate::win_window::is_maximized(window);
         for (id, glyph) in [
             ("minimize", "minus"),
-            ("maximize", if window.is_maximized() { "copy" } else { "square" }),
+            ("maximize", if is_max { "copy" } else { "square" }),
             ("close", "x"),
         ] {
             let key = p
@@ -1135,7 +1503,7 @@ impl gpui::Render for Launcher {
                 .child(icon(glyph, 14., p.text))
                 .on_click(cx.listener(move |s, _, w, cx| match id {
                     "minimize" => w.minimize_window(),
-                    "maximize" => w.zoom_window(),
+                    "maximize" => crate::win_window::toggle_maximize(w),
                     _ => {
                         if s.can_close(cx) {
                             w.remove_window();
@@ -1147,20 +1515,11 @@ impl gpui::Render for Launcher {
 
         let page = match self.page {
             Page::Home => self.home(cx, p, width, height),
-            Page::Library | Page::Create => self.library(cx, p, width, false),
+            Page::Library => self.library(cx, p, width, false),
             Page::Servers => self.library(cx, p, width, true),
             Page::Studio => self.studio(cx, p, height, width),
             Page::Manage | Page::Content => self.detail(cx, p),
             Page::Settings => self.settings(cx, p),
-            Page::Activity => div()
-                .size_full()
-                .p_4()
-                .bg(rgb(p.workspace))
-                .border_1()
-                .border_color(rgb(p.border))
-                .rounded(px(6.))
-                .child(self.activity(cx, p))
-                .into_any_element(),
         };
 
         let mut content = div()
@@ -1176,7 +1535,7 @@ impl gpui::Render for Launcher {
             .overflow_hidden()
             .child(div().flex_1().min_h_0().min_w_0().flex().flex_col().child(page));
 
-        if self.busy || self.error {
+        if (self.busy || self.error) && !self.activity_drawer_open {
             let mut status = div()
                 .bg(rgb(p.workspace))
                 .border_t_1()
@@ -1201,10 +1560,13 @@ impl gpui::Render for Launcher {
                         .child(self.button(
                             cx,
                             "status-activity",
-                            "Actividad",
+                            "Ver panel",
                             false,
                             true,
-                            |s, _| s.choose(Page::Activity),
+                            |s, _| {
+                                s.activity_drawer_open = true;
+                                s.unread_notices = 0;
+                            },
                         )),
                 );
             if self.preparing_game {
@@ -1242,6 +1604,12 @@ impl gpui::Render for Launcher {
             content = content.child(status);
         }
 
+        let font_family = match self.prefs.font_family.as_str() {
+            "nunito" => "Nunito",
+            "system" => ".SystemUIFont",
+            _ => "Inter",
+        };
+
         let mut root = div()
             .id("launcher-root")
             .track_focus(&self.focus_handle)
@@ -1251,7 +1619,7 @@ impl gpui::Render for Launcher {
             .flex_col()
             .bg(rgb(p.bg))
             .text_color(rgb(p.text))
-            .font_family("Inter")
+            .font_family(font_family)
             .text_size(px(13.))
             .on_key_down(cx.listener(|s, ev: &gpui::KeyDownEvent, _, cx| {
                 let key = ev.keystroke.key.as_str();
@@ -1261,6 +1629,14 @@ impl gpui::Render for Launcher {
                     cx.notify();
                 } else if key == "escape" {
                     let mut changed = false;
+                    if s.create_modal != 0 {
+                        s.create_modal = 0;
+                        changed = true;
+                    }
+                    if s.activity_drawer_open {
+                        s.activity_drawer_open = false;
+                        changed = true;
+                    }
                     if s.command_palette_open {
                         s.command_palette_open = false;
                         changed = true;
@@ -1273,10 +1649,6 @@ impl gpui::Render for Launcher {
                         s.picker = false;
                         changed = true;
                     }
-                    if s.page == Page::Create {
-                        s.choose(Page::Library);
-                        changed = true;
-                    }
                     if changed {
                         cx.notify();
                     }
@@ -1285,35 +1657,11 @@ impl gpui::Render for Launcher {
             .child(titlebar)
             .child(div().flex_1().min_h_0().flex().child(rail).child(content));
 
-        if self.page == Page::Create {
-            root = root.child(
-                div()
-                    .absolute()
-                    .top_0()
-                    .left_0()
-                    .size_full()
-                    .bg(rgba(0x050914aa))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(
-                        p.surface(p.workspace, false)
-                            .w(px(560.))
-                            .max_h(px(height - 60.))
-                            .p_5()
-                            .id("create-dialog")
-                            .overflow_y_scroll()
-                            .child(
-                                div()
-                                    .flex()
-                                    .justify_end()
-                                    .child(self.button(cx, "close-create", "×", false, true, |s, _| {
-                                        s.choose(Page::Library)
-                                    })),
-                            )
-                            .child(self.create_form(cx, p)),
-                    ),
-            );
+        if self.activity_drawer_open {
+            root = root.child(self.activity_drawer_overlay(cx, p, titlebar_h));
+        }
+        if self.create_modal != 0 {
+            root = root.child(self.creation_overlay(cx, p, height));
         }
         if self.command_palette_open {
             root = root.child(self.command_palette_overlay(cx, p));

@@ -22,8 +22,19 @@ pub struct CatalogVersion {
     pub is_release: bool,
 }
 
+#[derive(Clone, Debug)]
+pub struct CustomBackground {
+    pub id: String,
+    pub name: String,
+    pub path: PathBuf,
+}
+
 pub enum Command {
     FetchVersions,
+    FetchLoaderVersions {
+        mc_version: String,
+        loader: Loader,
+    },
     Create {
         name: String,
         version: String,
@@ -41,6 +52,11 @@ pub enum Command {
     ListArchived,
     RestoreArchived(String),
     ImportMrpack(PathBuf),
+    BrowseModrinthModpacks(String),
+    InstallModrinthModpack {
+        project_id: String,
+        name: String,
+    },
     ListContent(String, crate::content::Kind),
     AddContent(String, crate::content::Kind, Vec<PathBuf>),
     ToggleContent(String, crate::content::Kind, String),
@@ -63,6 +79,27 @@ pub enum Command {
     ReadLatestLog(String),
     OpenSubfolder(String, String),
     LoadLocalSkin(PathBuf),
+    LookupAccountSkin(String),
+    PingServers(Vec<String>),
+    FetchServerVersions(crate::servers::ServerEngine),
+    CreateServer {
+        name: String,
+        engine: crate::servers::ServerEngine,
+        mc_version: String,
+        memory_mb: u32,
+        port: Option<u16>,
+        accept_eula: bool,
+    },
+    LaunchServer(String),
+    StopServer(String),
+    SendServerCommand(String, String),
+    AcceptServerEula(String),
+    ReadServerProperties(String),
+    SaveServerProperties(String, String),
+    CheckJavaStatus,
+    ListBackgrounds,
+    ImportBackground(PathBuf),
+    RemoveBackground(String),
     Launch(String),
     Stop,
     LoginMicrosoft,
@@ -79,6 +116,11 @@ pub enum Event {
     },
     Instances(Vec<Instance>),
     Versions(Vec<CatalogVersion>),
+    LoaderVersions {
+        mc_version: String,
+        loader: Loader,
+        versions: Vec<String>,
+    },
     Archived(Vec<ArchivedInstance>),
     Preferences(Preferences),
     Notice(String),
@@ -98,6 +140,7 @@ pub enum Event {
     },
     AuthAccount(Option<String>),
     Cosmetics {
+        username: String,
         skin: RgbaImage,
         cape: Option<RgbaImage>,
         slim: bool,
@@ -116,6 +159,7 @@ pub enum Event {
         kind: crate::content::Kind,
         hits: Vec<crate::modrinth::SearchHit>,
     },
+    ModrinthModpacks(Vec<crate::modrinth::SearchHit>),
     Worlds {
         instance: String,
         items: Vec<crate::worlds::WorldItem>,
@@ -132,6 +176,28 @@ pub enum Event {
         instance: String,
         lines: Vec<String>,
     },
+    ServerPing(crate::servers::ServerPingStatus),
+    ServerVersions {
+        engine: crate::servers::ServerEngine,
+        versions: Vec<String>,
+    },
+    ServerStatus {
+        instance: String,
+        running: bool,
+        local_ip: Option<String>,
+        port: u16,
+        eula_accepted: bool,
+    },
+    ServerLog {
+        instance: String,
+        line: String,
+    },
+    ServerProperties {
+        instance: String,
+        content: String,
+    },
+    JavaStatus(Vec<(u8, bool)>),
+    Backgrounds(Vec<CustomBackground>),
 }
 
 type Result<T> = std::result::Result<T, String>;
@@ -181,6 +247,9 @@ async fn run(rx: &Receiver<Command>, tx: &Sender<Event>, cancel: &AtomicBool) ->
     let launcher = Launchwerk::new(store.shared());
     let mut session: Option<crate::auth::Session> = None;
     let mut cached_versions: Option<Vec<CatalogVersion>> = None;
+    let running_servers: Arc<
+        tokio::sync::Mutex<std::collections::HashMap<String, tokio::process::ChildStdin>>,
+    > = Arc::new(tokio::sync::Mutex::new(std::collections::HashMap::new()));
     let _ = tx
         .send(Event::Ready {
             instances: store.list()?,
@@ -188,6 +257,11 @@ async fn run(rx: &Receiver<Command>, tx: &Sender<Event>, cancel: &AtomicBool) ->
             path: store.root.display().to_string(),
         })
         .await;
+    // Automatically look up the active account's public Mojang skin (even for offline usernames).
+    spawn_skin_lookup(prefs.username.clone(), store.shared(), tx.clone());
+    if let Ok(bgs) = list_custom_backgrounds(&store) {
+        let _ = tx.try_send(Event::Backgrounds(bgs));
+    }
     while let Ok(cmd) = rx.recv().await {
         let result = match cmd {
             Command::FetchVersions => {
@@ -204,6 +278,26 @@ async fn run(rx: &Receiver<Command>, tx: &Sender<Event>, cancel: &AtomicBool) ->
                         Err(e) => Err(e),
                     }
                 }
+            }
+            Command::FetchLoaderVersions { mc_version, loader } => {
+                let tx_c = tx.clone();
+                tokio::spawn(async move {
+                    match crate::servers::fetch_loader_versions(&mc_version, loader).await {
+                        Ok(versions) => {
+                            let _ = tx_c
+                                .send(Event::LoaderVersions {
+                                    mc_version,
+                                    loader,
+                                    versions,
+                                })
+                                .await;
+                        }
+                        Err(e) => {
+                            let _ = tx_c.send(Event::Error(e)).await;
+                        }
+                    }
+                });
+                Ok(())
             }
             Command::Create {
                 name,
@@ -227,7 +321,11 @@ async fn run(rx: &Receiver<Command>, tx: &Sender<Event>, cancel: &AtomicBool) ->
             }
             Command::SavePreferences(value) => match store.save_prefs(&value) {
                 Ok(()) => {
+                    let user_changed = value.username != prefs.username;
                     prefs = value;
+                    if user_changed {
+                        spawn_skin_lookup(prefs.username.clone(), store.shared(), tx.clone());
+                    }
                     let _ = tx.send(Event::Preferences(prefs.clone())).await;
                     Ok(())
                 }
@@ -444,6 +542,262 @@ async fn run(rx: &Receiver<Command>, tx: &Sender<Event>, cancel: &AtomicBool) ->
                     Err(e) => Err(e),
                 }
             }
+            Command::LookupAccountSkin(username) => {
+                spawn_skin_lookup(username, store.shared(), tx.clone());
+                Ok(())
+            }
+            Command::BrowseModrinthModpacks(query) => {
+                let tx_c = tx.clone();
+                tokio::spawn(async move {
+                    match browse_modrinth_modpacks(&query).await {
+                        Ok(hits) => {
+                            let _ = tx_c.send(Event::ModrinthModpacks(hits)).await;
+                        }
+                        Err(e) => {
+                            let _ = tx_c.send(Event::Error(e)).await;
+                        }
+                    }
+                });
+                Ok(())
+            }
+            Command::InstallModrinthModpack { project_id, name } => {
+                let _ = tx
+                    .send(Event::Busy(format!("Descargando modpack {name}…")))
+                    .await;
+                let tx_prog = tx.clone();
+                match install_modrinth_modpack(&store, &project_id, move |label, cur, tot| {
+                    let _ = tx_prog.try_send(Event::Progress {
+                        label,
+                        current: cur,
+                        total: tot,
+                    });
+                })
+                .await
+                {
+                    Ok(inst) => {
+                        let _ = tx
+                            .send(Event::Idle(format!("Modpack instalado: {}", inst.name)))
+                            .await;
+                        refresh(&store, tx).await
+                    }
+                    Err(e) => Err(e),
+                }
+            }
+            Command::PingServers(addresses) => {
+                let tx_c = tx.clone();
+                tokio::spawn(async move {
+                    let sem = Arc::new(tokio::sync::Semaphore::new(6));
+                    for addr in addresses {
+                        let permit = sem.clone().acquire_owned().await;
+                        let tx_i = tx_c.clone();
+                        tokio::spawn(async move {
+                            let _p = permit;
+                            let status = crate::servers::ping_server(&addr).await;
+                            let _ = tx_i.send(Event::ServerPing(status)).await;
+                        });
+                    }
+                });
+                Ok(())
+            }
+            Command::FetchServerVersions(engine) => {
+                let tx_c = tx.clone();
+                tokio::spawn(async move {
+                    match crate::servers::list_server_versions(engine).await {
+                        Ok(versions) => {
+                            let _ = tx_c
+                                .send(Event::ServerVersions { engine, versions })
+                                .await;
+                        }
+                        Err(e) => {
+                            let _ = tx_c.send(Event::Error(e)).await;
+                        }
+                    }
+                });
+                Ok(())
+            }
+            Command::CreateServer {
+                name,
+                engine,
+                mc_version,
+                memory_mb,
+                port,
+                accept_eula,
+            } => {
+                let name = name.trim().to_owned();
+                model::validate_name(&name)?;
+                model::validate_version(&mc_version)?;
+                let dest = store.path(&name)?;
+                if dest.exists() {
+                    return Err("Ya existe una instancia con ese nombre".into());
+                }
+                let _ = tx
+                    .send(Event::Busy(format!(
+                        "Preparando servidor {} {mc_version}…",
+                        engine.label()
+                    )))
+                    .await;
+                let tx_c = tx.clone();
+                let s = store.clone();
+                tokio::spawn(async move {
+                    match crate::servers::download_server_jar(engine, &mc_version, &dest).await {
+                        Ok(jar_name) => {
+                            if accept_eula {
+                                let _ = crate::servers::write_eula(&dest, true);
+                            }
+                            if let Some(p) = port {
+                                let existing = crate::servers::read_server_properties(&dest);
+                                let mut lines: Vec<String> = existing
+                                    .lines()
+                                    .filter(|l| !l.trim_start().starts_with("server-port="))
+                                    .map(str::to_string)
+                                    .collect();
+                                lines.push(format!("server-port={p}"));
+                                let _ = crate::servers::write_server_properties(
+                                    &dest,
+                                    &format!("{}\n", lines.join("\n")),
+                                );
+                            }
+                            match s.create_server(
+                                name.clone(),
+                                mc_version,
+                                engine.id(),
+                                jar_name,
+                                memory_mb,
+                            ) {
+                                Ok(_) => {
+                                    let _ = tx_c
+                                        .send(Event::Idle(format!("Servidor listo: {name}")))
+                                        .await;
+                                    let _ = refresh(&s, &tx_c).await;
+                                }
+                                Err(e) => {
+                                    let _ = tx_c.send(Event::Error(e)).await;
+                                }
+                            }
+                        }
+                        Err(e) => {
+                            let _ = std::fs::remove_dir_all(&dest);
+                            let _ = tx_c.send(Event::Error(e)).await;
+                        }
+                    }
+                });
+                Ok(())
+            }
+            Command::LaunchServer(name) => {
+                let s = store.clone();
+                let rs = running_servers.clone();
+                let tx_c = tx.clone();
+                let prefs_snap = prefs.clone();
+                let c = Arc::new(AtomicBool::new(false));
+                tokio::spawn(async move {
+                    if let Err(e) = launch_server(&s, &prefs_snap, rs, name.clone(), tx_c.clone(), c).await {
+                        let _ = tx_c.send(Event::Error(e)).await;
+                    }
+                });
+                Ok(())
+            }
+            Command::StopServer(name) => {
+                let mut map = running_servers.lock().await;
+                if let Some(stdin) = map.get_mut(&name) {
+                    use tokio::io::AsyncWriteExt;
+                    let _ = stdin.write_all(b"stop\n").await;
+                    let _ = stdin.flush().await;
+                    let _ = tx
+                        .send(Event::Notice(format!("Deteniendo servidor {name}…")))
+                        .await;
+                }
+                Ok(())
+            }
+            Command::SendServerCommand(name, cmd_line) => {
+                let clean = cmd_line.trim();
+                if clean.is_empty() || clean.contains('\n') || clean.contains('\r') || clean.contains('\0') {
+                    return Ok(());
+                }
+                let mut map = running_servers.lock().await;
+                if let Some(stdin) = map.get_mut(&name) {
+                    use tokio::io::AsyncWriteExt;
+                    let _ = stdin.write_all(format!("{clean}\n").as_bytes()).await;
+                    let _ = stdin.flush().await;
+                    let _ = tx
+                        .send(Event::ServerLog {
+                            instance: name,
+                            line: format!("> {clean}"),
+                        })
+                        .await;
+                }
+                Ok(())
+            }
+            Command::AcceptServerEula(name) => {
+                let dir = store.path(&name)?;
+                crate::servers::write_eula(&dir, true)?;
+                let running = running_servers.lock().await.contains_key(&name);
+                let _ = tx
+                    .send(Event::ServerStatus {
+                        instance: name.clone(),
+                        running,
+                        local_ip: crate::servers::detect_local_ip(),
+                        port: crate::servers::read_server_port(&dir),
+                        eula_accepted: true,
+                    })
+                    .await;
+                let _ = tx
+                    .send(Event::Notice(format!("EULA aceptada para {name}")))
+                    .await;
+                Ok(())
+            }
+            Command::ReadServerProperties(name) => {
+                let dir = store.path(&name)?;
+                let running = running_servers.lock().await.contains_key(&name);
+                let _ = tx
+                    .send(Event::ServerStatus {
+                        instance: name.clone(),
+                        running,
+                        local_ip: crate::servers::detect_local_ip(),
+                        port: crate::servers::read_server_port(&dir),
+                        eula_accepted: crate::servers::is_eula_accepted(&dir),
+                    })
+                    .await;
+                let _ = tx
+                    .send(Event::ServerProperties {
+                        instance: name,
+                        content: crate::servers::read_server_properties(&dir),
+                    })
+                    .await;
+                Ok(())
+            }
+            Command::SaveServerProperties(name, content) => {
+                let dir = store.path(&name)?;
+                crate::servers::write_server_properties(&dir, &content)?;
+                let _ = tx
+                    .send(Event::Notice(format!("server.properties guardado en {name}")))
+                    .await;
+                Ok(())
+            }
+            Command::CheckJavaStatus => {
+                let statuses = check_java_status(&store, &prefs);
+                let _ = tx.send(Event::JavaStatus(statuses)).await;
+                Ok(())
+            }
+            Command::ListBackgrounds => {
+                let bgs = list_custom_backgrounds(&store)?;
+                let _ = tx.send(Event::Backgrounds(bgs)).await;
+                Ok(())
+            }
+            Command::ImportBackground(path) => {
+                let bg = import_custom_background(&store, &path)?;
+                let bgs = list_custom_backgrounds(&store)?;
+                let _ = tx.send(Event::Backgrounds(bgs)).await;
+                let _ = tx
+                    .send(Event::Notice(format!("Fondo importado: {}", bg.name)))
+                    .await;
+                Ok(())
+            }
+            Command::RemoveBackground(id) => {
+                remove_custom_background(&store, &id)?;
+                let bgs = list_custom_backgrounds(&store)?;
+                let _ = tx.send(Event::Backgrounds(bgs)).await;
+                Ok(())
+            }
             Command::OpenFolder(name) => match name {
                 Some(name) => store.path(&name).and_then(open_folder),
                 None => open_folder(store.root.clone()),
@@ -453,12 +807,21 @@ async fn run(rx: &Receiver<Command>, tx: &Sender<Event>, cancel: &AtomicBool) ->
                 match crate::auth::login(rx, tx).await {
                     Ok(account) => {
                         let username = account.0.username.clone();
-                        let cosmetics = crate::auth::fetch_mojang_cosmetics(&account).await.ok();
+                        let cosmetics = match crate::auth::fetch_mojang_cosmetics(&account).await {
+                            Ok(c) => Some(c),
+                            Err(_) => crate::auth::fetch_public_cosmetics_by_username(
+                                &username,
+                                &store.shared(),
+                            )
+                            .await
+                            .ok(),
+                        };
                         session = Some(account);
-                        let _ = tx.send(Event::AuthAccount(Some(username))).await;
+                        let _ = tx.send(Event::AuthAccount(Some(username.clone()))).await;
                         if let Some(c) = cosmetics {
                             let _ = tx
                                 .send(Event::Cosmetics {
+                                    username,
                                     skin: c.skin,
                                     cape: c.cape,
                                     slim: c.slim,
@@ -478,6 +841,7 @@ async fn run(rx: &Receiver<Command>, tx: &Sender<Event>, cancel: &AtomicBool) ->
             Command::LogoutMicrosoft => {
                 session = None;
                 let _ = tx.send(Event::AuthAccount(None)).await;
+                spawn_skin_lookup(prefs.username.clone(), store.shared(), tx.clone());
                 let _ = tx.send(Event::Idle("Cuenta local activa".into())).await;
                 Ok(())
             }
@@ -500,6 +864,367 @@ async fn run(rx: &Receiver<Command>, tx: &Sender<Event>, cancel: &AtomicBool) ->
     }
     drop(lock);
     Ok(())
+}
+
+fn spawn_skin_lookup(username: String, cache_dir: PathBuf, tx: Sender<Event>) {
+    tokio::spawn(async move {
+        if let Ok(c) = crate::auth::fetch_public_cosmetics_by_username(&username, &cache_dir).await {
+            let _ = tx
+                .send(Event::Cosmetics {
+                    username,
+                    skin: c.skin,
+                    cape: c.cape,
+                    slim: c.slim,
+                })
+                .await;
+        }
+    });
+}
+
+fn check_java_status(store: &Store, prefs: &Preferences) -> Vec<(u8, bool)> {
+    let runtimes = store.shared().join("runtimes");
+    let exe = if cfg!(windows) { "javaw.exe" } else { "java" };
+    [
+        (8u8, prefs.jre8_path.as_str()),
+        (17u8, prefs.jre17_path.as_str()),
+        (21u8, prefs.jre21_path.as_str()),
+        (25u8, prefs.jre25_path.as_str()),
+    ]
+    .into_iter()
+    .map(|(major, custom)| {
+        let custom_ok = !custom.trim().is_empty() && PathBuf::from(custom.trim()).is_file();
+        let managed_ok = runtimes.join(format!("jre{major}")).join("bin").join(exe).is_file();
+        (major, custom_ok || managed_ok)
+    })
+    .collect()
+}
+
+fn list_custom_backgrounds(store: &Store) -> Result<Vec<CustomBackground>> {
+    let dir = store.backgrounds_dir();
+    if !dir.is_dir() {
+        return Ok(Vec::new());
+    }
+    let mut out = Vec::new();
+    for entry in std::fs::read_dir(dir).map_err(err)? {
+        let entry = entry.map_err(err)?;
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        let ext = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        if !matches!(ext.as_str(), "png" | "jpg" | "jpeg" | "webp") {
+            continue;
+        }
+        if let Some(fname) = path.file_name().and_then(|n| n.to_str()) {
+            let name = path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or(fname)
+                .to_owned();
+            out.push(CustomBackground {
+                id: format!("static:{fname}"),
+                name,
+                path,
+            });
+        }
+    }
+    out.sort_by(|a, b| a.name.cmp(&b.name));
+    Ok(out)
+}
+
+fn import_custom_background(store: &Store, src: &PathBuf) -> Result<CustomBackground> {
+    let meta = std::fs::metadata(src).map_err(err)?;
+    if !meta.is_file() || meta.len() > 32 * 1024 * 1024 {
+        return Err("La imagen debe ser un archivo de hasta 32 MB".into());
+    }
+    let ext = src
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if !matches!(ext.as_str(), "png" | "jpg" | "jpeg" | "webp") {
+        return Err("Formato no soportado (usa PNG, JPG o WebP)".into());
+    }
+    let stem = src
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("fondo")
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_' || *c == ' ')
+        .take(40)
+        .collect::<String>()
+        .trim()
+        .to_owned();
+    let base = if stem.is_empty() { "fondo".to_owned() } else { stem };
+    let safe_file = format!("{base}-{}.{ext}", &uuid::Uuid::new_v4().simple().to_string()[..6]);
+    let dir = store.backgrounds_dir();
+    std::fs::create_dir_all(&dir).map_err(err)?;
+    let dest = dir.join(&safe_file);
+    std::fs::copy(src, &dest).map_err(err)?;
+    Ok(CustomBackground {
+        id: format!("static:{safe_file}"),
+        name: base,
+        path: dest,
+    })
+}
+
+fn remove_custom_background(store: &Store, id: &str) -> Result<()> {
+    let Some(fname) = id.strip_prefix("static:") else {
+        return Ok(());
+    };
+    if fname == "dusk" || fname.contains('/') || fname.contains('\\') || fname.contains("..") {
+        return Err("Fondo no eliminable".into());
+    }
+    let path = store.backgrounds_dir().join(fname);
+    if path.is_file() {
+        std::fs::remove_file(path).map_err(err)?;
+    }
+    Ok(())
+}
+
+async fn browse_modrinth_modpacks(query: &str) -> Result<Vec<crate::modrinth::SearchHit>> {
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(15))
+        .user_agent("TFLClient-GPUI/0.16.0")
+        .build()
+        .map_err(err)?;
+    let facets = serde_json::json!([["project_type:modpack"]]).to_string();
+    let url = url::Url::parse_with_params(
+        "https://api.modrinth.com/v2/search",
+        &[
+            ("query", query.trim()),
+            ("facets", facets.as_str()),
+            ("limit", "15"),
+        ],
+    )
+    .map_err(err)?;
+    let json: serde_json::Value = client
+        .get(url)
+        .send()
+        .await
+        .map_err(err)?
+        .error_for_status()
+        .map_err(err)?
+        .json()
+        .await
+        .map_err(err)?;
+    let mut hits = Vec::new();
+    if let Some(arr) = json["hits"].as_array() {
+        for h in arr {
+            if let (Some(project_id), Some(title)) =
+                (h["project_id"].as_str(), h["title"].as_str())
+            {
+                hits.push(crate::modrinth::SearchHit {
+                    project_id: project_id.to_owned(),
+                    slug: h["slug"].as_str().unwrap_or(project_id).to_owned(),
+                    title: title.to_owned(),
+                    description: h["description"].as_str().unwrap_or("").to_owned(),
+                    author: h["author"].as_str().unwrap_or("").to_owned(),
+                    downloads: h["downloads"].as_u64().unwrap_or(0),
+                    icon_url: h["icon_url"].as_str().map(str::to_string),
+                });
+            }
+        }
+    }
+    Ok(hits)
+}
+
+async fn install_modrinth_modpack(
+    store: &Store,
+    project_id: &str,
+    on_progress: impl Fn(String, u64, u64) + Send + Sync + 'static,
+) -> Result<Instance> {
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(30))
+        .user_agent("TFLClient-GPUI/0.16.0")
+        .build()
+        .map_err(err)?;
+    let versions: Vec<serde_json::Value> = client
+        .get(format!("https://api.modrinth.com/v2/project/{project_id}/version"))
+        .send()
+        .await
+        .map_err(err)?
+        .error_for_status()
+        .map_err(err)?
+        .json()
+        .await
+        .map_err(err)?;
+    let file_url = versions
+        .iter()
+        .find_map(|v| {
+            v["files"].as_array().and_then(|files| {
+                files.iter().find_map(|f| {
+                    let name = f["filename"].as_str().unwrap_or("");
+                    if name.ends_with(".mrpack") {
+                        f["url"].as_str().map(str::to_string)
+                    } else {
+                        None
+                    }
+                })
+            })
+        })
+        .ok_or("Este proyecto no tiene un archivo .mrpack descargable")?;
+    if !file_url.starts_with("https://cdn.modrinth.com/") {
+        return Err("Host de modpack no permitido".into());
+    }
+    let bytes = client
+        .get(&file_url)
+        .send()
+        .await
+        .map_err(err)?
+        .error_for_status()
+        .map_err(err)?
+        .bytes()
+        .await
+        .map_err(err)?;
+    if bytes.len() > 64 * 1024 * 1024 {
+        return Err("El archivo .mrpack supera 64 MB".into());
+    }
+    let tmp = store
+        .shared()
+        .join(format!("modpack-{}.mrpack", uuid::Uuid::new_v4().simple()));
+    tokio::fs::write(&tmp, &bytes).await.map_err(err)?;
+    let result = crate::modrinth::import_mrpack(store, &tmp, on_progress).await;
+    let _ = tokio::fs::remove_file(&tmp).await;
+    result
+}
+
+async fn launch_server(
+    store: &Store,
+    prefs: &Preferences,
+    running_servers: Arc<
+        tokio::sync::Mutex<std::collections::HashMap<String, tokio::process::ChildStdin>>,
+    >,
+    name: String,
+    tx: Sender<Event>,
+    cancel: Arc<AtomicBool>,
+) -> Result<()> {
+    let instance = store.get(&name)?;
+    if !instance.is_server() {
+        return Err("Esta instancia no es un servidor".into());
+    }
+    let dir = store.path(&name)?;
+    if !crate::servers::is_eula_accepted(&dir) {
+        return Err("Debes aceptar la EULA de Minecraft antes de iniciar el servidor".into());
+    }
+    let jar_name = instance
+        .extra
+        .get("server_jar")
+        .and_then(|v| v.as_str())
+        .ok_or("Falta server_jar en la instancia")?
+        .to_owned();
+    let jar_path = dir.join(&jar_name);
+    if !jar_path.is_file() {
+        return Err(format!("No se encontró {jar_name} en la carpeta del servidor"));
+    }
+    let major = aqua::infer_java_version(&instance.mc_version);
+    let java = ensure_java_with_prefs(store, prefs, major, &instance.mc_version, &tx, &cancel).await?;
+    let max = instance.max_memory.unwrap_or(prefs.memory_mb);
+    let min = instance.min_memory.unwrap_or(prefs.min_memory_mb).min(max);
+
+    let mut cmd = tokio::process::Command::new(&java);
+    cmd.arg(format!("-Xms{min}M"))
+        .arg(format!("-Xmx{max}M"))
+        .arg("-jar")
+        .arg(&jar_path)
+        .arg("nogui")
+        .current_dir(&dir)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped());
+    let mut child = cmd.spawn().map_err(|e| format!("No se pudo lanzar el servidor: {e}"))?;
+    let stdin = child.stdin.take();
+    let stdout = child.stdout.take();
+    let stderr = child.stderr.take();
+    if let Some(si) = stdin {
+        running_servers.lock().await.insert(name.clone(), si);
+    }
+    let port = crate::servers::read_server_port(&dir);
+    let local_ip = crate::servers::detect_local_ip();
+    let _ = tx
+        .send(Event::ServerStatus {
+            instance: name.clone(),
+            running: true,
+            local_ip: local_ip.clone(),
+            port,
+            eula_accepted: true,
+        })
+        .await;
+    if let Some(out) = stdout {
+        let tx_o = tx.clone();
+        let n_o = name.clone();
+        tokio::spawn(async move {
+            use tokio::io::{AsyncBufReadExt, BufReader};
+            let mut lines = BufReader::new(out).lines();
+            while let Ok(Some(line)) = lines.next_line().await {
+                let _ = tx_o
+                    .send(Event::ServerLog {
+                        instance: n_o.clone(),
+                        line: line.chars().take(500).collect(),
+                    })
+                    .await;
+            }
+        });
+    }
+    if let Some(err_s) = stderr {
+        let tx_e = tx.clone();
+        let n_e = name.clone();
+        tokio::spawn(async move {
+            use tokio::io::{AsyncBufReadExt, BufReader};
+            let mut lines = BufReader::new(err_s).lines();
+            while let Ok(Some(line)) = lines.next_line().await {
+                let _ = tx_e
+                    .send(Event::ServerLog {
+                        instance: n_e.clone(),
+                        line: line.chars().take(500).collect(),
+                    })
+                    .await;
+            }
+        });
+    }
+    let _ = child.wait().await;
+    running_servers.lock().await.remove(&name);
+    let _ = tx
+        .send(Event::ServerStatus {
+            instance: name.clone(),
+            running: false,
+            local_ip,
+            port,
+            eula_accepted: crate::servers::is_eula_accepted(&dir),
+        })
+        .await;
+    let _ = tx
+        .send(Event::Notice(format!("Servidor detenido: {name}")))
+        .await;
+    Ok(())
+}
+
+async fn ensure_java_with_prefs(
+    store: &Store,
+    prefs: &Preferences,
+    major: u8,
+    version: &str,
+    tx: &Sender<Event>,
+    cancel: &AtomicBool,
+) -> Result<PathBuf> {
+    let custom = match major {
+        8 => prefs.jre8_path.trim(),
+        17 => prefs.jre17_path.trim(),
+        21 => prefs.jre21_path.trim(),
+        25 => prefs.jre25_path.trim(),
+        _ => "",
+    };
+    if !custom.is_empty() {
+        let p = PathBuf::from(custom);
+        if p.is_file() {
+            return Ok(p);
+        }
+    }
+    ensure_java(store, major, version, tx, cancel).await
 }
 
 async fn fetch_mojang_versions() -> Result<Vec<CatalogVersion>> {
@@ -832,8 +1557,9 @@ async fn launch(
     model::validate_version(&instance.launch_version_id)?;
     model::validate_username(&prefs.username)?;
     let _ = tx.send(Event::Busy(format!("Preparando {name}"))).await;
-    let java = ensure_java(
+    let java = ensure_java_with_prefs(
         store,
+        prefs,
         aqua::infer_java_version(&instance.mc_version),
         &instance.mc_version,
         tx,
@@ -852,13 +1578,21 @@ async fn launch(
         .join(format!("{}.json", instance.launch_version_id));
     let manifest = VersionManifest::from_file(&manifest_path).map_err(err)?;
     let max = instance.max_memory.unwrap_or(prefs.memory_mb);
-    let min = instance.min_memory.unwrap_or(1024).min(max);
+    let min = instance.min_memory.unwrap_or(prefs.min_memory_mb).min(max);
     if max == 0 || max > 32768 || min == 0 {
         return Err("Memoria de la instancia inválida".into());
     }
-    let builder = LaunchConfig::builder()
+    let mut builder = LaunchConfig::builder()
         .java_path(java)
         .ram(format!("{min}M"), format!("{max}M"));
+    let extra_args: Vec<String> = prefs
+        .jvm_args
+        .split_whitespace()
+        .map(str::to_string)
+        .collect();
+    if !extra_args.is_empty() {
+        builder = builder.extra_jvm_args(extra_args);
+    }
     let config = if let Some(account) = session.as_mut() {
         let _ = tx
             .send(Event::Busy("Verificando sesión Microsoft".into()))

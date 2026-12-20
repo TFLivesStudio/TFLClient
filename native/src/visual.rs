@@ -9,10 +9,31 @@ use std::borrow::Cow;
 pub struct Assets;
 impl AssetSource for Assets {
     fn load(&self, path: &str) -> anyhow::Result<Option<Cow<'static, [u8]>>> {
+        if path == "logo" {
+            let logo = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="currentColor"><rect x="10.7" y="24.2" width="15.6" height="15.6" rx="2" transform="rotate(45 18.5 32)"/><rect x="37.7" y="24.2" width="15.6" height="15.6" rx="2" transform="rotate(45 45.5 32)"/><rect x="24.2" y="10.7" width="15.6" height="15.6" rx="2" transform="rotate(45 32 18.5)"/><rect x="24.2" y="37.7" width="15.6" height="15.6" rx="2" transform="rotate(45 32 45.5)"/></svg>"#;
+            return Ok(Some(Cow::Owned(logo.as_bytes().to_vec())));
+        }
         let body = match path {
             "gamepad" => r#"<path d="M6 12h4m-2-2v4m7-1h.01m3-3h.01M6.5 6h11a4 4 0 0 1 3.9 3.1l1.1 5a3 3 0 0 1-5 2.9l-3-3h-5l-3 3a3 3 0 0 1-5-2.9l1.1-5A4 4 0 0 1 6.5 6Z"/>"#,
             "boxes" => r#"<path d="m12 2 5 3v6l-5 3-5-3V5l5-3Zm0 12v6m-5-9-5 3v6l5 3 5-3 5 3 5-3v-6l-5-3M2 14l5 3 5-3 5 3 5-3M7 17v6m10-6v6M7 5l5 3 5-3m-5 3v6"/>"#,
-            "globe" => r#"<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18-5-5-5-13 0-18Z"/>"#,
+            "globe" | "globe-2" => r#"<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18-5-5-5-13 0-18Z"/>"#,
+            "server" => r#"<rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/>"#,
+            "signal" => r#"<path d="M2 20h.01"/><path d="M7 20v-4"/><path d="M12 20v-8"/><path d="M17 20V8"/><path d="M22 4v16"/>"#,
+            "star" => r#"<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>"#,
+            "star-filled" => r#"<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" fill="currentColor"/>"#,
+            "grid" => r#"<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>"#,
+            "list" => r#"<line x1="8" x2="21" y1="6" y2="6"/><line x1="8" x2="21" y1="12" y2="12"/><line x1="8" x2="21" y1="18" y2="18"/><line x1="3" x2="3.01" y1="6" y2="6"/><line x1="3" x2="3.01" y1="12" y2="12"/><line x1="3" x2="3.01" y1="18" y2="18"/>"#,
+            "upload" => r#"<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/>"#,
+            "image-plus" => r#"<path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7"/><line x1="16" x2="22" y1="5" y2="5"/><line x1="19" x2="19" y1="2" y2="8"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>"#,
+            "send" => r#"<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>"#,
+            "power" => r#"<path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/>"#,
+            "stop" => r#"<rect width="14" height="14" x="5" y="5" rx="2" fill="currentColor"/>"#,
+            "plug" => r#"<path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>"#,
+            "shield" => r#"<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>"#,
+            "key" => r#"<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/>"#,
+            "bell-ring" => r#"<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="M4 2C2.8 3.7 2 5.7 2 8"/><path d="M22 8c0-2.3-.8-4.3-2-6"/>"#,
+            "chevron-left" => r#"<path d="m15 18-6-6 6-6"/>"#,
+            "chevron-right" => r#"<path d="m9 18 6-6-6-6"/>"#,
             "shirt" => r#"<path d="M8 3 2 7l3 5 3-2v11h8V10l3 2 3-5-6-4a4 4 0 0 1-8 0Z"/>"#,
             "settings" | "sliders" => r#"<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/>"#,
             "palette" => r#"<circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>"#,
@@ -53,13 +74,12 @@ impl AssetSource for Assets {
             "arrow" => r#"<path d="M7 17 17 7M7 7h10v10"/>"#,
             "back" => r#"<path d="m12 5-7 7 7 7M5 12h14"/>"#,
             "switch" => r#"<path d="M4 8h16m-4-4 4 4-4 4M20 16H4m4-4-4 4 4 4"/>"#,
-            "play" => r#"<path d="m8 5 12 7-12 7Z" fill="currentColor"/>"#,
+            "play" => r#"<polygon points="6 3 20 12 6 21 6 3" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>"#,
             "history" => r#"<path d="M3 12a9 9 0 1 0 3-7L3 8m0-5v5h5m4-1v5l3 2"/>"#,
             "download" => r#"<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>"#,
             "sort" => r#"<path d="M4 4v16m-3-3 3 3 3-3M9 5h12M9 10h9M9 15h6M9 20h3"/>"#,
             "folder" => r#"<path d="M3 5h7l2 2h9v13H3Z"/>"#,
             "user" => r#"<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>"#,
-            "logo" => r#"<g fill="currentColor" stroke="none"><rect x="8.8" y="1.8" width="6.4" height="6.4" rx=".6" transform="rotate(45 12 5)"/><rect x="1.8" y="8.8" width="6.4" height="6.4" rx=".6" transform="rotate(45 5 12)"/><rect x="15.8" y="8.8" width="6.4" height="6.4" rx=".6" transform="rotate(45 19 12)"/><rect x="8.8" y="15.8" width="6.4" height="6.4" rx=".6" transform="rotate(45 12 19)"/></g>"#,
             _ => return Ok(None),
         };
         let data = format!(
@@ -448,4 +468,57 @@ pub fn asset(path: &str, fallback: &str) -> std::path::PathBuf {
         .and_then(|p| p.parent().map(|p| p.join("art").join(path)))
         .filter(|p| p.is_file())
         .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(fallback))
+}
+
+pub fn minecraft_family(version: &str) -> Option<String> {
+    let mut parts = version.split('.');
+    let major = parts.next()?;
+    let minor = parts.next()?;
+    let major_ok = major == "1"
+        || (major.len() == 2 && major.bytes().all(|b| b.is_ascii_digit()) && major >= "26");
+    if major_ok && !minor.is_empty() && minor.bytes().all(|b| b.is_ascii_digit()) {
+        Some(format!("{major}.{minor}"))
+    } else {
+        None
+    }
+}
+
+pub fn banner_asset(mc_version: &str) -> Option<std::path::PathBuf> {
+    let family = minecraft_family(mc_version);
+    let exact_candidate = format!("minecraft-{mc_version}.webp");
+    let mapped = match (mc_version, family.as_deref()) {
+        ("1.21.11" | "1.21.9" | "1.21.6" | "1.21.5" | "1.21.4" | "1.21.3" | "1.21.1", _) => {
+            exact_candidate
+        }
+        ("1.20.6" | "1.20.4" | "1.20.1" | "1.19.4" | "1.18.2" | "1.17.1" | "1.16.5", _) => {
+            exact_candidate
+        }
+        ("1.15.2" | "1.14.4" | "1.13.2" | "1.12.2" | "1.11.2" | "1.10.2" | "1.9.4" | "1.8.9", _) => {
+            exact_candidate
+        }
+        ("26.3" | "26.2" | "26.1", _) => exact_candidate,
+        (_, Some("1.21")) => "minecraft-1.21.4.webp".into(),
+        (_, Some("1.20")) => "minecraft-1.20.4.webp".into(),
+        (_, Some("1.19")) => "minecraft-1.19.4.webp".into(),
+        (_, Some("1.18")) => "minecraft-1.18.2.webp".into(),
+        (_, Some("1.17")) => "minecraft-1.17.1.webp".into(),
+        (_, Some("1.16")) => "minecraft-1.16.5.webp".into(),
+        (_, Some("1.15")) => "minecraft-1.15.2.webp".into(),
+        (_, Some("1.14")) => "minecraft-1.14.4.webp".into(),
+        (_, Some("1.13")) => "minecraft-1.13.2.webp".into(),
+        (_, Some("1.12")) => "minecraft-1.12.2.webp".into(),
+        (_, Some("1.11")) => "minecraft-1.11.2.webp".into(),
+        (_, Some("1.10")) => "minecraft-1.10.2.webp".into(),
+        (_, Some("1.9")) => "minecraft-1.9.4.webp".into(),
+        (_, Some("1.8")) => "minecraft-1.8.9.webp".into(),
+        (_, Some("26.3")) => "minecraft-26.3.webp".into(),
+        (_, Some("26.2")) => "minecraft-26.2.webp".into(),
+        (_, Some("26.1")) => "minecraft-26.1.webp".into(),
+        _ => "minecraft-1.21.4.webp".into(),
+    };
+    let path = asset(
+        &format!("banners/thumbnails/{mapped}"),
+        &format!("../static/banners/thumbnails/{mapped}"),
+    );
+    path.is_file().then_some(path)
 }

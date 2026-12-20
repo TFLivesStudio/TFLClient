@@ -42,7 +42,12 @@ $work=[System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
 Write-Host "Desktop working area $work"
 New-Item -ItemType Directory -Path 'visual-evidence' -Force | Out-Null
 foreach ($variant in @('pixel-dark','modern-light','pixel-oled')) {
-  foreach ($page in @('home','library','detail','studio','settings','home-animated')) {
+  $pages = if ($variant -eq 'pixel-dark') {
+    @('home','library','detail','servers','studio','settings','settings-scenes','home-animated')
+  } else {
+    @('home','library','detail','studio','settings','home-animated')
+  }
+  foreach ($page in $pages) {
     $name="$page-$variant"
     $env:TFL_GPUI_VISUAL_FIXTURE=$name
     $process=Start-Process -FilePath './TFLClient-GPUI-Preview/tflclient-gpui.exe' -PassThru

@@ -66,8 +66,11 @@ pub struct Instance {
 }
 
 impl Instance {
+    pub fn is_server(&self) -> bool {
+        self.extra.get("server_type").is_some_and(|v| !v.is_null())
+    }
     pub fn is_supported(&self) -> bool {
-        self.extra.get("server_type").is_none_or(|v| v.is_null())
+        !self.is_server()
             && self.extra.get("selection").is_none_or(|v| v.is_null())
             && self.extra.get("preparation").is_none_or(|v| v.is_null())
             && self.loader != Loader::OrnitheGen2
@@ -111,9 +114,24 @@ pub struct ArchivedInstance {
 pub struct Preferences {
     pub username: String,
     pub offline_accounts: Vec<String>,
+    pub language: String,
     pub theme: Theme,
     pub accent: u32,
+    pub min_memory_mb: u32,
     pub memory_mb: u32,
+    pub jvm_args: String,
+    pub env_vars: String,
+    pub jre8_path: String,
+    pub jre17_path: String,
+    pub jre21_path: String,
+    pub jre25_path: String,
+    pub font_family: String,
+    pub pixel_readable: bool,
+    pub compact_density: bool,
+    pub minimal_cards: bool,
+    pub multi_instance_warning: bool,
+    pub auto_updates: bool,
+    pub beta_updates: bool,
     pub pixel: bool,
     pub advanced_mode: bool,
     pub slim_model: bool,
@@ -122,6 +140,10 @@ pub struct Preferences {
     pub home_system: bool,
     pub home_quick: bool,
     pub dusk: bool,
+    pub background_id: String,
+    pub console_font_size: u8,
+    pub console_wrap: bool,
+    pub console_follow: bool,
     pub favorite_servers: Vec<SavedServer>,
     pub sessions: Vec<SessionRecord>,
 }
@@ -131,9 +153,24 @@ impl Default for Preferences {
         Self {
             username: "Player".into(),
             offline_accounts: vec!["Player".into()],
+            language: "es".into(),
             theme: Theme::Dark,
             accent: 0x3b82f6,
+            min_memory_mb: 1024,
             memory_mb: 2048,
+            jvm_args: String::new(),
+            env_vars: String::new(),
+            jre8_path: String::new(),
+            jre17_path: String::new(),
+            jre21_path: String::new(),
+            jre25_path: String::new(),
+            font_family: "inter".into(),
+            pixel_readable: true,
+            compact_density: false,
+            minimal_cards: false,
+            multi_instance_warning: true,
+            auto_updates: true,
+            beta_updates: false,
             pixel: true,
             advanced_mode: true,
             slim_model: false,
@@ -142,6 +179,10 @@ impl Default for Preferences {
             home_system: true,
             home_quick: true,
             dusk: false,
+            background_id: "animated:eldervale".into(),
+            console_font_size: 12,
+            console_wrap: true,
+            console_follow: true,
             favorite_servers: Vec::new(),
             sessions: Vec::new(),
         }
@@ -225,16 +266,33 @@ impl Store {
                 }
                 p.favorite_servers
                     .retain(|s| !s.name.trim().is_empty() && validate_server_address(&s.address).is_ok());
+                p.min_memory_mb = p.min_memory_mb.clamp(512, p.memory_mb);
+                if p.background_id.is_empty() {
+                    p.background_id = if p.dusk {
+                        "static:dusk".into()
+                    } else {
+                        "animated:eldervale".into()
+                    };
+                }
+                p.dusk = p.background_id != "animated:eldervale";
                 Ok(p)
             }
             Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Preferences::default()),
             Err(e) => Err(err(e)),
         }
     }
+    pub fn backgrounds_dir(&self) -> PathBuf {
+        self.shared().join("backgrounds")
+    }
     pub fn save_prefs(&self, prefs: &Preferences) -> Result<(), String> {
         validate_username(&prefs.username)?;
-        if !(1024..=16384).contains(&prefs.memory_mb) {
+        if !(512..=32768).contains(&prefs.memory_mb)
+            || !(512..=prefs.memory_mb).contains(&prefs.min_memory_mb)
+        {
             return Err("RAM fuera de rango".into());
+        }
+        if prefs.jvm_args.contains('\0') || prefs.env_vars.contains('\0') {
+            return Err("Caracteres inválidos en opciones de Java".into());
         }
         atomic_json(&self.root.join("preview-settings.json"), prefs)
     }
@@ -283,6 +341,39 @@ impl Store {
                 .then(a.name.cmp(&b.name))
         });
         Ok(values)
+    }
+    pub fn create_server(
+        &self,
+        name: String,
+        mc_version: String,
+        server_type: &str,
+        server_jar: String,
+        memory_mb: u32,
+    ) -> Result<Instance, String> {
+        validate_name(&name)?;
+        validate_version(&mc_version)?;
+        let dir = self.path(&name)?;
+        fs::create_dir_all(&dir).map_err(err)?;
+        let mut extra = serde_json::Map::new();
+        extra.insert("server_type".into(), serde_json::json!(server_type));
+        extra.insert("server_jar".into(), serde_json::json!(server_jar));
+        let now_ts = now();
+        let instance = Instance {
+            uuid: Uuid::new_v4().to_string(),
+            name,
+            mc_version: mc_version.clone(),
+            loader: Loader::Vanilla,
+            loader_version: None,
+            launch_version_id: mc_version,
+            last_played: 0,
+            last_activity: now_ts,
+            play_time_secs: 0,
+            min_memory: Some(1024.min(memory_mb)),
+            max_memory: Some(memory_mb),
+            extra,
+        };
+        self.save_instance(&instance)?;
+        Ok(instance)
     }
     pub fn save_instance(&self, instance: &Instance) -> Result<(), String> {
         atomic_json(&self.path(&instance.name)?.join("instance.tfl.json"), instance)
