@@ -53,9 +53,15 @@ pub struct Preferences {
     pub theme: Theme,
     pub accent: u32,
     pub memory_mb: u32,
+    pub pixel: bool,
+    pub home_servers: bool,
+    pub home_activity: bool,
+    pub home_system: bool,
+    pub home_quick: bool,
+    pub dusk: bool,
 }
 impl Default for Preferences {
-    fn default() -> Self { Self { username: "Player".into(), theme: Theme::Dark, accent: 0x4589ff, memory_mb: 2048 } }
+    fn default() -> Self { Self { username: "Player".into(), theme: Theme::Dark, accent: 0x3b82f6, memory_mb: 2048, pixel: true, home_servers: true, home_activity: true, home_system: true, home_quick: true, dusk: false } }
 }
 #[derive(Clone, Debug)]
 pub struct Store { pub root: PathBuf }
@@ -82,7 +88,7 @@ impl Store {
                 let mut p: Preferences = serde_json::from_slice(&bytes).map_err(err)?;
                 p.memory_mb = p.memory_mb.clamp(1024, 8192);
                 if validate_username(&p.username).is_err() { p.username = "Player".into(); }
-                if ![0x4589ff, 0x14b8a6, 0xa78bfa, 0xf59e0b, 0xe879a5].contains(&p.accent) { p.accent = 0x4589ff; }
+                if p.accent > 0xffffff { p.accent = 0x3b82f6; }
                 Ok(p)
             }
             Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Preferences::default()),
@@ -254,3 +260,4 @@ mod tests {
         assert!(validate_username("Player_42").is_ok());
     }
 }
+

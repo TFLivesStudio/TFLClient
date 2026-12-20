@@ -66,3 +66,29 @@ pasando a interfaces comunes de eventos, apertura de archivos/enlaces, auth y pr
 Migrar funcionalidad detrás de esas interfaces para evitar mantener dos backends distintos.
 No se debe ligar la UI nativa a un runtime Tauri oculto ni a un servidor HTTP local.
 
+
+
+## RC8 visual parity pass
+
+The initial native shell was only a functional proof, not a visual target.
+Frontend Reimagined RC8 at `1c9b1fc196a0415162d0fdc039921c65873b1897`
+is the visual contract. The native shell now uses the RC8 rail (86 px), title
+bar (56/44 px), compact library cards (60 px; minimum 300 px; split play
+target), settings navigation, character workspace, and instance header/tabs.
+Dark, light, OLED, Modern and Pixel share geometry; the Pixel frame is painted
+from the original stepped corner/bevel coordinates, and appearance has the RC8
+accent palette and persistent home component toggles. Hiding all three feed
+widgets expands the lobby without leaving a blank side panel.
+
+Original Eldervale and Dusk assets and a front projection of the repository's
+Steve atlas are packaged, not replacement artwork. The original animated scene
+and interactive 3D character are **not yet native**; those and the remaining
+feature adapters, icons/assets, fonts, dynamic effects, dialogs, keyboard and
+accessibility details must be completed before claiming visual/functional parity.
+
+A reproducible screenshot workflow captures the active RC8 React frontend and
+the actual Windows GPUI window separately on matched 1280x820 test fixtures.
+The React reference is a build-time QA tool only, not part of the native
+executable. Screenshots are evidence for iteration, not an assertion of
+pixel-perfect parity. The native fixture refuses backend commands and is only
+enabled by the explicit TFL_GPUI_VISUAL_FIXTURE environment variable.

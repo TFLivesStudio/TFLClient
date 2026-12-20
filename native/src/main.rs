@@ -4,21 +4,24 @@ mod content;
 mod backend;
 mod model;
 mod ui;
+mod visual;
 
 use gpui::{App, Application, Bounds, TitlebarOptions, WindowBounds, WindowOptions, px, size, prelude::*};
 use gpui_component::Root;
 
 fn main() {
-    Application::new().run(|cx: &mut App| {
+    Application::new().with_assets(visual::Assets).run(|cx: &mut App| {
         gpui_component::init(cx);
+        let _ = cx.text_system().add_fonts(vec![std::borrow::Cow::Borrowed(include_bytes!("../../static/fonts/Monocraft.ttf"))]);
+        for font in [include_bytes!("../../static/fonts/inter-400.woff2").as_slice(), include_bytes!("../../static/fonts/inter-600.woff2").as_slice(), include_bytes!("../../static/fonts/inter-700.woff2").as_slice(), include_bytes!("../../static/fonts/nunito-600.woff2").as_slice(), include_bytes!("../../static/fonts/nunito-700.woff2").as_slice()] { let _ = cx.text_system().add_fonts(vec![std::borrow::Cow::Borrowed(font)]); }
         cx.on_window_closed(|cx| {
             if cx.windows().is_empty() { cx.quit(); }
         }).detach();
-        let bounds = Bounds::centered(None, size(px(1180.), px(760.)), cx);
+        let bounds = Bounds::centered(None, size(px(1280.), px(820.)), cx);
         cx.open_window(WindowOptions {
-            titlebar: Some(TitlebarOptions { title: Some("TFL Client · GPUI Preview".into()), ..Default::default() }),
+            titlebar: Some(TitlebarOptions { title: Some("TFL Client · GPUI Preview".into()), appears_transparent: true, ..Default::default() }),
             window_bounds: Some(WindowBounds::Windowed(bounds)),
-            window_min_size: Some(size(px(900.), px(560.))),
+            window_min_size: Some(size(px(800.), px(600.))),
             ..Default::default()
         }, |window, cx| {
             let view = cx.new(|cx| ui::Launcher::new(window, cx));
@@ -29,3 +32,4 @@ fn main() {
         cx.activate(true);
     });
 }
+

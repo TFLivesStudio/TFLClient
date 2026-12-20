@@ -10,6 +10,7 @@ license = "AGPL-3.0-or-later"
 resolver = "2"
 
 [dependencies]
+anyhow = "1"
 gpui = "=0.2.2"
 gpui-component = { version = "=0.4.2", default-features = false }
 aqua = { path = "../crates/aqua" }
@@ -33,3 +34,4 @@ opt-level = 2
 lto = "thin"
 codegen-units = 8
 strip = "symbols"
+

@@ -55,14 +55,18 @@ jobs:
           $out = New-Item -ItemType Directory -Path 'TFLClient-GPUI-Preview'
           Copy-Item 'target/release/tflclient-gpui.exe' $out
           $art = New-Item -ItemType Directory -Path (Join-Path $out 'art')
-          Copy-Item '../static/scenes/cinematic/forest.webp' $art
+          Copy-Item '../static/scenes/eldervale.png' $art
+          Copy-Item '../static/scenes/lobby-dusk.png' $art
+          Copy-Item 'assets/steve-front.png' $art
+          Copy-Item 'assets/steve-head.png' $art
           Copy-Item '../LICENSE' $out
           Copy-Item 'Cargo.lock' $out
           Copy-Item 'dependency-tree.txt' $out
           Get-FileHash (Join-Path $out 'tflclient-gpui.exe') -Algorithm SHA256 | Format-List | Out-File (Join-Path $out 'SHA256.txt')
           @'
           TFL Client · GPUI Preview
-          Experimental, no reemplaza TFL Client RC8.
+          Experimental, port de la interfaz RC8; no reemplaza TFL Client RC8.
+          Los modelos de personaje y fondos animados aún usan un fotograma estático.
           Extrae el ZIP y ejecuta tflclient-gpui.exe.
           Windows x64 con Direct3D 11 y drivers actualizados.
           Perfil: %LOCALAPPDATA%\TFLClient-GPUI-Preview
@@ -98,3 +102,64 @@ jobs:
           } finally {
             if (!$process.HasExited) { Stop-Process -Id $process.Id -Force }
           }
+
+
+      - name: Capture native RC8 comparison fixtures
+        if: success()
+        working-directory: native
+        shell: pwsh
+        run: |
+          ./capture-visual.ps1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: gpui-visual-evidence
+          path: native/visual-evidence/
+          if-no-files-found: warn
+          retention-days: 14
+
+  rc8-reference:
+    name: Capture actual RC8 React reference
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: '1.4.5'
+      - run: bun install --frozen-lockfile
+      - run: bun scripts/fetch-engine-icons.mjs
+      - run: bun run build
+      - name: Install isolated Chromium
+        run: |
+          mkdir -p "$RUNNER_TEMP/tfl-browser"
+          cd "$RUNNER_TEMP/tfl-browser"
+          echo '{"private":true}' > package.json
+          bun add --exact playwright@1.57.0
+          ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Render baseline from the original frontend (not a native runtime dependency)
+        env:
+          VISUAL_URL: http://localhost:1423
+        run: |
+          set -euo pipefail
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/tfl-browser/node_modules/playwright/index.mjs"
+          bun run preview -- --host 127.0.0.1 --port 1423 >/tmp/tfl-preview.log 2>&1 &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..40}; do
+            if curl -fsS "$VISUAL_URL" >/dev/null; then break; fi
+            sleep 1
+          done
+          node native/capture-reference.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: rc8-visual-reference
+          path: artifacts/gpui-reference/
+          if-no-files-found: warn
+          retention-days: 14
