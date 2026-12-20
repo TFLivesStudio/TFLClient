@@ -318,6 +318,12 @@
 	margin-top: 6px;
 }
 
+.react-settings-host .update-toggles {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
 .react-settings-host .auto-update-toggle {
 	flex: none;
 	width: fit-content;

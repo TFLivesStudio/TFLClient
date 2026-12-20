@@ -900,26 +900,28 @@ export default function SettingsPanel({
 							<SettingGroup id="updates" hint={t('settings.updates.hint')}>
 								<section>
 									<span className="section-label">{t('settings.updates.label')}</span>
-									<button
-										className={
-											'choice auto-update-toggle' + (settings?.auto_updates ? ' active' : '')
-										}
-										onClick={toggleAuto}
-									>
-										{settings?.auto_updates
-											? t('settings.updates.autoEnabled')
-											: t('settings.updates.autoDisabled')}
-									</button>
-									<button
-										className={
-											'choice auto-update-toggle' + (settings?.beta_updates ? ' active' : '')
-										}
-										onClick={toggleBeta}
-									>
-										{settings?.beta_updates
-											? t('settings.updates.betaEnabled')
-											: t('settings.updates.betaDisabled')}
-									</button>
+									<div className="update-toggles">
+										<button
+											className={
+												'choice auto-update-toggle' + (settings?.auto_updates ? ' active' : '')
+											}
+											onClick={toggleAuto}
+										>
+											{settings?.auto_updates
+												? t('settings.updates.autoEnabled')
+												: t('settings.updates.autoDisabled')}
+										</button>
+										<button
+											className={
+												'choice auto-update-toggle' + (settings?.beta_updates ? ' active' : '')
+											}
+											onClick={toggleBeta}
+										>
+											{settings?.beta_updates
+												? t('settings.updates.betaEnabled')
+												: t('settings.updates.betaDisabled')}
+										</button>
+									</div>
 									<p className="hint">{t('settings.updates.betaHint')}</p>
 									<p className="hint">
 										{t('settings.updates.currentVersion', {

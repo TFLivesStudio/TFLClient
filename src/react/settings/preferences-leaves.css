@@ -4,7 +4,7 @@
 .launch-settings {
 	min-width: 0;
 }
-.palette {
+.react-accent > .palette {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 8px;

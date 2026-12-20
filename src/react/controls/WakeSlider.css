@@ -48,7 +48,7 @@
 	flex: 1 1 0;
 	min-width: 0;
 	height: var(--ws-height);
-	border-radius: 9999px;
+	border-radius: 3px;
 	background: var(--ws-track);
 	transform: scaleY(var(--ws-rest));
 	transform-origin: 50% 50%;

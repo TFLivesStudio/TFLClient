@@ -5,6 +5,10 @@
 // no solo un link de salida. Agregar una entrada nueva cada vez que se
 // corta una versión — 2 a 5 líneas cortas, en criollo, sin jerga de código.
 export const RELEASE_NOTES: Record<string, string[]> = {
+	'0.16.0-rc.9': [
+		'El buscador vuelve a mostrar los resultados debajo del campo de búsqueda.',
+		'Los botones de actualización quedan separados y las barras de RAM mantienen su forma.'
+	],
 	'0.16.0-rc.8': [
 		'Interfaz Reimagined y correcciones de compatibilidad, contraste y estabilidad.',
 		'Distribución de paquetes firmados y actualización desde el canal beta.'

@@ -865,13 +865,14 @@ jobs:
             gh api --paginate "repos/$REPO/releases?per_page=100" |
               jq -sr --arg tag "$GITHUB_REF_NAME" '.[][] | select(.tag_name == $tag) | .id'
           }
+          gh api "repos/$REPO/git/ref/tags/$GITHUB_REF_NAME" >/dev/null
           id="$(release_id)"
           if [[ -z "$id" ]]; then
-            release_flags=()
-            if [[ "$GITHUB_REF_NAME" == *-rc.* ]]; then release_flags+=(--prerelease); fi
-            gh release create "$GITHUB_REF_NAME" --draft --verify-tag "${release_flags[@]}" \
-              --title "TFL Client $GITHUB_REF_NAME" --notes-file release-notes.md -R "$REPO"
-            id="$(release_id)"
+            prerelease=false
+            if [[ "$GITHUB_REF_NAME" == *-rc.* ]]; then prerelease=true; fi
+            id="$(gh api --method POST "repos/$REPO/releases" -f tag_name="$GITHUB_REF_NAME" \
+              -f target_commitish="$GITHUB_SHA" -f name="TFL Client $GITHUB_REF_NAME" \
+              -F body=@release-notes.md -F draft=true -F prerelease="$prerelease" --jq '.id')"
           fi
           [[ "$id" =~ ^[0-9]+$ ]]
           test "$(gh api "repos/$REPO/releases/$id" --jq '.draft')" = true
@@ -879,7 +880,18 @@ jobs:
             gh api --method PATCH "repos/$REPO/releases/$id" -F prerelease=true >/dev/null
             test "$(gh api "repos/$REPO/releases/$id" --jq '.prerelease')" = true
           fi
-          gh release upload "$GITHUB_REF_NAME" release-assets/* --clobber -R "$REPO"
+          test "$(gh api "repos/$REPO/releases/$id" --jq '.tag_name')" = "$GITHUB_REF_NAME"
+          gh api "repos/$REPO/releases/$id/assets?per_page=100" > existing-assets.json
+          for asset in release-assets/*; do
+            name="$(basename "$asset")"
+            digest="sha256:$(sha256sum "$asset" | cut -d' ' -f1)"
+            if jq -e --arg n "$name" --arg d "$digest" 'any(.[]; .name == $n and .digest == $d)' existing-assets.json >/dev/null; then
+              continue
+            fi
+            encoded="$(printf %s "$name" | jq -sRr @uri)"
+            gh api --method POST -H 'Content-Type: application/octet-stream' \
+              "https://uploads.github.com/repos/$REPO/releases/$id/assets?name=$encoded" --input "$asset" >/dev/null
+          done
           test "$(gh api "repos/$REPO/releases/$id" --jq '.draft')" = true
           gh api "repos/$REPO/releases/$id/assets?per_page=100" > draft-assets.json
           python3 <<'PY'
@@ -893,15 +905,17 @@ jobs:
               with entry.open("rb") as data:
                   expected[entry.name] = "sha256:" + hashlib.file_digest(data, "sha256").hexdigest()
           uploaded = {entry["name"]: entry.get("digest") for entry in draft}
+          if "default.SHA256SUMS" in uploaded and "SHA256SUMS" not in uploaded:
+              uploaded["SHA256SUMS"] = uploaded.pop("default.SHA256SUMS")
           if expected != uploaded:
               raise ValueError("Draft assets differ from the verified packages")
           PY
           if [[ "$GITHUB_REF_NAME" == *-rc.* ]]; then
             stable_before="$(gh api "repos/$REPO/releases/latest" --jq '.tag_name')"
             restore_draft() {
-              gh release edit "$GITHUB_REF_NAME" --prerelease --draft -R "$REPO"
+              gh api --method PATCH "repos/$REPO/releases/$id" -F draft=true -F prerelease=true >/dev/null
             }
-            if ! gh release edit "$GITHUB_REF_NAME" --prerelease --draft=false --latest=false -R "$REPO"; then
+            if ! gh api --method PATCH "repos/$REPO/releases/$id" -F draft=false -F prerelease=true -f make_latest=false >/dev/null; then
               restore_draft || echo 'Warning: could not restore RC draft after a failed publish request.' >&2
               exit 1
             fi
