@@ -78,6 +78,7 @@ pub struct Launcher {
     visual_fixture: bool,
     character: crate::character::Character,
     studio_tab: u8,
+    eldervale: crate::scene::Scene,
     microsoft: Option<String>,
     auth_device: Option<(String, String)>,
     auth_pending: bool,
@@ -100,6 +101,19 @@ impl Launcher {
                 }).is_err() { break; }
             }
         }).detach();
+        // One bounded timer drives the native scene. It never paints outside Home,
+        // never while the Windows renderer is stalled, and does not accumulate frames.
+        let executor = cx.background_executor().clone();
+        cx.spawn(async move |weak,cx| {
+            loop {
+                executor.timer(std::time::Duration::from_millis(42)).await;
+                if weak.update(cx, |s,cx| {
+                    if s.page==Page::Home && !s.prefs.dusk && !s.visual_fixture {
+                        if s.eldervale.tick() { cx.notify(); }
+                    }
+                }).is_err(){break;}
+            }
+        }).detach();
         let search = cx.new(|cx| InputState::new(window, cx).placeholder("Buscar instancias…"));
         cx.observe(&search, |_, _, cx| cx.notify()).detach();
         let mut view = Self {
@@ -116,7 +130,7 @@ impl Launcher {
             cancel, preparing_game: false, cancel_requested: false,
             edit_name: cx.new(|cx| InputState::new(window, cx).placeholder("Dejar vacío para conservar el nombre")),
             edit_memory: None, confirm_archive: false,
-            search, sort_by: 0, picker: false, settings_tab: SettingsTab::General, detail_management: false, visual_fixture: false, character: crate::character::Character::new(), studio_tab: 0,
+            search, sort_by: 0, picker: false, settings_tab: SettingsTab::General, detail_management: false, visual_fixture: false, character: crate::character::Character::new(), studio_tab: 0, eldervale: crate::scene::Scene::new(),
         };
         if let Ok(mode) = std::env::var("TFL_GPUI_VISUAL_FIXTURE") { view.setup_fixture(&mode); }
         view
@@ -244,7 +258,7 @@ impl Launcher {
         let show_feed = self.prefs.home_servers || self.prefs.home_activity || self.prefs.home_system;
         let feed_w = if width <= 930. {210.} else {(width*0.24).clamp(216.,346.)};
         let hero_w = width - 86. - 14. - if show_feed {feed_w+14.} else {0.};
-        let backdrop = if self.prefs.dusk { visual::asset("lobby-dusk.png","../static/scenes/lobby-dusk.png") } else { visual::asset("eldervale.png","../static/scenes/eldervale.png") };
+        let backdrop: gpui::ImageSource = if self.prefs.dusk { visual::asset("lobby-dusk.png","../static/scenes/lobby-dusk.png").into() } else { self.eldervale.image.clone().into() };
         let character_h = ((height - 56. - if self.prefs.home_quick {215.} else {165.}) * 0.88).clamp(140.,550.);
         let mut play = div().relative().w(px((hero_w*0.89).clamp(200.,386.))).flex().flex_col().items_end().gap_0();
         if let Some(i) = selected {
@@ -540,7 +554,7 @@ impl Launcher {
                         .child(div().flex().items_center().child(div().flex_1().child(label)).child(if self.prefs.dusk==dusk {"✓"}else{""}))
                         .on_click(cx.listener(move|s,_,_,cx|{let mut v=s.prefs.clone();v.dusk=dusk;s.save(v);cx.notify();})));
                 }
-                div().flex().flex_col().gap_3().child(Self::header(p,"Fondos y escenas","Elige el fondo del lobby.")).child(choices).child(p.muted("Eldervale usa por ahora el fotograma original estático; la escena animada está pendiente.")).into_any_element()
+                div().flex().flex_col().gap_3().child(Self::header(p,"Fondos y escenas","Elige el fondo del lobby.")).child(choices).child(p.muted("Eldervale conserva el ciclo original de día y noche de 80 segundos.")).into_any_element()
             },
             SettingsTab::Game=>{
                 let mut memory=div().flex().gap_2().flex_wrap();
@@ -700,6 +714,7 @@ impl Launcher {
 impl gpui::Render for Launcher {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p=Palette::new(&self.prefs);
+        if let Some(old)=self.eldervale.take_old(){let _=window.drop_image(old);}
         let size=window.viewport_size();
         let width=f32::from(size.width); let height=f32::from(size.height);
         let compact=height<=680.;

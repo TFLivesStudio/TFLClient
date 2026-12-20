@@ -69,7 +69,7 @@ jobs:
           @'
           TFL Client · GPUI Preview
           Experimental, port de la interfaz RC8; no reemplaza TFL Client RC8.
-          El personaje usa un modelo nativo 3D con giro en el estudio; las skins remotas, capas y animación ambiental aún están pendientes.
+          Eldervale conserva su escena procedural; el personaje usa un modelo nativo 3D con giro en el estudio. Skins remotas y capas aún pendientes.
           Extrae el ZIP y ejecuta tflclient-gpui.exe.
           Windows x64 con Direct3D 11 y drivers actualizados.
           Perfil: %LOCALAPPDATA%\TFLClient-GPUI-Preview

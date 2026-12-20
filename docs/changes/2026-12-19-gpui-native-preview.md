@@ -50,7 +50,7 @@ No copiar/mover los datos de producción al perfil experimental.
 | TFL Selection | No migrado | Catálogo firmado, integridad, reparación, identidad, instalación |
 | Mods/contenido | Gestión local de JAR/ZIP con selector nativo, activar/desactivar y archivar | Modrinth/CurseForge, dependencia, rollback, export/import, detalles, validación de compatibilidad |
 | Servidores y mundos | No migrado | Consola interactiva, tareas, copias, EULA, permisos, túneles |
-| Experiencia | Temas y acentos básicos | Pixel, fondos, skins, traducciones, accesibilidad, menús, animaciones |
+| Experiencia | Reconstrucción RC8, modos Modern/Pixel, temas, acentos, escena animada nativa y modelo 3D | Validar visualmente, animaciones de personaje, skins/capas reales, traducciones, accesibilidad, menús y diálogos |
 | Plataforma | Vista previa Windows | Instalador firmado, shortcuts, tray, updater, macOS/Linux |
 | Seguridad | Perfil aislado, sin secretos almacenados | Auditoría de permisos, credenciales, rutas y ejecución concurrente |
 | Rendimiento | Sin WebView por diseño | Comparar RAM, CPU en reposo, arranque, min/restore y frametime con RC8 |
@@ -80,11 +80,19 @@ from the original stepped corner/bevel coordinates, and appearance has the RC8
 accent palette and persistent home component toggles. Hiding all three feed
 widgets expands the lobby without leaving a blank side panel.
 
-Original Eldervale and Dusk assets and a front projection of the repository's
-Steve atlas are packaged, not replacement artwork. The original animated scene
-and interactive 3D character are **not yet native**; those and the remaining
-feature adapters, icons/assets, fonts, dynamic effects, dialogs, keyboard and
-accessibility details must be completed before claiming visual/functional parity.
+The original Dusk still and Eldervale 4.1 scene geometry and colour palette
+are reused. Eldervale is animated in Rust with the original 80-second day/night
+cycle, reflections, waves, cloud shapes, flags and wind. The build-time
+generator extracts indexed layers from the original owned asset; the launcher
+itself has no JS, browser, or canvas runtime. Frame production is bounded to
+Home and releases old GPU textures. A native textured cuboid renderer replaces
+the flat Steve approximation, with mouse rotation in Studio. The original
+Inter and Nunito fonts and the original engine icon assets are packaged.
+
+These ports still require Windows screenshot review and real-user testing.
+Some visual features are incomplete, including skin/cape fetching, exact pose
+and motion, theme details of inputs, dialogs, keyboard and accessibility.
+The remaining feature adapters are documented in the migration table above.
 
 A reproducible screenshot workflow captures the active RC8 React frontend and
 the actual Windows GPUI window separately on matched 1280x820 test fixtures.

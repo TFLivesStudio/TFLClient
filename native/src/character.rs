@@ -85,7 +85,8 @@ fn render(skin:&RgbaImage, yaw:f32)->Arc<RenderImage> {
         r.cube(origin,dims,uv,0.,turn);
         r.cube(origin,dims,outer,0.22,turn);
     }
-    Arc::new(RenderImage::new(smallvec::smallvec![Frame::new(r.buf)]))
+    let frames: smallvec::SmallVec<[Frame;1]> = smallvec::smallvec![Frame::new(r.buf)];
+    Arc::new(RenderImage::new(frames))
 }
 pub struct Character {
     skin: RgbaImage,
