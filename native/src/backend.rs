@@ -2,7 +2,7 @@
 use crate::model::{self, ArchivedInstance, Instance, Loader, Preferences, Store};
 use aqua::{
     DownloadManager, DownloadProgress, FabricBatch, ForgeBatch, JreBatch, JreProviderChain,
-    NeoForgeBatch, QuiltBatch,
+    NeoForgeBatch, OrnitheBatch, QuiltBatch,
 };
 use async_channel::{Receiver, Sender};
 use image::RgbaImage;
@@ -100,6 +100,27 @@ pub enum Command {
     ListBackgrounds,
     ImportBackground(PathBuf),
     RemoveBackground(String),
+    FetchSelectionCatalog(bool),
+    InstallSelectionTarget {
+        instance_name: String,
+        target_id: String,
+        channel: String,
+    },
+    VerifySelection(String),
+    RepairSelection(String),
+    CheckSelectionUpdate(String),
+    ListAddons,
+    InspectAddon(PathBuf),
+    InstallAddon {
+        path: PathBuf,
+        digest: String,
+    },
+    ToggleAddon {
+        id: String,
+        enabled: bool,
+    },
+    RollbackAddon(String),
+    RemoveAddon(String),
     Launch(String),
     Stop,
     LoginMicrosoft,
@@ -198,6 +219,19 @@ pub enum Event {
     },
     JavaStatus(Vec<(u8, bool)>),
     Backgrounds(Vec<CustomBackground>),
+    SelectionCatalog(Vec<crate::selection::SelectionTargetView>),
+    SelectionIntegrity {
+        #[allow(dead_code)]
+        instance: String,
+        report: crate::selection::IntegrityReport,
+    },
+    SelectionUpdate {
+        #[allow(dead_code)]
+        instance: String,
+        update: Option<crate::selection::SelectionUpdateInfo>,
+    },
+    AddonsCatalog(Vec<crate::addons::InstalledAddon>),
+    AddonInspected(crate::addons::AddonInspection),
 }
 
 type Result<T> = std::result::Result<T, String>;
@@ -262,6 +296,7 @@ async fn run(rx: &Receiver<Command>, tx: &Sender<Event>, cancel: &AtomicBool) ->
     if let Ok(bgs) = list_custom_backgrounds(&store) {
         let _ = tx.try_send(Event::Backgrounds(bgs));
     }
+    let _ = tx.try_send(Event::AddonsCatalog(crate::addons::list_addons(&store)));
     while let Ok(cmd) = rx.recv().await {
         let result = match cmd {
             Command::FetchVersions => {
@@ -796,6 +831,155 @@ async fn run(rx: &Receiver<Command>, tx: &Sender<Event>, cancel: &AtomicBool) ->
                 remove_custom_background(&store, &id)?;
                 let bgs = list_custom_backgrounds(&store)?;
                 let _ = tx.send(Event::Backgrounds(bgs)).await;
+                Ok(())
+            }
+            Command::FetchSelectionCatalog(force) => {
+                let s = store.clone();
+                let tx_c = tx.clone();
+                tokio::spawn(async move {
+                    match crate::selection::fetch_catalog(&s, force).await {
+                        Ok(targets) => {
+                            let _ = tx_c.send(Event::SelectionCatalog(targets)).await;
+                        }
+                        Err(e) => {
+                            let _ = tx_c.send(Event::Error(e)).await;
+                        }
+                    }
+                });
+                Ok(())
+            }
+            Command::InstallSelectionTarget {
+                instance_name,
+                target_id,
+                channel,
+            } => {
+                let s = store.clone();
+                let tx_c = tx.clone();
+                let _ = tx.send(Event::Busy(format!("Instalando {instance_name}…"))).await;
+                tokio::spawn(async move {
+                    let tx_p = tx_c.clone();
+                    match crate::selection::install_target(
+                        &s,
+                        &instance_name,
+                        &target_id,
+                        &channel,
+                        move |label, current, total| {
+                            let _ = tx_p.try_send(Event::Progress {
+                                label,
+                                current,
+                                total,
+                            });
+                        },
+                    )
+                    .await
+                    {
+                        Ok(inst) => {
+                            let _ = tx_c
+                                .send(Event::Idle(format!("Cliente instalado: {}", inst.name)))
+                                .await;
+                            let _ = refresh(&s, &tx_c).await;
+                        }
+                        Err(e) => {
+                            let _ = tx_c.send(Event::Error(e)).await;
+                        }
+                    }
+                });
+                Ok(())
+            }
+            Command::VerifySelection(name) => {
+                let s = store.clone();
+                let tx_c = tx.clone();
+                tokio::spawn(async move {
+                    match s.path(&name) {
+                        Ok(dir) => match crate::selection::verify_integrity(&s, &dir).await {
+                            Ok(report) => {
+                                let _ = tx_c
+                                    .send(Event::SelectionIntegrity {
+                                        instance: name,
+                                        report,
+                                    })
+                                    .await;
+                            }
+                            Err(e) => {
+                                let _ = tx_c.send(Event::Error(e)).await;
+                            }
+                        },
+                        Err(e) => {
+                            let _ = tx_c.send(Event::Error(e)).await;
+                        }
+                    }
+                });
+                Ok(())
+            }
+            Command::RepairSelection(name) => {
+                let s = store.clone();
+                let tx_c = tx.clone();
+                let _ = tx.send(Event::Busy(format!("Reparando {name}…"))).await;
+                tokio::spawn(async move {
+                    match crate::selection::repair_selection(&s, &name).await {
+                        Ok(()) => {
+                            let _ = tx_c
+                                .send(Event::Idle(format!("Instancia reparada: {name}")))
+                                .await;
+                            let _ = refresh(&s, &tx_c).await;
+                        }
+                        Err(e) => {
+                            let _ = tx_c.send(Event::Error(e)).await;
+                        }
+                    }
+                });
+                Ok(())
+            }
+            Command::CheckSelectionUpdate(name) => {
+                let s = store.clone();
+                let tx_c = tx.clone();
+                tokio::spawn(async move {
+                    match crate::selection::check_update(&s, &name).await {
+                        Ok(update) => {
+                            let _ = tx_c
+                                .send(Event::SelectionUpdate {
+                                    instance: name,
+                                    update,
+                                })
+                                .await;
+                        }
+                        Err(e) => {
+                            let _ = tx_c.send(Event::Error(e)).await;
+                        }
+                    }
+                });
+                Ok(())
+            }
+            Command::ListAddons => {
+                let _ = tx.send(Event::AddonsCatalog(crate::addons::list_addons(&store))).await;
+                Ok(())
+            }
+            Command::InspectAddon(path) => {
+                let insp = crate::addons::inspect_package(&store, &path)?;
+                let _ = tx.send(Event::AddonInspected(insp)).await;
+                Ok(())
+            }
+            Command::InstallAddon { path, digest } => {
+                let list = crate::addons::install_package(&store, &path, &digest)?;
+                let _ = tx.send(Event::AddonsCatalog(list)).await;
+                let _ = tx.send(Event::Notice("Addon instalado correctamente".into())).await;
+                Ok(())
+            }
+            Command::ToggleAddon { id, enabled } => {
+                let list = crate::addons::set_addon_enabled(&store, &id, enabled)?;
+                let _ = tx.send(Event::AddonsCatalog(list)).await;
+                Ok(())
+            }
+            Command::RollbackAddon(id) => {
+                let list = crate::addons::rollback_addon(&store, &id)?;
+                let _ = tx.send(Event::AddonsCatalog(list)).await;
+                let _ = tx.send(Event::Notice("Addon revertido a la versión anterior".into())).await;
+                Ok(())
+            }
+            Command::RemoveAddon(id) => {
+                let list = crate::addons::remove_addon(&store, &id)?;
+                let _ = tx.send(Event::AddonsCatalog(list)).await;
+                let _ = tx.send(Event::Notice("Addon eliminado".into())).await;
                 Ok(())
             }
             Command::OpenFolder(name) => match name {
@@ -1532,7 +1716,18 @@ async fn ensure_game(
             }
         }
         Loader::Vanilla => (),
-        Loader::OrnitheGen2 => return Err("Selection no está disponible todavía".into()),
+        Loader::OrnitheGen2 => {
+            let batch = OrnitheBatch::new(&shared, &data.mc_version, version)
+                .await
+                .map_err(err)?;
+            download(
+                manager.prepare_batch(Box::new(batch)).await.map_err(err)?,
+                "Ornithe Gen2",
+                tx,
+                cancel,
+            )
+            .await?;
+        }
     }
     check_cancel(cancel)
 }
@@ -1556,11 +1751,17 @@ async fn launch(
     model::validate_version(&instance.mc_version)?;
     model::validate_version(&instance.launch_version_id)?;
     model::validate_username(&prefs.username)?;
+    let dir = store.path(name)?;
     let _ = tx.send(Event::Busy(format!("Preparando {name}"))).await;
+    let required_java = if instance.extra.get("selection").is_some_and(|v| v.is_object()) {
+        crate::selection::prepare_for_launch(store, &dir).await?
+    } else {
+        aqua::infer_java_version(&instance.mc_version)
+    };
     let java = ensure_java_with_prefs(
         store,
         prefs,
-        aqua::infer_java_version(&instance.mc_version),
+        required_java,
         &instance.mc_version,
         tx,
         cancel,
@@ -1609,7 +1810,6 @@ async fn launch(
         builder.username(prefs.username.clone()).cracked(true).build()
     };
     check_cancel(cancel)?;
-    let dir = store.path(name)?;
     let handle = launcher.prepare(manifest, config, dir);
     let id = handle.id();
     let mut stdout = handle.subscribe_stdout();

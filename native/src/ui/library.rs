@@ -41,12 +41,12 @@ impl Launcher {
     ) -> AnyElement {
         let query = self.search.read(cx).value().to_string().to_lowercase();
         let sort_labels = [
-            "Última partida (desc.)",
-            "Última partida (asc.)",
-            "Nombre (A–Z)",
-            "Nombre (Z–A)",
+            self.t("Última partida (desc.)", "Last played (desc.)"),
+            self.t("Última partida (asc.)", "Last played (asc.)"),
+            self.t("Nombre (A–Z)", "Name (A–Z)"),
+            self.t("Nombre (Z–A)", "Name (Z–A)"),
         ];
-        let sort_label = sort_labels[self.sort_by as usize];
+        let sort_label = sort_labels[self.sort_by as usize].clone();
 
         let toolbar = div()
             .flex()
@@ -100,7 +100,7 @@ impl Launcher {
                         .gap_2()
                         .whitespace_nowrap()
                         .child(icon("download", 14., p.text))
-                        .child("Importar")
+                        .child(self.t("Importar", "Import"))
                         .into_any_element(),
                     false,
                     self.ready && !self.busy,
@@ -116,7 +116,7 @@ impl Launcher {
                     .gap_2()
                     .whitespace_nowrap()
                     .child(icon("plus", 15., p.accent_fg))
-                    .child("Crear instancia")
+                    .child(self.t("Crear instancia", "Create instance"))
                     .into_any_element(),
                 true,
                 self.ready && !self.busy,
@@ -263,9 +263,15 @@ impl Launcher {
                             .gap_2()
                             .child(icon("boxes", 34., p.muted))
                             .child(p.muted(if query.is_empty() {
-                                "No hay instancias. Crea tu primera instancia o importa un .mrpack."
+                                self.t(
+                                    "No hay instancias. Crea tu primera instancia o importa un .mrpack.",
+                                    "No instances yet. Create your first instance or import a .mrpack.",
+                                )
                             } else {
-                                "No se encontraron instancias para tu búsqueda."
+                                self.t(
+                                    "No se encontraron instancias para tu búsqueda.",
+                                    "No instances match your search.",
+                                )
                             }))
                             .into_any_element()
                     } else {
@@ -277,7 +283,10 @@ impl Launcher {
                     .text_size(px(11.))
                     .text_color(rgb(p.muted))
                     .text_align(gpui::TextAlign::Center)
-                    .child("Haz clic en una instancia para abrirla."),
+                    .child(self.t(
+                        "Haz clic en una instancia para abrirla.",
+                        "Click an instance to open it.",
+                    )),
             )
             .into_any_element()
     }

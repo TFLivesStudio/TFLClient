@@ -1,8 +1,9 @@
-//! RC8-parity instance & server creation modals:
-//! 1) Create Chooser (`Personalizada`, `Modpack (Modrinth)`, `Importar (.mrpack)`, `Crear servidor`)
+//! RC8-parity instance & server creation modals with sibling backdrop isolation:
+//! 1) Library Client Chooser (`Personalizada`, `Modpack`, `TFL Selection`, `Importar`) — NO servers here!
 //! 2) 2-step Custom Instance Wizard (Grid with family banners / List, Experimental toggle, engines, dynamic loader versions)
-//! 3) 2-step Create Server Wizard (all 11 ServerEngine types, dynamic versions, RAM, advanced port, EULA)
+//! 3) 2-step Create Server Wizard (all 11 ServerEngine types, RAM Slider, advanced TCP port, EULA) — ONLY from Servers!
 //! 4) Modrinth Modpack Browser
+//! 5) TFL Selection (Ed25519-signed catalog, channels, install, play, update, verify, repair)
 use super::Launcher;
 use crate::backend::Command;
 use crate::model::Loader;
@@ -10,10 +11,11 @@ use crate::servers::ServerEngine;
 use crate::theme::Palette;
 use crate::visual::{self, icon};
 use gpui::{
-    AnyElement, Context, FontWeight, ObjectFit, SharedString, StyledImage, div, px, rgb, rgba,
-    prelude::*,
+    AnyElement, Context, FontWeight, MouseButton, ObjectFit, SharedString, StyledImage, div, px,
+    rgb, rgba, prelude::*,
 };
 use gpui_component::input::Input;
+use gpui_component::slider::Slider;
 use std::collections::BTreeMap;
 
 impl Launcher {
@@ -45,6 +47,14 @@ impl Launcher {
         }
     }
 
+    pub(super) fn open_tfl_selection(&mut self) {
+        self.create_modal = 5;
+        self.selection_loading = true;
+        self.selection_integrity = None;
+        self.selection_update = None;
+        self.send(Command::FetchSelectionCatalog(false), false);
+    }
+
     pub(super) fn creation_overlay(
         &self,
         cx: &Context<Self>,
@@ -56,46 +66,69 @@ impl Launcher {
             2 => self.create_custom_body(cx, p, height),
             3 => self.create_server_body(cx, p, height),
             4 => self.create_modpack_body(cx, p, height),
+            5 => self.create_selection_body(cx, p, height),
             _ => div().into_any_element(),
         };
 
         let card_w = match self.create_modal {
             1 => px(660.),
-            2 | 3 => px(820.),
+            2 | 3 | 5 => px(820.),
             _ => px(720.),
         };
 
+        // Sibling backdrop + card: clicking ANY button inside the modal NEVER closes it!
         div()
-            .id("creation-backdrop")
+            .id("creation-root")
             .absolute()
             .top_0()
             .left_0()
             .size_full()
-            .bg(rgba(0x050914bb))
-            .flex()
-            .items_center()
-            .justify_center()
-            .on_click(cx.listener(|s, _, _, cx| {
-                s.create_modal = 0;
-                cx.notify();
-            }))
             .child(
-                p.surface(p.workspace, false)
-                    .id("creation-card")
-                    .w(card_w)
-                    .max_h(px((height - 56.).max(400.)))
-                    .p_5()
+                div()
+                    .id("creation-backdrop")
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .size_full()
+                    .bg(rgba(0x050914bb))
+                    .on_click(cx.listener(|s, _, _, cx| {
+                        s.create_modal = 0;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .size_full()
                     .flex()
-                    .flex_col()
-                    .gap_4()
-                    .overflow_hidden()
-                    .on_click(|_, _, _| {})
-                    .child(content),
+                    .items_center()
+                    .justify_center()
+                    .child(
+                        p.surface(p.workspace, false)
+                            .id("creation-card")
+                            .w(card_w)
+                            .max_h(px((height - 56.).max(400.)))
+                            .p_5()
+                            .flex()
+                            .flex_col()
+                            .gap_4()
+                            .overflow_hidden()
+                            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                            .child(content),
+                    ),
             )
             .into_any_element()
     }
 
-    fn modal_header(&self, cx: &Context<Self>, p: Palette, title: &str, subtitle: &str) -> AnyElement {
+    fn modal_header(
+        &self,
+        cx: &Context<Self>,
+        p: Palette,
+        title: String,
+        subtitle: String,
+    ) -> AnyElement {
         div()
             .flex()
             .items_start()
@@ -110,9 +143,9 @@ impl Launcher {
                         div()
                             .text_size(px(18.))
                             .font_weight(FontWeight::BOLD)
-                            .child(title.to_owned()),
+                            .child(title),
                     )
-                    .child(p.muted(subtitle.to_owned())),
+                    .child(p.muted(subtitle)),
             )
             .child(self.control(
                 cx,
@@ -125,35 +158,42 @@ impl Launcher {
             .into_any_element()
     }
 
+    /// Library Create Chooser — CLIENTS ONLY (exact RC8 `CreateClientDialog.tsx`).
     fn create_chooser_body(&self, cx: &Context<Self>, p: Palette) -> AnyElement {
-        let cards: [(&str, &str, &str, &str, u8); 4] = [
+        let cards: [(&str, &str, String, String, u8); 4] = [
             (
                 "choice-custom",
                 "boxes",
-                "Personalizada",
-                "Elige versión de Minecraft y loader (Vanilla, Fabric, Forge, NeoForge, Quilt).",
+                self.t("Personalizada", "Custom instance"),
+                self.t("Elige Minecraft y el loader.", "Pick Minecraft and a loader."),
                 2,
             ),
             (
                 "choice-modpack",
                 "globe-2",
-                "Modpack (Modrinth)",
-                "Explora e instala modpacks comunitarios en un clic.",
+                "Modpack".into(),
+                self.t(
+                    "Explora el catálogo de Modrinth.",
+                    "Browse the Modrinth catalog.",
+                ),
                 4,
+            ),
+            (
+                "choice-selection",
+                "logo",
+                "TFL Selection".into(),
+                self.t("Clientes preparados por TFL.", "Clients curated by TFL."),
+                5,
             ),
             (
                 "choice-import",
                 "upload",
-                "Importar (.mrpack)",
-                "Carga un paquete Modrinth local desde tu equipo.",
+                self.t("Importar", "Import"),
+                self.t(
+                    "Importa un modpack local (.mrpack).",
+                    "Import a local modpack (.mrpack).",
+                ),
                 99,
-            ),
-            (
-                "choice-server",
-                "server",
-                "Crear servidor",
-                "Instala tu propio servidor Vanilla, Paper, Purpur, Folia, Fabric, Forge y más.",
-                3,
             ),
         ];
 
@@ -190,8 +230,8 @@ impl Launcher {
                     .on_click(cx.listener(move |s, _, _, cx| {
                         match target {
                             2 => s.open_create_custom(),
-                            3 => s.open_create_server(),
                             4 => s.open_create_modpacks(),
+                            5 => s.open_tfl_selection(),
                             99 => {
                                 s.create_modal = 0;
                                 s.pick_mrpack(cx);
@@ -210,22 +250,383 @@ impl Launcher {
             .child(self.modal_header(
                 cx,
                 p,
-                "Nueva instancia",
-                "Selecciona cómo quieres crear tu entorno de juego o servidor.",
+                self.t("Nueva instancia", "New instance"),
+                self.t(
+                    "Solo clientes de juego. Para servidores locales usa la sección Servidores.",
+                    "Game clients only. To create local servers, use the Servers section.",
+                ),
             ))
             .child(grid)
             .into_any_element()
+    }
+
+    /// TFL Selection modal (Ed25519-signed catalog, channels, install/play/verify/repair/update).
+    fn create_selection_body(&self, cx: &Context<Self>, p: Palette, height: f32) -> AnyElement {
+        let header = div()
+            .flex()
+            .items_start()
+            .justify_between()
+            .gap_3()
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_3()
+                    .child(
+                        div()
+                            .size(px(38.))
+                            .rounded(px(if p.pixel { 2. } else { 7. }))
+                            .bg(rgb(p.elevated))
+                            .border_1()
+                            .border_color(rgb(p.border_subtle))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(icon("logo", 22., p.accent)),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .child(
+                                div()
+                                    .text_size(px(18.))
+                                    .font_weight(FontWeight::BOLD)
+                                    .child("TFL Selection"),
+                            )
+                            .child(p.muted(self.t(
+                                "Biblioteca oficial verificada con firmas Ed25519.",
+                                "Official curated client library verified with Ed25519 signatures.",
+                            ))),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(self.control(
+                        cx,
+                        "sel-refresh-btn",
+                        icon("refresh", 14., p.text).into_any_element(),
+                        false,
+                        !self.selection_loading,
+                        |s, _| {
+                            s.selection_loading = true;
+                            s.send(Command::FetchSelectionCatalog(true), false);
+                        },
+                    ))
+                    .child(self.control(
+                        cx,
+                        "sel-close-btn",
+                        icon("x", 15., p.text).into_any_element(),
+                        false,
+                        true,
+                        |s, _| s.create_modal = 0,
+                    )),
+            );
+
+        let body: AnyElement = if self.selection_loading && self.selection_targets.is_empty() {
+            p.panel()
+                .p_6()
+                .items_center()
+                .child(p.muted(self.t(
+                    "Verificando catálogo firmado con Ed25519…",
+                    "Verifying Ed25519-signed catalog…",
+                )))
+                .into_any_element()
+        } else if self.selection_targets.is_empty() {
+            p.panel()
+                .p_6()
+                .items_center()
+                .gap_3()
+                .child(p.muted(self.t(
+                    "No se encontraron clientes en el catálogo ahora mismo.",
+                    "No curated clients found in the catalog right now.",
+                )))
+                .child(self.button(
+                    cx,
+                    "sel-retry",
+                    self.t("Reintentar", "Retry"),
+                    true,
+                    true,
+                    |s, _| {
+                        s.selection_loading = true;
+                        s.send(Command::FetchSelectionCatalog(true), false);
+                    },
+                ))
+                .into_any_element()
+        } else {
+            let active_target = self
+                .selection_targets
+                .iter()
+                .find(|t| t.target_id == self.selection_target_id)
+                .or_else(|| self.selection_targets.first())
+                .unwrap();
+            let active_channel = active_target
+                .channels
+                .iter()
+                .find(|c| c.channel == self.selection_channel)
+                .or_else(|| active_target.channels.first());
+            let ch_name = active_channel
+                .map(|c| c.channel.as_str())
+                .unwrap_or("beta")
+                .to_owned();
+            let installed = self.instances.iter().find(|i| {
+                i.extra
+                    .get("selection")
+                    .and_then(|s| s.get("target_id"))
+                    .and_then(|v| v.as_str())
+                    == Some(active_target.target_id.as_str())
+                    && i.extra
+                        .get("selection")
+                        .and_then(|s| s.get("channel"))
+                        .and_then(|v| v.as_str())
+                        == Some(ch_name.as_str())
+            });
+
+            let mut target_list = div()
+                .id("sel-targets-scroll")
+                .w(px(270.))
+                .max_h(px((height - 200.).max(200.)))
+                .overflow_y_scroll()
+                .flex()
+                .flex_col()
+                .gap_2();
+            for (i, t) in self.selection_targets.iter().enumerate() {
+                let sel = t.target_id == active_target.target_id;
+                let tid = t.target_id.clone();
+                let first_ch = t
+                    .channels
+                    .first()
+                    .map(|c| c.channel.clone())
+                    .unwrap_or_else(|| "beta".into());
+                target_list = target_list.child(
+                    p.surface_outlined(
+                        if sel { p.elevated } else { p.panel },
+                        if sel { p.accent } else { p.border_subtle },
+                        false,
+                        if p.pixel { 0. } else { 6. },
+                    )
+                    .id(SharedString::from(format!("sel-t-{i}")))
+                    .p_3()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .cursor_pointer()
+                    .child(
+                        div()
+                            .font_weight(FontWeight::BOLD)
+                            .child(t.display_name.clone()),
+                    )
+                    .child(p.muted(format!("MC {} · {}", t.minecraft_version, t.loader)))
+                    .on_click(cx.listener(move |s, _, _, cx| {
+                        s.selection_target_id = tid.clone();
+                        s.selection_channel = first_ch.clone();
+                        s.selection_integrity = None;
+                        s.selection_update = None;
+                        cx.notify();
+                    })),
+                );
+            }
+
+            let mut ch_row = div().flex().gap_2();
+            for ch in &active_target.channels {
+                let cname = ch.channel.clone();
+                let label = format!(
+                    "{} ({})",
+                    if ch.channel == "stable" {
+                        "Estable"
+                    } else {
+                        "Beta"
+                    },
+                    ch.release
+                );
+                ch_row = ch_row.child(self.button(
+                    cx,
+                    SharedString::from(format!("sel-ch-{}", ch.channel)),
+                    label,
+                    ch.channel == ch_name,
+                    true,
+                    move |s, _| {
+                        s.selection_channel = cname.clone();
+                        s.selection_integrity = None;
+                        s.selection_update = None;
+                    },
+                ));
+            }
+
+            let tid_inst = active_target.target_id.clone();
+            let default_name = active_target.display_name.clone();
+            let ch_inst = ch_name.clone();
+            let mut detail = p
+                .panel()
+                .flex_1()
+                .min_w_0()
+                .gap_3()
+                .child(
+                    div()
+                        .text_size(px(17.))
+                        .font_weight(FontWeight::BOLD)
+                        .child(active_target.display_name.clone()),
+                )
+                .child(p.muted(active_target.summary.clone()))
+                .child(ch_row);
+
+            if let Some(inst) = installed {
+                let n_play = inst.name.clone();
+                let n_upd = inst.name.clone();
+                let n_ver = inst.name.clone();
+                let n_rep = inst.name.clone();
+                detail = detail
+                    .child(
+                        p.surface(p.input, false)
+                            .p_3()
+                            .child(div().font_weight(FontWeight::SEMIBOLD).child(format!(
+                                "{}: {}",
+                                self.t("Instalado", "Installed"),
+                                inst.name
+                            ))),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .gap_2()
+                            .child(self.button(
+                                cx,
+                                "sel-play-btn",
+                                self.t("Jugar", "Play"),
+                                true,
+                                !self.busy,
+                                move |s, _| {
+                                    s.selected = Some(n_play.clone());
+                                    s.create_modal = 0;
+                                    s.launch_selected();
+                                },
+                            ))
+                            .child(self.button(
+                                cx,
+                                "sel-check-upd",
+                                self.t("Buscar actualización", "Check updates"),
+                                false,
+                                !self.busy,
+                                move |s, _| {
+                                    s.send(Command::CheckSelectionUpdate(n_upd.clone()), false);
+                                },
+                            ))
+                            .child(self.button(
+                                cx,
+                                "sel-verify",
+                                self.t("Verificar integridad", "Verify integrity"),
+                                false,
+                                !self.busy,
+                                move |s, _| {
+                                    s.send(Command::VerifySelection(n_ver.clone()), false);
+                                },
+                            ))
+                            .child(self.button(
+                                cx,
+                                "sel-repair",
+                                self.t("Reparar", "Repair"),
+                                false,
+                                !self.busy,
+                                move |s, _| {
+                                    s.send(Command::RepairSelection(n_rep.clone()), true);
+                                },
+                            )),
+                    );
+                if let Some(upd) = &self.selection_update {
+                    detail = detail.child(p.muted(format!(
+                        "Actualización disponible: {} → {}",
+                        upd.current_release, upd.latest_release
+                    )));
+                }
+                if let Some(rep) = &self.selection_integrity {
+                    detail = detail.child(p.muted(if rep.is_valid {
+                        self.t("Integridad verificada: todos los archivos coinciden.", "Integrity verified: all files match.")
+                    } else {
+                        format!(
+                            "Archivos faltantes: {}, corruptos: {}. Pulsa Reparar.",
+                            rep.missing.len(),
+                            rep.corrupted.len()
+                        )
+                    }));
+                }
+            } else {
+                detail = detail
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap_1()
+                            .child(
+                                div()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child(self.t("Nombre (opcional)", "Name (optional)")),
+                            )
+                            .child(
+                                p.surface(p.input, false)
+                                    .h(px(34.))
+                                    .px_2()
+                                    .flex()
+                                    .items_center()
+                                    .child(Input::new(&self.name).appearance(false)),
+                            ),
+                    )
+                    .child(self.button(
+                        cx,
+                        "sel-install-btn",
+                        self.t("Instalar", "Install"),
+                        true,
+                        active_target.supported && !self.busy,
+                        move |s, cx| {
+                            let typed = s.name.read(cx).value().trim().to_owned();
+                            let final_name = if typed.is_empty() {
+                                default_name.clone()
+                            } else {
+                                typed
+                            };
+                            s.create_modal = 0;
+                            s.send(
+                                Command::InstallSelectionTarget {
+                                    instance_name: final_name,
+                                    target_id: tid_inst.clone(),
+                                    channel: ch_inst.clone(),
+                                },
+                                true,
+                            );
+                        },
+                    ));
+            }
+
+            div()
+                .flex()
+                .gap_4()
+                .min_h(px(260.))
+                .child(target_list)
+                .child(detail)
+                .into_any_element()
+        };
+
+        div().flex().flex_col().gap_4().child(header).child(body).into_any_element()
     }
 
     fn create_custom_body(&self, cx: &Context<Self>, p: Palette, height: f32) -> AnyElement {
         let header = self.modal_header(
             cx,
             p,
-            "Crear instancia personalizada",
+            self.t("Crear instancia", "Create instance"),
             if self.create_step == 0 {
-                "Paso 1 de 2 · Selecciona versión y loader"
+                self.t(
+                    "Paso 1 de 2 · Selecciona versión y loader",
+                    "Step 1 of 2 · Pick version and loader",
+                )
             } else {
-                "Paso 2 de 2 · Nombre y versión del loader"
+                self.t(
+                    "Paso 2 de 2 · Nombre y versión del loader",
+                    "Step 2 of 2 · Name and loader version",
+                )
             },
         );
 
@@ -312,7 +713,6 @@ impl Launcher {
 
             let scroll_max = (height - 320.).max(180.);
             let picker_area: AnyElement = if self.create_grid {
-                // Group versions by Minecraft family
                 let mut groups: BTreeMap<String, Vec<String>> = BTreeMap::new();
                 for (ver, _) in &filtered {
                     let key = visual::minecraft_family(ver).unwrap_or_else(|| "Otras".into());
@@ -435,11 +835,7 @@ impl Launcher {
                         .items_center()
                         .justify_between()
                         .cursor_pointer()
-                        .child(
-                            div()
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .child(ver),
-                        )
+                        .child(div().font_weight(FontWeight::SEMIBOLD).child(ver))
                         .child(p.muted(if is_rel { "Estable" } else { "Snapshot" }))
                         .on_click(cx.listener(move |s, _, _, cx| {
                             s.chosen_version = ver_c.clone();
@@ -513,7 +909,7 @@ impl Launcher {
                         .child(self.button(
                             cx,
                             "create-next-step",
-                            "Siguiente →",
+                            self.t("Siguiente →", "Next →"),
                             true,
                             !self.chosen_version.is_empty(),
                             |s, _| {
@@ -534,7 +930,6 @@ impl Launcher {
                 )
                 .into_any_element()
         } else {
-            // Step 2: Summary banner + name + dynamic loader version
             let banner: AnyElement = if let Some(path) = visual::banner_asset(&self.chosen_version) {
                 gpui::img(path)
                     .size_full()
@@ -547,7 +942,9 @@ impl Launcher {
             if self.loader == Loader::Vanilla {
                 loader_picker = loader_picker.child(p.muted("Vanilla no requiere loader adicional."));
             } else if self.create_loader_versions.is_empty() {
-                loader_picker = loader_picker.child(p.muted("Obteniendo versiones del loader… (o escribe manualmente abajo)"));
+                loader_picker = loader_picker.child(p.muted(
+                    "Obteniendo versiones del loader… (o escribe manualmente abajo)",
+                ));
             } else {
                 for (i, lv) in self.create_loader_versions.iter().take(12).enumerate() {
                     let sel = self.selected_loader_version == *lv
@@ -669,7 +1066,7 @@ impl Launcher {
                         .child(self.button(
                             cx,
                             "create-back",
-                            "← Atrás",
+                            self.t("← Atrás", "← Back"),
                             false,
                             true,
                             |s, _| s.create_step = 0,
@@ -677,7 +1074,7 @@ impl Launcher {
                         .child(self.button(
                             cx,
                             "create-confirm",
-                            "Crear instancia",
+                            self.t("Crear instancia", "Create instance"),
                             true,
                             !self.busy,
                             |s, cx| {
@@ -724,11 +1121,17 @@ impl Launcher {
         let header = self.modal_header(
             cx,
             p,
-            "Crear instancia de servidor",
+            self.t("Crear servidor", "Create server"),
             if self.create_step == 0 {
-                "Paso 1 de 2 · Elige uno de los 11 motores y su versión"
+                self.t(
+                    "Paso 1 de 2 · Elige uno de los 11 motores y su versión",
+                    "Step 1 of 2 · Pick one of the 11 engines and version",
+                )
             } else {
-                "Paso 2 de 2 · Memoria, configuración y EULA"
+                self.t(
+                    "Paso 2 de 2 · Memoria, configuración y EULA",
+                    "Step 2 of 2 · Memory, settings and EULA",
+                )
             },
         );
 
@@ -772,14 +1175,16 @@ impl Launcher {
                                 div()
                                     .text_size(px(12.))
                                     .font_weight(FontWeight::BOLD)
-                                    .overflow_hidden().whitespace_nowrap()
+                                    .overflow_hidden()
+                                    .whitespace_nowrap()
                                     .child(engine.label()),
                             )
                             .child(
                                 div()
                                     .text_size(px(9.5))
                                     .text_color(rgb(p.muted))
-                                    .overflow_hidden().whitespace_nowrap()
+                                    .overflow_hidden()
+                                    .whitespace_nowrap()
                                     .child(engine.description()),
                             ),
                     )
@@ -845,7 +1250,7 @@ impl Launcher {
                         .child(self.button(
                             cx,
                             "srv-step-next",
-                            "Siguiente →",
+                            self.t("Siguiente →", "Next →"),
                             true,
                             !self.create_server_versions.is_empty()
                                 || !self.create_server_version.is_empty(),
@@ -863,18 +1268,6 @@ impl Launcher {
                 )
                 .into_any_element()
         } else {
-            let mut mem_row = div().flex().flex_wrap().gap_1();
-            for gb in [1u32, 2, 4, 6, 8, 12, 16] {
-                let mb = gb * 1024;
-                mem_row = mem_row.child(self.button(
-                    cx,
-                    SharedString::from(format!("srv-mem-{gb}")),
-                    format!("{gb} GB"),
-                    self.create_server_mem == mb,
-                    true,
-                    move |s, _| s.create_server_mem = mb,
-                ));
-            }
             div()
                 .flex()
                 .flex_col()
@@ -907,9 +1300,21 @@ impl Launcher {
                     div()
                         .flex()
                         .flex_col()
-                        .gap_1()
-                        .child(div().font_weight(FontWeight::SEMIBOLD).child("Memoria asignada"))
-                        .child(mem_row),
+                        .gap_2()
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .justify_between()
+                                .child(div().font_weight(FontWeight::SEMIBOLD).child("Memoria asignada"))
+                                .child(
+                                    div()
+                                        .font_weight(FontWeight::BOLD)
+                                        .text_color(rgb(p.accent))
+                                        .child(format!("{} MB ({:.1} GB)", self.create_server_mem, self.create_server_mem as f32 / 1024.)),
+                                ),
+                        )
+                        .child(Slider::new(&self.server_ram_slider)),
                 )
                 .when(self.prefs.advanced_mode, |d| {
                     d.child(
@@ -974,7 +1379,7 @@ impl Launcher {
                         .child(self.button(
                             cx,
                             "srv-step-back",
-                            "← Atrás",
+                            self.t("← Atrás", "← Back"),
                             false,
                             true,
                             |s, _| s.create_step = 0,
@@ -982,7 +1387,7 @@ impl Launcher {
                         .child(self.button(
                             cx,
                             "srv-create-confirm",
-                            "Crear servidor",
+                            self.t("Crear servidor", "Create server"),
                             true,
                             !self.busy,
                             |s, cx| {
@@ -1042,7 +1447,9 @@ impl Launcher {
             .flex_col()
             .gap_2();
         if self.modpack_hits.is_empty() {
-            list = list.child(p.muted("Busca modpacks en Modrinth o espera los resultados destacados…"));
+            list = list.child(p.muted(
+                "Busca modpacks en Modrinth o espera los resultados destacados…",
+            ));
         } else {
             for (i, hit) in self.modpack_hits.iter().enumerate() {
                 let pid = hit.project_id.clone();
@@ -1064,7 +1471,8 @@ impl Launcher {
                                 .child(
                                     div()
                                         .font_weight(FontWeight::BOLD)
-                                        .overflow_hidden().whitespace_nowrap()
+                                        .overflow_hidden()
+                                        .whitespace_nowrap()
                                         .child(hit.title.clone()),
                                 )
                                 .child(p.muted(hit.description.chars().take(110).collect::<String>())),
@@ -1072,7 +1480,7 @@ impl Launcher {
                         .child(self.button(
                             cx,
                             SharedString::from(format!("mp-inst-{i}")),
-                            "Instalar",
+                            self.t("Instalar", "Install"),
                             true,
                             !self.busy,
                             move |s, _| {
@@ -1096,8 +1504,11 @@ impl Launcher {
             .child(self.modal_header(
                 cx,
                 p,
-                "Modpacks en Modrinth",
-                "Explora e instala paquetes completos directamente en tu biblioteca.",
+                "Modpacks en Modrinth".into(),
+                self.t(
+                    "Explora e instala paquetes completos directamente en tu biblioteca.",
+                    "Browse and install complete packs directly into your library.",
+                ),
             ))
             .child(
                 div()
@@ -1116,7 +1527,7 @@ impl Launcher {
                     .child(self.button(
                         cx,
                         "mp-search-btn",
-                        "Buscar",
+                        self.t("Buscar", "Search"),
                         true,
                         true,
                         |s, cx| {

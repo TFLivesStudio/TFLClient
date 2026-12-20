@@ -1,10 +1,13 @@
 //! Overlays: Command Palette (Ctrl+K), Account dropdown menu, and unified
 //! RIGHT-docked Notifications + Activity sidebar drawer (allows multitasking).
+//! Uses sibling backdrop + card containers so inner button clicks NEVER trigger backdrop close.
 use super::{Launcher, NoticeKind, Page, SettingsTab};
 use crate::backend::Command;
 use crate::theme::Palette;
 use crate::visual::icon;
-use gpui::{AnyElement, Context, FontWeight, SharedString, div, px, rgb, rgba, prelude::*};
+use gpui::{
+    AnyElement, Context, FontWeight, MouseButton, SharedString, div, px, rgb, rgba, prelude::*,
+};
 use gpui_component::input::Input;
 
 impl Launcher {
@@ -20,7 +23,7 @@ impl Launcher {
         for inst in &self.instances {
             let name = inst.name.clone();
             let hint = if inst.is_server() {
-                format!("Servidor · {}", inst.mc_version)
+                format!("{} · {}", self.t("Servidor", "Server"), inst.mc_version)
             } else {
                 format!("{} · {}", inst.mc_version, inst.loader.label())
             };
@@ -40,8 +43,8 @@ impl Launcher {
             ));
         }
         items.push((
-            "Ir a Jugar".into(),
-            "Inicio".into(),
+            self.t("Ir a Jugar", "Play"),
+            self.t("Inicio", "Home"),
             "gamepad",
             Box::new(|s: &mut Self| {
                 s.choose(Page::Home);
@@ -49,8 +52,8 @@ impl Launcher {
             }),
         ));
         items.push((
-            "Ir a Biblioteca".into(),
-            "Instancias".into(),
+            self.t("Biblioteca", "Library"),
+            self.t("Instancias", "Instances"),
             "boxes",
             Box::new(|s: &mut Self| {
                 s.choose(Page::Library);
@@ -58,8 +61,8 @@ impl Launcher {
             }),
         ));
         items.push((
-            "Crear instancia".into(),
-            "Asistente".into(),
+            self.t("Crear instancia", "Create instance"),
+            "TFL Selection / Modpack".into(),
             "plus",
             Box::new(|s: &mut Self| {
                 s.open_create_chooser();
@@ -67,17 +70,27 @@ impl Launcher {
             }),
         ));
         items.push((
-            "Crear servidor".into(),
-            "Instancia local".into(),
+            "TFL Selection".into(),
+            self.t("Clientes preparados por TFL", "Clients curated by TFL"),
+            "logo",
+            Box::new(|s: &mut Self| {
+                s.open_tfl_selection();
+                s.command_palette_open = false;
+            }),
+        ));
+        items.push((
+            self.t("Crear servidor", "Create server"),
+            self.t("Servidores", "Servers"),
             "server",
             Box::new(|s: &mut Self| {
+                s.choose(Page::Servers);
                 s.open_create_server();
                 s.command_palette_open = false;
             }),
         ));
         items.push((
-            "Servidores".into(),
-            "Directorio y favoritos".into(),
+            self.t("Servidores", "Servers"),
+            self.t("Públicos", "Public"),
             "globe-2",
             Box::new(|s: &mut Self| {
                 s.choose(Page::Servers);
@@ -85,7 +98,7 @@ impl Launcher {
             }),
         ));
         items.push((
-            "Personalizar personaje".into(),
+            self.t("Personaje", "Character"),
             "Studio".into(),
             "shirt",
             Box::new(|s: &mut Self| {
@@ -94,8 +107,8 @@ impl Launcher {
             }),
         ));
         items.push((
-            "Configuración y apariencia".into(),
-            "Ajustes".into(),
+            self.t("Apariencia", "Appearance"),
+            self.t("Configuración", "Settings"),
             "settings",
             Box::new(|s: &mut Self| {
                 s.settings_tab = SettingsTab::Appearance;
@@ -104,8 +117,8 @@ impl Launcher {
             }),
         ));
         items.push((
-            "Notificaciones y actividad".into(),
-            "Panel lateral".into(),
+            self.t("Notificaciones y actividad", "Notifications & activity"),
+            self.t("Panel lateral", "Side panel"),
             "bell",
             Box::new(|s: &mut Self| {
                 s.activity_drawer_open = true;
@@ -136,7 +149,7 @@ impl Launcher {
                 div()
                     .p_4()
                     .text_color(rgb(p.muted))
-                    .child("Sin resultados."),
+                    .child(self.t("Sin resultados.", "No results")),
             );
         } else {
             for (idx, (label, hint, glyph, action)) in filtered.into_iter().enumerate() {
@@ -168,71 +181,87 @@ impl Launcher {
             }
         }
 
+        // Sibling backdrop + card so inner clicks never close prematurely.
         div()
-            .id("command-palette-backdrop")
+            .id("command-palette-root")
             .absolute()
             .top_0()
             .left_0()
             .size_full()
-            .bg(rgba(0x050914aa))
-            .flex()
-            .items_start()
-            .justify_center()
-            .pt(px(90.))
-            .on_click(cx.listener(|s, _, _, cx| {
-                s.command_palette_open = false;
-                cx.notify();
-            }))
             .child(
-                p.surface(p.workspace, false)
-                    .id("command-palette-card")
-                    .w(px(520.))
-                    .p_3()
+                div()
+                    .id("command-palette-backdrop")
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .size_full()
+                    .bg(rgba(0x050914aa))
+                    .on_click(cx.listener(|s, _, _, cx| {
+                        s.command_palette_open = false;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .size_full()
                     .flex()
-                    .flex_col()
-                    .gap_2()
-                    .on_click(|_, _, _| {})
+                    .items_start()
+                    .justify_center()
+                    .pt(px(90.))
                     .child(
-                        p.surface(p.input, false)
-                            .h(px(38.))
-                            .px_3()
+                        p.surface(p.workspace, false)
+                            .id("command-palette-card")
+                            .w(px(520.))
+                            .p_3()
                             .flex()
-                            .items_center()
+                            .flex_col()
                             .gap_2()
-                            .child(icon("search", 15., p.muted))
+                            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                             .child(
-                                div()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .child(Input::new(&self.palette_query).appearance(false)),
+                                p.surface(p.input, false)
+                                    .h(px(38.))
+                                    .px_3()
+                                    .flex()
+                                    .items_center()
+                                    .gap_2()
+                                    .child(icon("search", 15., p.muted))
+                                    .child(
+                                        div()
+                                            .flex_1()
+                                            .min_w_0()
+                                            .child(Input::new(&self.palette_query).appearance(false)),
+                                    )
+                                    .child(
+                                        div()
+                                            .id("pal-close")
+                                            .px_2()
+                                            .py(px(2.))
+                                            .rounded(px(3.))
+                                            .bg(rgb(p.elevated))
+                                            .text_size(px(10.5))
+                                            .text_color(rgb(p.muted))
+                                            .cursor_pointer()
+                                            .child("Esc")
+                                            .on_click(cx.listener(|s, _, _, cx| {
+                                                s.command_palette_open = false;
+                                                cx.notify();
+                                            })),
+                                    ),
                             )
-                            .child(
-                                div()
-                                    .id("pal-close")
-                                    .px_2()
-                                    .py(px(2.))
-                                    .rounded(px(3.))
-                                    .bg(rgb(p.elevated))
-                                    .text_size(px(10.5))
-                                    .text_color(rgb(p.muted))
-                                    .cursor_pointer()
-                                    .child("Esc")
-                                    .on_click(cx.listener(|s, _, _, cx| {
-                                        s.command_palette_open = false;
-                                        cx.notify();
-                                    })),
-                            ),
-                    )
-                    .child(list),
+                            .child(list),
+                    ),
             )
             .into_any_element()
     }
 
     pub(super) fn account_menu_overlay(&self, cx: &Context<Self>, p: Palette) -> AnyElement {
         let account_type = if self.microsoft.is_some() {
-            "Microsoft"
+            "Microsoft".into()
         } else {
-            "Cuenta offline"
+            self.t("Cuenta offline", "Offline account")
         };
         let menu = p
             .surface(p.workspace, false)
@@ -242,7 +271,7 @@ impl Launcher {
             .flex()
             .flex_col()
             .gap_1()
-            .on_click(|_, _, _| {})
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(
                 div()
                     .px_2()
@@ -273,7 +302,7 @@ impl Launcher {
                     .cursor_pointer()
                     .hover(move |s| s.bg(rgb(p.elevated)))
                     .child(icon("users", 15., p.muted))
-                    .child("Gestionar cuentas")
+                    .child(self.t("Gestionar cuentas", "Accounts"))
                     .on_click(cx.listener(|s, _, _, cx| {
                         s.account_menu_open = false;
                         s.settings_tab = SettingsTab::Accounts;
@@ -294,7 +323,7 @@ impl Launcher {
                     .cursor_pointer()
                     .hover(move |s| s.bg(rgb(p.elevated)))
                     .child(icon("shirt", 15., p.muted))
-                    .child("Personalizar personaje")
+                    .child(self.t("Personaje", "Character"))
                     .on_click(cx.listener(|s, _, _, cx| {
                         s.account_menu_open = false;
                         s.choose(Page::Studio);
@@ -303,33 +332,46 @@ impl Launcher {
             );
 
         div()
-            .id("account-menu-backdrop")
+            .id("account-menu-root")
             .absolute()
             .top_0()
             .left_0()
             .size_full()
-            .flex()
-            .justify_end()
-            .items_start()
-            .pt(px(58.))
-            .pr(px(116.))
-            .on_click(cx.listener(|s, _, _, cx| {
-                s.account_menu_open = false;
-                cx.notify();
-            }))
-            .child(menu)
+            .child(
+                div()
+                    .id("account-menu-backdrop")
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .size_full()
+                    .on_click(cx.listener(|s, _, _, cx| {
+                        s.account_menu_open = false;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .top(px(58.))
+                    .right(px(116.))
+                    .child(menu),
+            )
             .into_any_element()
     }
 
     /// Unified RIGHT-docked Notifications + Activity sidebar drawer (360px wide, never fullscreen).
-    pub(super) fn activity_drawer_overlay(&self, cx: &Context<Self>, p: Palette, top_h: f32) -> AnyElement {
+    pub(super) fn activity_drawer_overlay(
+        &self,
+        cx: &Context<Self>,
+        p: Palette,
+        top_h: f32,
+    ) -> AnyElement {
         let running_servers: Vec<String> = self
             .server_status
             .iter()
             .filter_map(|(k, st)| st.0.then(|| k.clone()))
             .collect();
 
-        // Section 1: En curso
         let mut active_sec = div().flex().flex_col().gap_2();
         let has_active = self.busy || self.running.is_some() || !running_servers.is_empty();
         if !has_active {
@@ -340,7 +382,10 @@ impl Launcher {
                     .items_center()
                     .gap_2()
                     .child(icon("check", 14., p.muted))
-                    .child(p.muted("Sin tareas activas en este momento.")),
+                    .child(p.muted(self.t(
+                        "Sin tareas activas en este momento.",
+                        "No active tasks right now.",
+                    ))),
             );
         } else {
             if self.busy || self.running.is_some() {
@@ -373,7 +418,8 @@ impl Launcher {
                                     .min_w_0()
                                     .font_weight(FontWeight::BOLD)
                                     .text_size(px(12.5))
-                                    .overflow_hidden().whitespace_nowrap()
+                                    .overflow_hidden()
+                                    .whitespace_nowrap()
                                     .child(self.status.clone()),
                             ),
                     );
@@ -397,9 +443,9 @@ impl Launcher {
                         cx,
                         "drawer-cancel-prep",
                         if self.cancel_requested {
-                            "Cancelando…"
+                            self.t("Cancelando…", "Cancelling…")
                         } else {
-                            "Cancelar"
+                            self.t("Cancelar", "Cancel")
                         },
                         false,
                         !self.cancel_requested,
@@ -410,7 +456,7 @@ impl Launcher {
                     actions = actions.child(self.button(
                         cx,
                         "drawer-stop-game",
-                        "Detener",
+                        self.t("Detener", "Stop"),
                         false,
                         true,
                         |s, _| {
@@ -423,9 +469,9 @@ impl Launcher {
                     cx,
                     "drawer-toggle-console",
                     if self.drawer_show_console {
-                        "Ocultar consola"
+                        self.t("Ocultar consola", "Hide console")
                     } else {
-                        "Ver consola"
+                        self.t("Ver consola", "Show console")
                     },
                     false,
                     true,
@@ -444,7 +490,10 @@ impl Launcher {
                         .flex_col()
                         .gap(px(2.));
                     if self.logs.is_empty() {
-                        log = log.child(p.muted("Sin salida de consola todavía."));
+                        log = log.child(p.muted(self.t(
+                            "Sin salida de consola todavía.",
+                            "No console output yet.",
+                        )));
                     } else {
                         for line in self.logs.iter().rev().take(40).rev() {
                             log = log.child(
@@ -475,13 +524,19 @@ impl Launcher {
                                 .min_w_0()
                                 .flex()
                                 .flex_col()
-                                .child(div().font_weight(FontWeight::BOLD).overflow_hidden().whitespace_nowrap().child(srv_name))
-                                .child(p.muted("Servidor en línea")),
+                                .child(
+                                    div()
+                                        .font_weight(FontWeight::BOLD)
+                                        .overflow_hidden()
+                                        .whitespace_nowrap()
+                                        .child(srv_name),
+                                )
+                                .child(p.muted(self.t("Servidor en línea", "Server online"))),
                         )
                         .child(self.button(
                             cx,
                             SharedString::from(format!("drawer-stop-srv-{idx}")),
-                            "Detener",
+                            self.t("Detener", "Stop"),
                             false,
                             true,
                             move |s, _| s.send(Command::StopServer(n.clone()), false),
@@ -490,13 +545,12 @@ impl Launcher {
             }
         }
 
-        // Section 2: Historial
         let mut history = div().flex().flex_col().gap_2();
         if self.notifications.is_empty() {
             history = history.child(
                 p.surface(p.panel, false)
                     .p_3()
-                    .child(p.muted("No hay avisos recientes.")),
+                    .child(p.muted(self.t("No hay avisos recientes.", "No recent notices."))),
             );
         } else {
             for (idx, n) in self.notifications.iter().enumerate() {
@@ -551,7 +605,7 @@ impl Launcher {
             .flex()
             .flex_col()
             .shadow_lg()
-            .on_click(|_, _, _| {})
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(
                 div()
                     .h(px(48.))
@@ -570,7 +624,7 @@ impl Launcher {
                             .font_weight(FontWeight::BOLD)
                             .text_size(px(14.))
                             .child(icon("bell", 15., p.accent))
-                            .child("Notificaciones y actividad"),
+                            .child(self.t("Notificaciones y actividad", "Notifications & activity")),
                     )
                     .child(self.control(
                         cx,
@@ -601,7 +655,7 @@ impl Launcher {
                                     .text_size(px(11.))
                                     .font_weight(FontWeight::BOLD)
                                     .text_color(rgb(p.secondary))
-                                    .child("EN CURSO"),
+                                    .child(self.t("En curso", "In progress").to_uppercase()),
                             )
                             .child(active_sec),
                     )
@@ -620,13 +674,13 @@ impl Launcher {
                                             .text_size(px(11.))
                                             .font_weight(FontWeight::BOLD)
                                             .text_color(rgb(p.secondary))
-                                            .child("HISTORIAL"),
+                                            .child(self.t("Historial", "History").to_uppercase()),
                                     )
                                     .when(!self.notifications.is_empty(), |d| {
                                         d.child(self.button(
                                             cx,
                                             "drawer-clear-notices",
-                                            "Limpiar",
+                                            self.t("Limpiar", "Clear"),
                                             false,
                                             true,
                                             |s, _| {

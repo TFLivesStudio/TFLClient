@@ -9,8 +9,8 @@ use image::{Frame, Rgba, RgbaImage};
 use std::sync::Arc;
 use std::time::Instant;
 
-pub const CHAR_W: u32 = 360;
-pub const CHAR_H: u32 = 460;
+pub const CHAR_W: u32 = 540;
+pub const CHAR_H: u32 = 690;
 const SS: u32 = 2;
 const SW: u32 = CHAR_W * SS;
 const SH: u32 = CHAR_H * SS;
@@ -19,7 +19,7 @@ pub const PORTRAIT_W: u32 = 120;
 pub const PORTRAIT_H: u32 = 174;
 
 pub const HOME_FACING: f32 = -std::f32::consts::FRAC_PI_6; // -30°
-pub const HOME_FOOT_YAW: f32 = 0.12; // ~7° subtle toe-out without hip gap
+pub const HOME_FOOT_YAW: f32 = std::f32::consts::FRAC_PI_8; // ±22.5° per leg = 45° total V-stance
 const IDLE_AMPLITUDE: f32 = 1.05;
 
 #[inline]
@@ -364,6 +364,7 @@ impl Camera {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn draw_tri(
     scratch: &mut Scratch,
     tex: &RgbaImage,
@@ -375,6 +376,7 @@ fn draw_tri(
     part: u8,
     arm_w: f32,
     outer: bool,
+    uv_bounds: (f32, f32, f32, f32),
 ) {
     let area = (b.sx - a.sx) * (c.sy - a.sy) - (b.sy - a.sy) * (c.sx - a.sx);
     if area.abs() < 0.05 {
@@ -398,6 +400,15 @@ fn draw_tri(
     } else {
         tex.height() as f32 / 64.0
     };
+    let (fu_min, fv_min, fu_max, fv_max) = uv_bounds;
+    let min_tx = (fu_min * tex_scale_x).floor() as i32;
+    let max_tx = ((fu_max * tex_scale_x).ceil() as i32 - 1).max(min_tx);
+    let min_ty = (fv_min * tex_scale_y).floor() as i32;
+    let max_ty = ((fv_max * tex_scale_y).ceil() as i32 - 1).max(min_ty);
+    let tx_lo = min_tx.clamp(0, tw_i - 1);
+    let tx_hi = max_tx.clamp(tx_lo, tw_i - 1);
+    let ty_lo = min_ty.clamp(0, th_i - 1);
+    let ty_hi = max_ty.clamp(ty_lo, th_i - 1);
     let inv_area = 1.0 / area;
 
     let key_dir = Vec3(-0.36, 0.55, 0.75).norm();
@@ -417,7 +428,8 @@ fn draw_tri(
             let wa = ((b.sx - fx) * (c.sy - fy) - (b.sy - fy) * (c.sx - fx)) * inv_area;
             let wb = ((c.sx - fx) * (a.sy - fy) - (c.sy - fy) * (a.sx - fx)) * inv_area;
             let wc = 1.0 - wa - wb;
-            if wa < -1e-4 || wb < -1e-4 || wc < -1e-4 {
+            let eps = if outer { -1e-4 } else { -1e-3 };
+            if wa < eps || wb < eps || wc < eps {
                 continue;
             }
             let iz = a.inv_z * wa + b.inv_z * wb + c.inv_z * wc;
@@ -428,8 +440,8 @@ fn draw_tri(
             let inv_iz = 1.0 / iz;
             let u = (a.u_iz * wa + b.u_iz * wb + c.u_iz * wc) * inv_iz;
             let v = (a.v_iz * wa + b.v_iz * wb + c.v_iz * wc) * inv_iz;
-            let tx = ((u * tex_scale_x).floor() as i32).clamp(0, tw_i - 1) as u32;
-            let ty = ((v * tex_scale_y).floor() as i32).clamp(0, th_i - 1) as u32;
+            let tx = ((u * tex_scale_x).floor() as i32).clamp(tx_lo, tx_hi) as u32;
+            let ty = ((v * tex_scale_y).floor() as i32).clamp(ty_lo, ty_hi) as u32;
             let src = tex.get_pixel(tx, ty).0;
             if src[3] < 16 {
                 continue;
@@ -558,8 +570,9 @@ fn draw_box(scratch: &mut Scratch, cam: &Camera, bp: BoxPart<'_>) {
             verts[i] = cam.project(world, uvs[i].0, uvs[i].1, *c);
         }
         if let [Some(v0), Some(v1), Some(v2), Some(v3)] = verts {
-            draw_tri(scratch, bp.tex, v0, v1, v2, wn, ln, bp.part_id, bp.arm_w, bp.outer);
-            draw_tri(scratch, bp.tex, v0, v2, v3, wn, ln, bp.part_id, bp.arm_w, bp.outer);
+            let uv_bounds = (fu, fv, fu + fw, fv + fh);
+            draw_tri(scratch, bp.tex, v0, v1, v2, wn, ln, bp.part_id, bp.arm_w, bp.outer, uv_bounds);
+            draw_tri(scratch, bp.tex, v0, v2, v3, wn, ln, bp.part_id, bp.arm_w, bp.outer, uv_bounds);
         }
     }
 }
@@ -595,8 +608,9 @@ fn draw_cape(scratch: &mut Scratch, cam: &Camera, cape: &RgbaImage, p: &Pose) {
             verts[i] = cam.project(world, uvs[i].0, uvs[i].1, *c);
         }
         if let [Some(v0), Some(v1), Some(v2), Some(v3)] = verts {
-            draw_tri(scratch, cape, v0, v1, v2, wn, ln, 6, 4.0, false);
-            draw_tri(scratch, cape, v0, v2, v3, wn, ln, 6, 4.0, false);
+            let uv_bounds = (fu, fv, fu + fw, fv + fh);
+            draw_tri(scratch, cape, v0, v1, v2, wn, ln, 6, 4.0, false, uv_bounds);
+            draw_tri(scratch, cape, v0, v2, v3, wn, ln, 6, 4.0, false, uv_bounds);
         }
     }
 }
@@ -766,7 +780,11 @@ pub fn render_model_pixels(
         draw_cape(scratch, &cam, cape_tex, pose);
     }
 
-    scratch.to_bgra(CHAR_W, CHAR_H)
+    if scratch.width == SW {
+        scratch.to_bgra(CHAR_W, CHAR_H)
+    } else {
+        scratch.to_bgra(scratch.width, scratch.height)
+    }
 }
 
 fn to_render_image(img: RgbaImage) -> Arc<RenderImage> {
@@ -1013,7 +1031,7 @@ impl Character {
             home_old: None,
             studio_image,
             studio_scratch_2x: Some(studio_scratch_2x),
-            studio_scratch_1x: Some(Scratch::new(CHAR_W, CHAR_H)),
+            studio_scratch_1x: Some(Scratch::new(CHAR_W / 2, CHAR_H / 2)),
             studio_old: None,
             studio_angle: 0.0,
             studio_back_view: false,
@@ -1158,7 +1176,7 @@ impl Character {
 
     pub fn finish_frame(&mut self, is_studio: bool, scratch: Scratch, pixels: RgbaImage, visible: bool) {
         if is_studio {
-            if scratch.width == CHAR_W {
+            if scratch.width == CHAR_W / 2 {
                 self.studio_scratch_1x = Some(scratch);
             } else {
                 self.studio_scratch_2x = Some(scratch);
@@ -1262,7 +1280,8 @@ mod tests {
         assert_eq!(home_job.yaw, 0.0);
         let studio_job = c.begin_frame(true).expect("studio job");
         assert!(studio_job.yaw > 0.0);
-        assert_eq!(studio_job.scratch.width, CHAR_W); // Fast 1x scratch while dragging
+        assert_eq!(studio_job.scratch.width, CHAR_W / 2); // Fast 1x half-res scratch while dragging
+        assert!((HOME_FOOT_YAW - std::f32::consts::FRAC_PI_8).abs() < 1e-6);
         c.studio_end_drag();
         assert!(!c.studio_dragging);
         assert!(c.studio_dirty);

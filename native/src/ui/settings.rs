@@ -1,42 +1,44 @@
-//! Settings workspace matching RC8 (`SettingsPanel.tsx`, `PreferenceLeaves.tsx`, `catalog.ts`).
-//! Includes real `Modo avanzado` gating, catalog search jump-to-tab, 52 swatches + custom HEX,
-//! and `Fondos` split into `Estáticos` (with custom upload/delete) and `Animados` (`Eldervale`).
+//! Settings workspace matching RC8 (`SettingsPanel.tsx`, `PreferenceLeaves.tsx`, `HomeOrganization.tsx`, `Extensions.tsx`).
+//! Includes: 10-language flag Select dropdown, live real-time Home Organization preview,
+//! real draggable RAM Sliders, functional `.tfl` Addons manager, and `Fondos` split into `Estáticos` / `Animados`.
 use super::{Launcher, NoticeKind, SettingsTab};
 use crate::backend::Command;
+use crate::i18n;
 use crate::model::Theme;
 use crate::theme::Palette;
 use crate::visual::{self, Frame, icon};
 use gpui::{
-    AnyElement, Context, FontWeight, ObjectFit, SharedString, StyledImage, div, px, rgb,
+    AnyElement, Context, FontWeight, ObjectFit, SharedString, StyledImage, div, px, rgb, rgba,
     prelude::*,
 };
 use gpui_component::input::Input;
+use gpui_component::slider::Slider;
 
-const SEARCH_CATALOG: &[(&str, &str, SettingsTab, bool)] = &[
-    ("Idioma", "general español english language", SettingsTab::General, false),
-    ("Carpeta de instancias", "datos ruta folder instances", SettingsTab::General, false),
-    ("Instancias simultáneas", "concurrentes varias multi", SettingsTab::General, false),
-    ("Canal de actualizaciones", "beta estable channel", SettingsTab::General, true),
-    ("Descarga automática", "updates actualizaciones", SettingsTab::General, true),
-    ("Instancias archivadas", "restaurar archived", SettingsTab::General, false),
-    ("Estilo visual", "modern pixel tema", SettingsTab::Appearance, false),
-    ("Tema", "oscuro claro oled dark light", SettingsTab::Appearance, false),
-    ("Color de acento", "accent hex palette", SettingsTab::Appearance, false),
-    ("Tipografía", "fuente font inter nunito pixel legible", SettingsTab::Appearance, true),
-    ("Densidad y tarjetas", "compacta minimalista cards", SettingsTab::Appearance, true),
-    ("Organización del inicio", "servidores actividad equipo rápido", SettingsTab::Appearance, false),
-    ("Fondos estáticos", "imagen subir atardecer dusk static", SettingsTab::Scenes, false),
-    ("Fondos animados", "eldervale animated escena", SettingsTab::Scenes, false),
-    ("Memoria RAM", "mínima máxima gb heap xmx xms", SettingsTab::Game, false),
-    ("Estado de Java", "java 8 17 21 25 jre jdk", SettingsTab::Game, false),
-    ("Rutas de Java", "custom jre path", SettingsTab::Game, true),
-    ("Argumentos JVM", "jvm flags gc", SettingsTab::Game, true),
-    ("Variables de entorno", "env vars", SettingsTab::Game, true),
-    ("Cuentas Microsoft", "login offline sesión skin", SettingsTab::Accounts, false),
-    ("Consola y monitoreo", "logs tamaño fuente ajustar seguir", SettingsTab::Console, false),
-    ("Addons", "extensiones plugins", SettingsTab::Addons, false),
-    ("Integraciones", "modrinth mojang discord", SettingsTab::Integrations, false),
-    ("Actualizaciones", "versión canal beta updater", SettingsTab::Updates, true),
+const SEARCH_CATALOG: &[(&str, &str, &str, SettingsTab, bool)] = &[
+    ("Idioma", "Language", "general español english language flag idioma", SettingsTab::General, false),
+    ("Carpeta de instancias", "Data folder & instances", "datos ruta folder instances", SettingsTab::General, false),
+    ("Instancias simultáneas", "Concurrent instances", "concurrentes varias multi", SettingsTab::General, false),
+    ("Canal de actualizaciones", "Update channel", "beta estable channel", SettingsTab::General, true),
+    ("Descarga automática", "Auto-download", "updates actualizaciones", SettingsTab::General, true),
+    ("Instancias archivadas", "Archived instances", "restaurar archived", SettingsTab::General, false),
+    ("Estilo visual", "Visual style", "modern pixel tema", SettingsTab::Appearance, false),
+    ("Tema", "Themes", "oscuro claro oled dark light", SettingsTab::Appearance, false),
+    ("Color de acento", "Accent color", "accent hex palette color", SettingsTab::Appearance, false),
+    ("Tipografía", "Typography", "fuente font inter nunito pixel legible", SettingsTab::Appearance, true),
+    ("Densidad y tarjetas", "Density & cards", "compacta minimalista cards", SettingsTab::Appearance, true),
+    ("Organización del inicio", "Home organization", "servidores actividad equipo rápido preview", SettingsTab::Appearance, false),
+    ("Fondos estáticos", "Static backgrounds", "imagen subir atardecer dusk static", SettingsTab::Scenes, false),
+    ("Fondos animados", "Animated backgrounds", "eldervale animated escena", SettingsTab::Scenes, false),
+    ("Memoria RAM", "RAM memory", "mínima máxima gb heap xmx xms slider memoria", SettingsTab::Game, false),
+    ("Estado de Java", "Java runtimes", "java 8 17 21 25 jre jdk", SettingsTab::Game, false),
+    ("Rutas de Java", "Custom Java paths", "custom jre path", SettingsTab::Game, true),
+    ("Argumentos JVM", "JVM arguments", "jvm flags gc", SettingsTab::Game, true),
+    ("Variables de entorno", "Environment variables", "env vars", SettingsTab::Game, true),
+    ("Cuentas Microsoft", "Microsoft accounts", "login offline sesión skin", SettingsTab::Accounts, false),
+    ("Consola y monitoreo", "Console & monitoring", "logs tamaño fuente ajustar seguir", SettingsTab::Console, false),
+    ("Addons", "Addons", "extensiones plugins tfl temas idiomas", SettingsTab::Addons, false),
+    ("Integraciones", "Integrations", "modrinth mojang discord", SettingsTab::Integrations, false),
+    ("Actualizaciones", "Updates", "versión canal beta updater", SettingsTab::Updates, true),
 ];
 
 fn parse_hex_color(raw: &str) -> Option<u32> {
@@ -71,12 +73,33 @@ impl Launcher {
         .detach();
     }
 
+    fn pick_addon_tfl(&mut self, cx: &mut Context<Self>) {
+        let result = cx.prompt_for_paths(gpui::PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some("Seleccionar addon (.tfl)".into()),
+        });
+        cx.spawn(async move |weak, cx| {
+            if let Ok(Ok(Some(paths))) = result.await
+                && let Some(path) = paths.into_iter().next()
+            {
+                let _ = weak.update(cx, |s, cx| {
+                    s.addon_consent = false;
+                    s.send(Command::InspectAddon(path), false);
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
+    }
+
     fn settings_toggle(
         &self,
         cx: &Context<Self>,
         p: Palette,
         id: impl Into<SharedString>,
-        label: &'static str,
+        label: String,
         desc: &'static str,
         on: bool,
         enabled: bool,
@@ -138,11 +161,11 @@ impl Launcher {
             .into_any_element()
     }
 
-    fn settings_header(&self, p: Palette, title: &str, desc: &str) -> gpui::Div {
+    fn settings_header(&self, p: Palette, title: String, desc: &str) -> gpui::Div {
         if self.prefs.advanced_mode {
-            Self::header(p, title, desc)
+            Self::header(p, &title, desc)
         } else {
-            Self::header(p, title, "")
+            Self::header(p, &title, "")
         }
     }
 
@@ -158,6 +181,20 @@ impl Launcher {
             .flex()
             .flex_col()
             .gap(px(10.))
+    }
+
+    fn tab_display(&self, tab: SettingsTab) -> String {
+        match tab {
+            SettingsTab::General => self.t("General", "General"),
+            SettingsTab::Appearance => self.t("Apariencia", "Appearance"),
+            SettingsTab::Scenes => self.t("Fondos", "Backgrounds"),
+            SettingsTab::Game => self.t("Minecraft y Java", "Minecraft & Java"),
+            SettingsTab::Accounts => self.t("Cuentas", "Accounts"),
+            SettingsTab::Console => self.t("Consola y monitoreo", "Console & monitoring"),
+            SettingsTab::Addons => self.t("Addons", "Addons"),
+            SettingsTab::Integrations => self.t("Integraciones", "Integrations"),
+            SettingsTab::Updates => self.t("Actualizaciones", "Updates"),
+        }
     }
 
     pub(super) fn settings(&self, cx: &Context<Self>, p: Palette) -> AnyElement {
@@ -237,29 +274,32 @@ impl Launcher {
                     })
                     .whitespace_nowrap()
                     .overflow_hidden()
-                    .child(tab.label()),
+                    .child(self.tab_display(tab)),
             )
             .on_click(cx.listener(move |s, _, _, cx| {
                 s.settings_tab = tab;
+                s.language_menu_open = false;
                 if tab == SettingsTab::General && !s.visual_fixture {
                     s.send(Command::ListArchived, false);
                 } else if tab == SettingsTab::Game && !s.visual_fixture {
                     s.send(Command::CheckJavaStatus, false);
                 } else if tab == SettingsTab::Scenes && !s.visual_fixture {
                     s.send(Command::ListBackgrounds, false);
+                } else if tab == SettingsTab::Addons && !s.visual_fixture {
+                    s.send(Command::ListAddons, false);
                 }
                 cx.notify();
             }));
             nav = nav.child(row);
         }
 
-        // If user is searching, show catalog jump results at top of content area
         let search_results: Option<AnyElement> = if !query.is_empty() {
             let matches: Vec<_> = SEARCH_CATALOG
                 .iter()
-                .filter(|(label, keys, _, only_adv)| {
+                .filter(|(es, en, keys, _, only_adv)| {
                     (!*only_adv || adv)
-                        && (label.to_lowercase().contains(&query)
+                        && (es.to_lowercase().contains(&query)
+                            || en.to_lowercase().contains(&query)
                             || keys.to_lowercase().contains(&query))
                 })
                 .collect();
@@ -267,12 +307,12 @@ impl Launcher {
                 div()
                     .text_size(px(12.))
                     .font_weight(FontWeight::BOLD)
-                    .child(format!("Resultados para \"{query}\" ({})", matches.len())),
+                    .child(format!("{} ({})", query, matches.len())),
             );
             if matches.is_empty() {
-                box_el = box_el.child(p.muted("Sin coincidencias en los ajustes visibles."));
+                box_el = box_el.child(p.muted(self.t("Sin resultados.", "No results")));
             } else {
-                for (i, (label, _, tab, _)) in matches.into_iter().enumerate() {
+                for (i, (es, en, _, tab, _)) in matches.into_iter().enumerate() {
                     let target = *tab;
                     box_el = box_el.child(
                         div()
@@ -286,12 +326,14 @@ impl Launcher {
                             .justify_between()
                             .cursor_pointer()
                             .hover(move |s| s.bg(rgb(p.elevated)))
-                            .child(div().font_weight(FontWeight::SEMIBOLD).child(*label))
-                            .child(p.muted(target.label()))
+                            .child(div().font_weight(FontWeight::SEMIBOLD).child(self.t(es, en)))
+                            .child(p.muted(self.tab_display(target)))
                             .on_click(cx.listener(move |s, _, _, cx| {
                                 s.settings_tab = target;
                                 if target == SettingsTab::Game && !s.visual_fixture {
                                     s.send(Command::CheckJavaStatus, false);
+                                } else if target == SettingsTab::Addons && !s.visual_fixture {
+                                    s.send(Command::ListAddons, false);
                                 }
                                 cx.notify();
                             })),
@@ -316,7 +358,7 @@ impl Launcher {
             SettingsTab::Game => self.settings_game(cx, p, enabled),
             SettingsTab::Accounts => self.account_settings(cx, p, enabled),
             SettingsTab::Console => self.settings_console(cx, p, enabled),
-            SettingsTab::Addons => self.settings_addons(p),
+            SettingsTab::Addons => self.settings_addons(cx, p),
             SettingsTab::Integrations => self.settings_integrations(p),
             SettingsTab::Updates => self.settings_updates(cx, p, enabled),
         };
@@ -374,7 +416,7 @@ impl Launcher {
                         div()
                             .font_weight(FontWeight::BOLD)
                             .text_size(px(16.))
-                            .child("Configuración"),
+                            .child(self.t("Configuración", "Settings")),
                     )
                     .child(div().flex_1())
                     .child(p.muted("0.16.0-gpui.1"))
@@ -384,7 +426,7 @@ impl Launcher {
                             .mr_2()
                             .text_size(px(12.))
                             .font_weight(FontWeight::SEMIBOLD)
-                            .child("Modo avanzado"),
+                            .child(self.t("Modo avanzado", "Advanced mode")),
                     )
                     .child(adv_switch),
             )
@@ -415,8 +457,140 @@ impl Launcher {
     }
 
     fn settings_general(&self, cx: &Context<Self>, p: Palette, enabled: bool) -> AnyElement {
+        let cur_lang = i18n::lang_option(&self.prefs.language);
+        let flag_path = |file: &str| {
+            visual::asset(&format!("flags/{file}"), &format!("../static/flags/{file}"))
+        };
+
+        // Styled Select menu with real SVG flags for all 10 built-in languages + enabled addon languages.
+        let mut lang_menu = div().flex().flex_col().gap_2();
+        lang_menu = lang_menu.child(
+            p.surface(p.input, false)
+                .id("lang-select-trigger")
+                .h(px(38.))
+                .w(px(280.))
+                .px_3()
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap_2()
+                .cursor_pointer()
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .child(
+                            gpui::img(flag_path(cur_lang.flag))
+                                .w(px(24.))
+                                .h(px(18.))
+                                .object_fit(ObjectFit::Contain),
+                        )
+                        .child(
+                            div()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_size(px(13.))
+                                .child(cur_lang.name),
+                        ),
+                )
+                .child(icon("chevron", 13., p.muted))
+                .on_click(cx.listener(|s, _, _, cx| {
+                    s.language_menu_open = !s.language_menu_open;
+                    cx.notify();
+                })),
+        );
+
+        if self.language_menu_open {
+            let mut dropdown = p
+                .surface_outlined(p.workspace, p.border, false, if p.pixel { 0. } else { 6. })
+                .id("lang-select-list")
+                .w(px(280.))
+                .max_h(px(260.))
+                .overflow_y_scroll()
+                .p_1()
+                .flex()
+                .flex_col()
+                .gap(px(2.));
+            for (idx, opt) in i18n::BUILTIN_LANGS.iter().enumerate() {
+                let selected = i18n::normalize_locale(&self.prefs.language)
+                    .eq_ignore_ascii_case(opt.locale);
+                let loc = opt.locale;
+                dropdown = dropdown.child(
+                    div()
+                        .id(SharedString::from(format!("lang-opt-{idx}")))
+                        .px_3()
+                        .py_2()
+                        .rounded(px(4.))
+                        .bg(rgb(if selected { p.elevated } else { p.workspace }))
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .cursor_pointer()
+                        .hover(move |s| s.bg(rgb(p.elevated)))
+                        .child(
+                            gpui::img(flag_path(opt.flag))
+                                .w(px(24.))
+                                .h(px(18.))
+                                .object_fit(ObjectFit::Contain),
+                        )
+                        .child(
+                            div()
+                                .flex_1()
+                                .font_weight(if selected {
+                                    FontWeight::BOLD
+                                } else {
+                                    FontWeight::SEMIBOLD
+                                })
+                                .text_size(px(12.5))
+                                .child(opt.name),
+                        )
+                        .when(selected, |d| d.child(icon("check", 14., p.accent)))
+                        .on_click(cx.listener(move |s, _, _, cx| {
+                            let mut v = s.prefs.clone();
+                            v.language = loc.into();
+                            s.language_menu_open = false;
+                            s.save(v);
+                            cx.notify();
+                        })),
+                );
+            }
+            for (idx, (loc, name, _)) in crate::addons::enabled_languages(&self.addons_list)
+                .into_iter()
+                .enumerate()
+            {
+                let selected = self.prefs.language == loc;
+                dropdown = dropdown.child(
+                    div()
+                        .id(SharedString::from(format!("lang-addon-{idx}")))
+                        .px_3()
+                        .py_2()
+                        .rounded(px(4.))
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .cursor_pointer()
+                        .hover(move |s| s.bg(rgb(p.elevated)))
+                        .child(icon("globe-2", 16., p.accent))
+                        .child(div().flex_1().child(name))
+                        .when(selected, |d| d.child(icon("check", 14., p.accent)))
+                        .on_click(cx.listener(move |s, _, _, cx| {
+                            let mut v = s.prefs.clone();
+                            v.language = loc.clone();
+                            s.language_menu_open = false;
+                            s.save(v);
+                            cx.notify();
+                        })),
+                );
+            }
+            lang_menu = lang_menu.child(dropdown);
+        }
+
         let mut archived_card = Self::settings_group(p)
-            .child(div().font_weight(FontWeight::BOLD).child("Instancias archivadas"))
+            .child(
+                div()
+                    .font_weight(FontWeight::BOLD)
+                    .child(self.t("Instancias archivadas", "Archived instances")),
+            )
             .when(self.prefs.advanced_mode, |d| {
                 d.child(p.muted(
                     "Las instancias archivadas se conservan íntegras en archived/ y pueden restaurarse.",
@@ -425,7 +599,7 @@ impl Launcher {
             .child(self.button(
                 cx,
                 "refresh-archived",
-                "Buscar archivadas",
+                self.t("Buscar archivadas", "Check archived"),
                 false,
                 enabled,
                 |s, _| s.send(Command::ListArchived, false),
@@ -467,45 +641,25 @@ impl Launcher {
             .min_w_0()
             .child(self.settings_header(
                 p,
-                "General",
+                self.t("General", "General"),
                 "Preferencias del launcher, idioma, carpeta de datos y canal de pruebas.",
             ))
             .child(
                 Self::settings_group(p)
-                    .child(div().font_weight(FontWeight::BOLD).child("Idioma"))
                     .child(
                         div()
-                            .flex()
-                            .gap_2()
-                            .child(self.button(
-                                cx,
-                                "lang-es",
-                                "Español",
-                                self.prefs.language != "en",
-                                enabled,
-                                |s, _| {
-                                    let mut v = s.prefs.clone();
-                                    v.language = "es".into();
-                                    s.save(v);
-                                },
-                            ))
-                            .child(self.button(
-                                cx,
-                                "lang-en",
-                                "English",
-                                self.prefs.language == "en",
-                                enabled,
-                                |s, _| {
-                                    let mut v = s.prefs.clone();
-                                    v.language = "en".into();
-                                    s.save(v);
-                                },
-                            )),
-                    ),
+                            .font_weight(FontWeight::BOLD)
+                            .child(self.t("Idioma del launcher", "Launcher language")),
+                    )
+                    .child(lang_menu),
             )
             .child(
                 Self::settings_group(p)
-                    .child(div().font_weight(FontWeight::BOLD).child("Carpeta de datos e instancias"))
+                    .child(
+                        div()
+                            .font_weight(FontWeight::BOLD)
+                            .child(self.t("Carpeta de datos e instancias", "Data folder & instances")),
+                    )
                     .child(
                         p.surface(p.input, false)
                             .px_3()
@@ -525,7 +679,7 @@ impl Launcher {
                             .child(self.button(
                                 cx,
                                 "copy-profile-path",
-                                "Copiar ruta",
+                                self.t("Copiar ruta", "Copy path"),
                                 false,
                                 !self.path.is_empty(),
                                 move |s, cx| {
@@ -542,7 +696,7 @@ impl Launcher {
                             .child(self.button(
                                 cx,
                                 "open-profile",
-                                "Abrir carpeta",
+                                self.t("Abrir carpeta", "Open folder"),
                                 false,
                                 enabled,
                                 |s, _| s.send(Command::OpenFolder(None), false),
@@ -551,12 +705,12 @@ impl Launcher {
             )
             .child(
                 Self::settings_group(p)
-                    .child(div().font_weight(FontWeight::BOLD).child("Ejecución"))
+                    .child(div().font_weight(FontWeight::BOLD).child(self.t("Ejecución", "Launch")))
                     .child(self.settings_toggle(
                         cx,
                         p,
                         "toggle-multi-inst",
-                        "Advertencia de instancias simultáneas",
+                        self.t("Advertencia de instancias simultáneas", "Concurrent instance warning"),
                         "Avisa antes de abrir más de una instancia al mismo tiempo.",
                         self.prefs.multi_instance_warning,
                         enabled,
@@ -570,7 +724,7 @@ impl Launcher {
             .when(self.prefs.advanced_mode, |d| {
                 d.child(
                     Self::settings_group(p)
-                        .child(div().font_weight(FontWeight::BOLD).child("Actualizaciones (avanzado)"))
+                        .child(div().font_weight(FontWeight::BOLD).child(self.t("Actualizaciones", "Updates")))
                         .child(
                             div()
                                 .flex()
@@ -606,7 +760,7 @@ impl Launcher {
                             cx,
                             p,
                             "toggle-auto-updates",
-                            "Descarga automática de actualizaciones",
+                            self.t("Descarga automática", "Auto-download"),
                             "Prepara las actualizaciones en segundo plano cuando el updater firmado esté activo.",
                             self.prefs.auto_updates,
                             enabled,
@@ -622,10 +776,230 @@ impl Launcher {
             .into_any_element()
     }
 
+    fn home_org_preview(&self, p: Palette) -> AnyElement {
+        let backdrop: gpui::ImageSource = if !self.prefs.background_id.starts_with("animated:")
+            && self.prefs.background_id != "static:dusk"
+            && let Some(bg) = self
+                .custom_backgrounds
+                .iter()
+                .find(|b| format!("custom:{}", b.id) == self.prefs.background_id)
+        {
+            bg.path.clone().into()
+        } else if self.prefs.dusk {
+            visual::asset("lobby-dusk.png", "../static/scenes/lobby-dusk.png").into()
+        } else {
+            visual::asset("eldervale.png", "../static/scenes/eldervale.png").into()
+        };
+
+        let show_feed =
+            self.prefs.home_servers || self.prefs.home_activity || self.prefs.home_system;
+
+        let mut mini_feed = div()
+            .w(px(148.))
+            .flex_shrink_0()
+            .h_full()
+            .flex()
+            .flex_col()
+            .gap(px(5.));
+        if self.prefs.home_servers {
+            mini_feed = mini_feed.child(
+                p.surface(p.workspace, false)
+                    .flex_1()
+                    .p(px(6.))
+                    .flex()
+                    .flex_col()
+                    .gap(px(3.))
+                    .child(
+                        div()
+                            .text_size(px(7.5))
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(rgb(p.secondary))
+                            .child(self.t("Mis servidores", "My servers").to_uppercase()),
+                    )
+                    .child(div().h(px(8.)).w(gpui::relative(0.8)).bg(rgb(p.elevated)).rounded(px(2.)))
+                    .child(div().h(px(8.)).w(gpui::relative(0.6)).bg(rgb(p.elevated)).rounded(px(2.))),
+            );
+        }
+        if self.prefs.home_activity {
+            mini_feed = mini_feed.child(
+                p.surface(p.workspace, false)
+                    .h(px(52.))
+                    .p(px(6.))
+                    .flex()
+                    .flex_col()
+                    .gap(px(3.))
+                    .child(
+                        div()
+                            .text_size(px(7.5))
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(rgb(p.secondary))
+                            .child(self.t("Actividad reciente", "Recent activity").to_uppercase()),
+                    )
+                    .child(div().h(px(10.)).w_full().bg(rgb(p.elevated)).rounded(px(2.))),
+            );
+        }
+        if self.prefs.home_system {
+            mini_feed = mini_feed.child(
+                p.surface(p.workspace, false)
+                    .h(px(64.))
+                    .p(px(6.))
+                    .flex()
+                    .flex_col()
+                    .gap(px(3.))
+                    .child(
+                        div()
+                            .text_size(px(7.5))
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(rgb(p.secondary))
+                            .child(self.t("Información del equipo", "System status").to_uppercase()),
+                    )
+                    .child(div().h(px(5.)).w(gpui::relative(0.9)).bg(rgb(p.elevated)).rounded(px(2.)))
+                    .child(div().h(px(5.)).w(gpui::relative(0.75)).bg(rgb(p.elevated)).rounded(px(2.)))
+                    .child(div().h(px(5.)).w(gpui::relative(0.65)).bg(rgb(p.elevated)).rounded(px(2.))),
+            );
+        }
+
+        let mini_stage = div()
+            .relative()
+            .flex_1()
+            .h_full()
+            .overflow_hidden()
+            .rounded(px(if p.pixel { 0. } else { 5. }))
+            .border_1()
+            .border_color(rgb(p.border))
+            .child(
+                gpui::img(backdrop)
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .size_full()
+                    .object_fit(ObjectFit::Cover),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .size_full()
+                    .bg(rgba(0x0a102022)),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .left_0()
+                    .right_0()
+                    .top(px(24.))
+                    .bottom(px(if self.prefs.home_quick { 42. } else { 18. }))
+                    .flex()
+                    .items_end()
+                    .justify_center()
+                    .child(
+                        gpui::img(self.character.home_image.clone())
+                            .h(px(160.))
+                            .w(px(125.))
+                            .object_fit(ObjectFit::Contain),
+                    ),
+            )
+            .child(
+                div()
+                    .relative()
+                    .size_full()
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .pt(px(8.))
+                    .pb(px(8.))
+                    .child(
+                        div()
+                            .px(px(6.))
+                            .py(px(1.))
+                            .bg(rgba(0x00000048))
+                            .font_family("Monocraft")
+                            .text_size(px(11.))
+                            .text_color(rgb(0xffffff))
+                            .child(self.account_name().to_owned()),
+                    )
+                    .child(div().flex_1())
+                    .child(
+                        div()
+                            .w(px(155.))
+                            .h(px(28.))
+                            .rounded(px(if p.pixel { 0. } else { 4. }))
+                            .bg(rgb(0xeef1f6))
+                            .border_1()
+                            .border_color(rgb(0x080b12))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .gap(px(5.))
+                            .text_color(rgb(0x080c15))
+                            .text_size(px(10.))
+                            .font_weight(FontWeight::BOLD)
+                            .child(icon("play", 10., 0x080c15))
+                            .child(self.t("Jugar", "Play")),
+                    )
+                    .when(self.prefs.home_quick, |d| {
+                        d.child(
+                            div()
+                                .mt(px(5.))
+                                .h(px(18.))
+                                .px(px(8.))
+                                .rounded(px(if p.pixel { 0. } else { 3. }))
+                                .bg(rgb(p.quick_bg))
+                                .border_1()
+                                .border_color(rgb(p.quick_border))
+                                .flex()
+                                .items_center()
+                                .gap(px(6.))
+                                .child(
+                                    div()
+                                        .font_family(if p.pixel { "Monocraft" } else { "Inter" })
+                                        .text_size(px(6.5))
+                                        .text_color(rgb(p.accent))
+                                        .child(self.t("Acceso rápido", "Quick play").to_uppercase()),
+                                )
+                                .child(div().text_size(px(6.5)).text_color(rgb(0xc6cbd6)).child("mc.hypixel.net")),
+                        )
+                    }),
+            );
+
+        div()
+            .w_full()
+            .h(px(250.))
+            .p(px(10.))
+            .rounded(px(if p.pixel { 0. } else { 7. }))
+            .bg(rgb(p.bg))
+            .border_1()
+            .border_color(rgb(p.border))
+            .flex()
+            .gap(px(8.))
+            .child(
+                div()
+                    .w(px(34.))
+                    .h_full()
+                    .flex_shrink_0()
+                    .rounded(px(if p.pixel { 0. } else { 4. }))
+                    .bg(rgb(p.side))
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .gap(px(6.))
+                    .pt(px(8.))
+                    .child(icon("gamepad", 11., p.accent))
+                    .child(icon("boxes", 11., p.muted))
+                    .child(icon("globe", 11., p.muted))
+                    .child(icon("shirt", 11., p.muted))
+                    .child(icon("settings", 11., p.muted)),
+            )
+            .child(mini_stage)
+            .when(show_feed, |d| d.child(mini_feed))
+            .into_any_element()
+    }
+
     fn settings_scenes(&self, cx: &Context<Self>, p: Palette, enabled: bool) -> AnyElement {
         let header = self.settings_header(
             p,
-            "Fondos",
+            self.t("Fondos", "Backgrounds"),
             "Organizados en fondos estáticos (con soporte para subir tus imágenes) y escenas animadas.",
         );
 
@@ -638,7 +1012,7 @@ impl Launcher {
                 .child(self.button(
                     cx,
                     "bg-tab-static",
-                    "Estáticos",
+                    self.t("Estáticos", "Static"),
                     self.bg_tab == 0,
                     true,
                     |s, _| s.bg_tab = 0,
@@ -646,7 +1020,7 @@ impl Launcher {
                 .child(self.button(
                     cx,
                     "bg-tab-animated",
-                    "Animados",
+                    self.t("Animados", "Animated"),
                     self.bg_tab == 1,
                     true,
                     |s, _| s.bg_tab = 1,
@@ -656,7 +1030,6 @@ impl Launcher {
         let content: AnyElement = if self.bg_tab == 0 {
             let mut grid = div().flex().flex_wrap().gap_3().w_full();
 
-            // Built-in static tile: Atardecer pixel
             let dusk_active = self.prefs.dusk && self.prefs.background_id == "static:dusk";
             grid = grid.child(
                 p.surface_outlined(
@@ -715,7 +1088,6 @@ impl Launcher {
                 })),
             );
 
-            // Custom uploaded static backgrounds
             for (idx, bg) in self.custom_backgrounds.iter().enumerate() {
                 let target_id = format!("custom:{}", bg.id);
                 let active = self.prefs.background_id == target_id;
@@ -813,7 +1185,7 @@ impl Launcher {
                                 .gap_2()
                                 .whitespace_nowrap()
                                 .child(icon("image-plus", 14., p.accent_fg))
-                                .child("Subir imagen")
+                                .child(self.t("Subir imagen", "Upload image"))
                                 .into_any_element(),
                             true,
                             enabled,
@@ -900,48 +1272,12 @@ impl Launcher {
     }
 
     fn settings_game(&self, cx: &Context<Self>, p: Palette, enabled: bool) -> AnyElement {
-        let mut min_mem = div().flex().gap_2().flex_wrap();
-        for mb in [512u32, 1024, 2048, 4096] {
-            let label = if mb < 1024 {
-                format!("{mb} MB")
-            } else {
-                format!("{} GB", mb / 1024)
-            };
-            min_mem = min_mem.child(self.button(
-                cx,
-                format!("min-ram-{mb}"),
-                label,
-                self.prefs.min_memory_mb == mb,
-                enabled,
-                move |s, _| {
-                    let mut v = s.prefs.clone();
-                    v.min_memory_mb = mb;
-                    if v.memory_mb < mb {
-                        v.memory_mb = mb;
-                    }
-                    s.save(v);
-                },
-            ));
-        }
-
-        let mut max_mem = div().flex().gap_2().flex_wrap();
-        for mb in [1024u32, 2048, 4096, 6144, 8192, 12288, 16384] {
-            max_mem = max_mem.child(self.button(
-                cx,
-                format!("ram-{mb}"),
-                format!("{} GB", mb / 1024),
-                self.prefs.memory_mb == mb,
-                enabled,
-                move |s, _| {
-                    let mut v = s.prefs.clone();
-                    v.memory_mb = mb;
-                    if v.min_memory_mb > mb {
-                        v.min_memory_mb = mb;
-                    }
-                    s.save(v);
-                },
-            ));
-        }
+        let host_gb = self
+            .hardware
+            .as_ref()
+            .filter(|h| h.ram_total_mb > 0)
+            .map(|h| (h.ram_total_mb as f32 / 1024.).round() as u32)
+            .unwrap_or(16);
 
         let mut java_row = div().flex().flex_wrap().gap_2();
         for major in [8u8, 17, 21, 25] {
@@ -964,7 +1300,11 @@ impl Launcher {
                             .bg(rgb(if ok { 0x22c55e } else { p.muted })),
                     )
                     .child(div().font_weight(FontWeight::SEMIBOLD).child(format!("Java {major}")))
-                    .child(p.muted(if ok { "Listo" } else { "Se descargará" })),
+                    .child(p.muted(if ok {
+                        self.t("Disponible", "Available")
+                    } else {
+                        "Auto".into()
+                    })),
             );
         }
 
@@ -976,15 +1316,51 @@ impl Launcher {
             .min_w_0()
             .child(self.settings_header(
                 p,
-                "Minecraft y Java",
-                "Configura la memoria RAM, runtimes de Java, argumentos JVM y variables de entorno.",
+                self.t("Minecraft y Java", "Minecraft & Java"),
+                "Configura la memoria RAM con deslizadores, runtimes de Java, argumentos JVM y variables de entorno.",
             ))
             .child(
                 Self::settings_group(p)
-                    .child(div().font_weight(FontWeight::BOLD).child("Memoria mínima (Xms)"))
-                    .child(min_mem)
-                    .child(div().pt_1().font_weight(FontWeight::BOLD).child("Memoria máxima (Xmx)"))
-                    .child(max_mem),
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .child(div().font_weight(FontWeight::BOLD).child(format!(
+                                "{} · {} MB",
+                                self.t("Memoria mínima (Xms)", "Minimum memory (Xms)"),
+                                self.prefs.min_memory_mb
+                            )))
+                            .child(p.muted(format!("Sistema: {host_gb} GB"))),
+                    )
+                    .child(div().w_full().py_1().child(Slider::new(&self.min_ram_slider)))
+                    .child(
+                        div()
+                            .pt_2()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .child(div().font_weight(FontWeight::BOLD).child(format!(
+                                "{} · {} MB ({:.1} GB)",
+                                self.t("Memoria máxima (Xmx)", "Maximum memory (Xmx)"),
+                                self.prefs.memory_mb,
+                                self.prefs.memory_mb as f32 / 1024.
+                            )))
+                            .child(
+                                self.button(
+                                    cx,
+                                    "save-ram-btn",
+                                    self.t("Guardar RAM", "Save"),
+                                    true,
+                                    enabled,
+                                    |s, _| {
+                                        let v = s.prefs.clone();
+                                        s.save(v);
+                                    },
+                                ),
+                            ),
+                    )
+                    .child(div().w_full().py_1().child(Slider::new(&self.max_ram_slider))),
             )
             .child(
                 Self::settings_group(p)
@@ -993,11 +1369,15 @@ impl Launcher {
                             .flex()
                             .items_center()
                             .justify_between()
-                            .child(div().font_weight(FontWeight::BOLD).child("Runtimes de Java"))
+                            .child(
+                                div()
+                                    .font_weight(FontWeight::BOLD)
+                                    .child(self.t("Runtimes de Java", "Java runtimes")),
+                            )
                             .child(self.button(
                                 cx,
                                 "check-java-btn",
-                                "Comprobar",
+                                self.t("Comprobar", "Check"),
                                 false,
                                 !self.visual_fixture,
                                 |s, _| s.send(Command::CheckJavaStatus, false),
@@ -1121,7 +1501,7 @@ impl Launcher {
             .min_w_0()
             .child(self.settings_header(
                 p,
-                "Consola y monitoreo",
+                self.t("Consola y monitoreo", "Console & monitoring"),
                 "Preferencias de lectura del registro y salida reciente del proceso.",
             ))
             .child(
@@ -1132,7 +1512,7 @@ impl Launcher {
                         cx,
                         p,
                         "con-wrap",
-                        "Ajustar líneas largas",
+                        "Ajustar líneas largas".into(),
                         "Evita desplazamiento horizontal en registros extensos.",
                         self.prefs.console_wrap,
                         enabled,
@@ -1146,7 +1526,7 @@ impl Launcher {
                         cx,
                         p,
                         "con-follow",
-                        "Seguir salida automáticamente",
+                        "Seguir salida automáticamente".into(),
                         "Desplaza la consola al final con cada nueva línea.",
                         self.prefs.console_follow,
                         enabled,
@@ -1165,20 +1545,247 @@ impl Launcher {
             .into_any_element()
     }
 
-    fn settings_addons(&self, p: Palette) -> AnyElement {
-        div()
+    fn settings_addons(&self, cx: &Context<Self>, p: Palette) -> AnyElement {
+        let mut root = div()
             .flex()
             .flex_col()
             .gap_3()
-            .child(self.settings_header(p, "Addons", "Extensiones y componentes integrados."))
+            .w_full()
+            .min_w_0()
+            .child(self.settings_header(
+                p,
+                self.t("Addons", "Addons"),
+                "Instala temas, escenas e idiomas declarativos desde archivos .tfl locales.",
+            ))
             .child(
                 Self::settings_group(p)
-                    .child(div().font_weight(FontWeight::BOLD).child("Estado en la vista previa GPUI"))
-                    .child(p.muted("• Descarga de runtimes Java y loaders (Fabric, Quilt, Forge, NeoForge): Activo"))
-                    .child(p.muted("• Creador de servidores (11 motores): Activo"))
-                    .child(p.muted("• TFL Selection (biblioteca nativa): Pendiente de migración en la siguiente fase")),
-            )
-            .into_any_element()
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .child(icon("shield", 18., p.accent))
+                            .child(
+                                div()
+                                    .font_weight(FontWeight::BOLD)
+                                    .child(self.t("Personalización local", "Local customization")),
+                            ),
+                    )
+                    .when(self.prefs.advanced_mode, |d| {
+                        d.child(p.muted(
+                            "Los addons son paquetes declarativos (temas, escenas, idiomas): no ejecutan código ni acceden a red o cuentas.",
+                        ))
+                    })
+                    .child(
+                        div()
+                            .flex()
+                            .gap_2()
+                            .child(self.control(
+                                cx,
+                                "addon-add-btn",
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap_2()
+                                    .whitespace_nowrap()
+                                    .child(icon("upload", 14., p.accent_fg))
+                                    .child(self.t("Añadir addon", "Add addon"))
+                                    .into_any_element(),
+                                true,
+                                !self.visual_fixture,
+                                |s, cx| s.pick_addon_tfl(cx),
+                            ))
+                            .child(self.button(
+                                cx,
+                                "addon-refresh-btn",
+                                self.t("Actualizar lista", "Refresh list"),
+                                false,
+                                !self.visual_fixture,
+                                |s, _| s.send(Command::ListAddons, false),
+                            )),
+                    ),
+            );
+
+        if let Some(insp) = &self.addon_inspection {
+            let p_inst = insp.path.clone();
+            let d_inst = insp.digest.clone();
+            let contribs = format!(
+                "Temas: {} · Escenas: {} · Idiomas: {}",
+                insp.manifest.themes.len(),
+                insp.manifest.scenes.len(),
+                insp.manifest.languages.len()
+            );
+            root = root.child(
+                Self::settings_group(p)
+                    .child(
+                        div()
+                            .font_weight(FontWeight::BOLD)
+                            .child(format!("{} v{}", insp.manifest.name, insp.manifest.version)),
+                    )
+                    .child(p.muted(insp.manifest.description.clone()))
+                    .child(p.muted(format!("Autor declarado: {} · {contribs}", insp.manifest.author)))
+                    .when(self.prefs.advanced_mode, |d| {
+                        d.child(p.muted(format!("SHA-256: {}", insp.digest)))
+                    })
+                    .child(
+                        div()
+                            .id("addon-consent-row")
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .cursor_pointer()
+                            .child(
+                                div()
+                                    .size(px(18.))
+                                    .rounded(px(3.))
+                                    .border_1()
+                                    .border_color(rgb(if self.addon_consent {
+                                        p.accent
+                                    } else {
+                                        p.border
+                                    }))
+                                    .bg(rgb(if self.addon_consent {
+                                        p.accent
+                                    } else {
+                                        p.input
+                                    }))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .when(self.addon_consent, |d| {
+                                        d.child(icon("check", 12., p.accent_fg))
+                                    }),
+                            )
+                            .child("Entiendo que el autor es declarado y quiero instalar este paquete.")
+                            .on_click(cx.listener(|s, _, _, cx| {
+                                s.addon_consent = !s.addon_consent;
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .gap_2()
+                            .child(self.button(
+                                cx,
+                                "addon-install-confirm",
+                                self.t("Instalar", "Install"),
+                                true,
+                                self.addon_consent,
+                                move |s, _| {
+                                    s.addon_inspection = None;
+                                    s.addon_consent = false;
+                                    s.send(
+                                        Command::InstallAddon {
+                                            path: p_inst.clone(),
+                                            digest: d_inst.clone(),
+                                        },
+                                        false,
+                                    );
+                                },
+                            ))
+                            .child(self.button(
+                                cx,
+                                "addon-install-cancel",
+                                self.t("Cancelar", "Cancel"),
+                                false,
+                                true,
+                                |s, _| {
+                                    s.addon_inspection = None;
+                                    s.addon_consent = false;
+                                },
+                            )),
+                    ),
+            );
+        }
+
+        let mut list_box = Self::settings_group(p).child(
+            div()
+                .font_weight(FontWeight::BOLD)
+                .child(format!("Addons instalados ({})", self.addons_list.len())),
+        );
+        if self.addons_list.is_empty() {
+            list_box = list_box.child(p.muted(
+                "Aún no tienes addons .tfl instalados. Añade uno arriba para agregar temas, escenas o idiomas.",
+            ));
+        } else {
+            for (idx, a) in self.addons_list.iter().enumerate() {
+                let id_tog = a.id.clone();
+                let id_rb = a.id.clone();
+                let id_rm = a.id.clone();
+                let next_en = !a.enabled;
+                let has_prev = a.previous_version.is_some();
+                list_box = list_box.child(
+                    p.surface(p.input, false)
+                        .p_3()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap_3()
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .flex()
+                                .flex_col()
+                                .child(div().font_weight(FontWeight::BOLD).child(format!(
+                                    "{} v{}",
+                                    a.name, a.version
+                                )))
+                                .child(p.muted(format!("{} · {}", a.author, a.description))),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap_2()
+                                .child(self.button(
+                                    cx,
+                                    SharedString::from(format!("addon-tog-{idx}")),
+                                    if a.enabled {
+                                        self.t("Desactivar", "Disable")
+                                    } else {
+                                        self.t("Activar", "Enable")
+                                    },
+                                    a.enabled,
+                                    true,
+                                    move |s, _| {
+                                        s.send(
+                                            Command::ToggleAddon {
+                                                id: id_tog.clone(),
+                                                enabled: next_en,
+                                            },
+                                            false,
+                                        );
+                                    },
+                                ))
+                                .when(has_prev, |d| {
+                                    d.child(self.button(
+                                        cx,
+                                        SharedString::from(format!("addon-rb-{idx}")),
+                                        self.t("Revertir", "Rollback"),
+                                        false,
+                                        true,
+                                        move |s, _| {
+                                            s.send(Command::RollbackAddon(id_rb.clone()), false);
+                                        },
+                                    ))
+                                })
+                                .child(self.button(
+                                    cx,
+                                    SharedString::from(format!("addon-rm-{idx}")),
+                                    self.t("Eliminar", "Remove"),
+                                    false,
+                                    true,
+                                    move |s, _| {
+                                        s.send(Command::RemoveAddon(id_rm.clone()), false);
+                                    },
+                                )),
+                        ),
+                );
+            }
+        }
+        root.child(list_box).into_any_element()
     }
 
     fn settings_integrations(&self, p: Palette) -> AnyElement {
@@ -1186,15 +1793,21 @@ impl Launcher {
             .flex()
             .flex_col()
             .gap_3()
-            .child(self.settings_header(p, "Integraciones", "Servicios externos conectados."))
+            .child(self.settings_header(
+                p,
+                self.t("Integraciones", "Integrations"),
+                "Servicios externos conectados.",
+            ))
             .child(
                 Self::settings_group(p)
                     .child(div().font_weight(FontWeight::BOLD).child("Conectados"))
+                    .child(p.muted("• TFL Selection (catálogo firmado Ed25519 + Ornithe Gen2): Activo"))
+                    .child(p.muted("• Addons declarativos .tfl (temas, escenas e idiomas): Activo"))
                     .child(p.muted("• Modrinth API v2 (mods, resource packs, shaders y modpacks): Activo"))
                     .child(p.muted("• Mojang Skin & Cape Lookup (incluso para cuentas offline): Activo"))
-                    .child(p.muted("• Server List Ping (TCP en vivo): Activo"))
-                    .child(div().pt_2().font_weight(FontWeight::BOLD).child("Pendientes"))
-                    .child(p.muted("• Discord Rich Presence y persistencia en el llavero del sistema operativo.")),
+                    .child(p.muted("• Server List Ping (TCP en vivo) y 11 motores de servidor: Activo"))
+                    .child(div().pt_2().font_weight(FontWeight::BOLD).child("Pendientes para lanzamiento final"))
+                    .child(p.muted("• Persistencia de sesión Microsoft en el llavero del sistema y actualizador firmado.")),
             )
             .into_any_element()
     }
@@ -1206,13 +1819,13 @@ impl Launcher {
             .gap_3()
             .child(self.settings_header(
                 p,
-                "Actualizaciones",
+                self.t("Actualizaciones", "Updates"),
                 "Canal de distribución y estado del actualizador.",
             ))
             .child(
                 Self::settings_group(p)
                     .child(div().font_weight(FontWeight::BOLD).child("Versión instalada: 0.16.0-gpui.1"))
-                    .child(p.muted("Esta compilación es una vista previa portátil independiente. El actualizador firmado se habilitará antes de reemplazar la rama estable."))
+                    .child(p.muted("Esta compilación portátil es la candidata previa a publicación. Las builds de Linux/macOS y las firmas de actualización se generan al aprobar esta preview."))
                     .child(
                         div()
                             .flex()
@@ -1355,9 +1968,9 @@ impl Launcher {
 
         let mut themes = div().flex().gap_3().w_full().min_w_0();
         for (theme, label, glyph, bg, card) in [
-            (Theme::Dark, "Oscuro", "moon", 0x171a20, 0x252c38),
-            (Theme::Light, "Claro", "sun", 0xeef1f5, 0xffffff),
-            (Theme::Oled, "OLED", "monitor", 0x000000, 0x181b23),
+            (Theme::Dark, self.t("Oscuro", "Dark"), "moon", 0x171a20, 0x252c38),
+            (Theme::Light, self.t("Claro", "Light"), "sun", 0xeef1f5, 0xffffff),
+            (Theme::Oled, "OLED".into(), "monitor", 0x000000, 0x181b23),
         ] {
             let selected = self.prefs.theme == theme;
             let frame = if selected {
@@ -1375,7 +1988,7 @@ impl Launcher {
             };
             themes = themes.child(
                 visual::surface(p.pixel, p.panel, frame, false, 6.)
-                    .id(label)
+                    .id(SharedString::from(format!("theme-{glyph}")))
                     .flex_1()
                     .min_w_0()
                     .flex()
@@ -1513,15 +2126,18 @@ impl Launcher {
                 if enabled {
                     let mut v = s.prefs.clone();
                     v.accent = color;
+                    v.addon_theme.clear();
                     s.save(v);
                 }
                 cx.notify();
             })));
         }
 
+        let addon_theme_list = crate::addons::enabled_themes(&self.addons_list);
         let hex_row = div()
             .flex()
             .items_center()
+            .flex_wrap()
             .gap_2()
             .pt_1()
             .child(
@@ -1565,10 +2181,10 @@ impl Launcher {
 
         let mut toggles = div().flex().flex_wrap().gap_2();
         for (idx, (label, on)) in [
-            ("Mis servidores", self.prefs.home_servers),
-            ("Actividad reciente", self.prefs.home_activity),
-            ("Información del equipo", self.prefs.home_system),
-            ("Acceso rápido", self.prefs.home_quick),
+            (self.t("Mis servidores", "My servers"), self.prefs.home_servers),
+            (self.t("Actividad reciente", "Recent activity"), self.prefs.home_activity),
+            (self.t("Información del equipo", "System status"), self.prefs.home_system),
+            (self.t("Acceso rápido", "Quick play"), self.prefs.home_quick),
         ]
         .into_iter()
         .enumerate()
@@ -1609,12 +2225,12 @@ impl Launcher {
             .gap(px(12.))
             .child(self.settings_header(
                 p,
-                "Apariencia",
+                self.t("Apariencia", "Appearance"),
                 "Estilo, color y legibilidad. Los cambios se aplican al instante y no modifican el rendimiento del juego.",
             ))
             .child(
                 Self::settings_group(p)
-                    .child(div().text_size(px(14.)).font_weight(FontWeight::BOLD).child("Estilo visual"))
+                    .child(div().text_size(px(14.)).font_weight(FontWeight::BOLD).child(self.t("Estilo visual", "Visual style")))
                     .when(self.prefs.advanced_mode, |d| {
                         d.child(p.muted("Dos identidades completas. Tus mundos y ajustes se conservan."))
                     })
@@ -1622,14 +2238,34 @@ impl Launcher {
             )
             .child(
                 Self::settings_group(p)
-                    .child(div().text_size(px(14.)).font_weight(FontWeight::BOLD).child("Temas"))
+                    .child(div().text_size(px(14.)).font_weight(FontWeight::BOLD).child(self.t("Temas", "Themes")))
                     .child(themes),
             )
             .child(
                 Self::settings_group(p)
-                    .child(div().text_size(px(14.)).font_weight(FontWeight::BOLD).child("Color de acento"))
+                    .child(div().text_size(px(14.)).font_weight(FontWeight::BOLD).child(self.t("Color de acento", "Accent color")))
                     .child(accents)
-                    .child(hex_row),
+                    .child(hex_row)
+                    .when(!addon_theme_list.is_empty(), |d| {
+                        let mut row = div().flex().flex_wrap().gap_2().pt_1();
+                        for (i, (tid, tname, tacc)) in addon_theme_list.into_iter().enumerate() {
+                            let active = self.prefs.addon_theme == tid;
+                            row = row.child(self.button(
+                                cx,
+                                SharedString::from(format!("addon-thm-{i}")),
+                                tname,
+                                active,
+                                enabled,
+                                move |s, _| {
+                                    let mut v = s.prefs.clone();
+                                    v.addon_theme = tid.clone();
+                                    v.accent = tacc;
+                                    s.save(v);
+                                },
+                            ));
+                        }
+                        d.child(row)
+                    }),
             )
             .when(self.prefs.advanced_mode, |d| {
                 d.child(
@@ -1681,7 +2317,7 @@ impl Launcher {
                             cx,
                             p,
                             "toggle-pixel-readable",
-                            "Fuente Pixel legible",
+                            "Fuente Pixel legible".into(),
                             "Prioriza legibilidad en textos pequeños cuando el estilo Pixel está activo.",
                             self.prefs.pixel_readable,
                             enabled,
@@ -1695,7 +2331,7 @@ impl Launcher {
                             cx,
                             p,
                             "toggle-compact-density",
-                            "Densidad compacta",
+                            "Densidad compacta".into(),
                             "Reduce espaciado interior en listas y controles.",
                             self.prefs.compact_density,
                             enabled,
@@ -1709,7 +2345,7 @@ impl Launcher {
                             cx,
                             p,
                             "toggle-minimal-cards",
-                            "Tarjetas minimalistas",
+                            "Tarjetas minimalistas".into(),
                             "Simplifica bordes y decoración en tarjetas de instancias.",
                             self.prefs.minimal_cards,
                             enabled,
@@ -1723,7 +2359,13 @@ impl Launcher {
             })
             .child(
                 Self::settings_group(p)
-                    .child(div().text_size(px(14.)).font_weight(FontWeight::BOLD).child("Organización del inicio"))
+                    .child(
+                        div()
+                            .text_size(px(14.))
+                            .font_weight(FontWeight::BOLD)
+                            .child(self.t("Organización del inicio", "Home organization")),
+                    )
+                    .child(self.home_org_preview(p))
                     .child(toggles),
             )
             .into_any_element()
@@ -1734,7 +2376,7 @@ impl Launcher {
             .child(
                 div()
                     .font_weight(FontWeight::BOLD)
-                    .child(format!("Cuenta activa · {}", self.account_name())),
+                    .child(format!("{} · {}", self.t("Cuentas", "Accounts"), self.account_name())),
             )
             .when(self.prefs.advanced_mode, |d| {
                 d.child(p.muted(
@@ -1874,7 +2516,11 @@ impl Launcher {
             .flex()
             .flex_col()
             .gap_3()
-            .child(self.settings_header(p, "Cuentas", "Gestiona tus sesiones de Minecraft."))
+            .child(self.settings_header(
+                p,
+                self.t("Cuentas", "Accounts"),
+                "Gestiona tus sesiones de Minecraft.",
+            ))
             .child(account)
             .child(list)
             .into_any_element()

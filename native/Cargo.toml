@@ -31,7 +31,8 @@ reqwest = { version = "0.13", features = ["json"] }
 sha2 = "0.10"
 url = "2"
 base64 = "0.22"
-raw-window-handle = "0.6"
+ed25519-dalek = "2"
+semver = "1"
 
 [dev-dependencies]
 tempfile = "3"

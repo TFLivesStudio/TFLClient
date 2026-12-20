@@ -37,7 +37,7 @@ impl Launcher {
         cx: &Context<Self>,
         p: Palette,
         id: &'static str,
-        label: &'static str,
+        label: impl Into<SharedString>,
         glyph: Option<&'static str>,
         active: bool,
         action: impl Fn(&mut Self, &mut Context<Self>) + 'static,
@@ -64,7 +64,7 @@ impl Launcher {
         if let Some(g) = glyph {
             el = el.child(icon(g, 13., fg));
         }
-        el.child(label)
+        el.child(label.into())
             .on_click(cx.listener(move |this, _, _, cx| {
                 action(this, cx);
                 cx.notify();
@@ -80,17 +80,17 @@ impl Launcher {
             .flex()
             .items_center()
             .gap(px(3.))
-            .child(self.seg_btn(cx, p, "studio-skins", "Skins", None, self.studio_tab == 0, |s, _| {
+            .child(self.seg_btn(cx, p, "studio-skins", self.t("Skins", "Skins"), None, self.studio_tab == 0, |s, _| {
                 s.studio_tab = 0
             }))
-            .child(self.seg_btn(cx, p, "studio-capes", "Capas", None, self.studio_tab == 1, |s, _| {
+            .child(self.seg_btn(cx, p, "studio-capes", self.t("Capas", "Capes"), None, self.studio_tab == 1, |s, _| {
                 s.studio_tab = 1
             }))
             .child(self.seg_btn(
                 cx,
                 p,
                 "studio-accounts",
-                "Cuentas",
+                self.t("Cuentas", "Accounts"),
                 Some("user"),
                 self.studio_tab == 2,
                 |s, _| s.studio_tab = 2,
@@ -121,7 +121,7 @@ impl Launcher {
                     .text_size(px(11.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(rgb(p.secondary))
-                    .child("MI APARIENCIA"),
+                    .child(self.t("Mi apariencia", "My appearance").to_uppercase()),
             )
             .child(
                 div()
@@ -166,13 +166,13 @@ impl Launcher {
             .flex()
             .items_center()
             .gap(px(2.))
-            .child(self.seg_btn(cx, p, "studio-slim", "Slim", None, self.character.slim, |s, _| {
+            .child(self.seg_btn(cx, p, "studio-slim", self.t("Slim", "Slim"), None, self.character.slim, |s, _| {
                 s.pending_slim = Some(true);
                 let mut v = s.prefs.clone();
                 v.slim_model = true;
                 s.save(v);
             }))
-            .child(self.seg_btn(cx, p, "studio-wide", "Ancho", None, !self.character.slim, |s, _| {
+            .child(self.seg_btn(cx, p, "studio-wide", self.t("Ancho", "Wide"), None, !self.character.slim, |s, _| {
                 s.pending_slim = Some(false);
                 let mut v = s.prefs.clone();
                 v.slim_model = false;
@@ -223,7 +223,7 @@ impl Launcher {
                     .text_color(rgb(p.secondary))
                     .hover(|s| s.text_color(rgb(p.text)).opacity(0.9))
                     .child(icon("refresh", 13., p.muted))
-                    .child("Restaurar vista")
+                    .child(self.t("Restaurar vista", "Reset view"))
                     .on_click(cx.listener(|s, _, _, cx| {
                         s.character.studio_reset();
                         cx.notify();
@@ -275,13 +275,13 @@ impl Launcher {
                             .flex()
                             .items_center()
                             .font_weight(FontWeight::BOLD)
-                            .child("Mis cuentas"),
+                            .child(self.t("Mis cuentas", "My accounts")),
                     )
                     .child(list)
                     .child(self.button(
                         cx,
                         "studio-sessions",
-                        "Gestionar sesiones y Microsoft",
+                        self.t("Gestionar sesiones y Microsoft", "Manage sessions & Microsoft"),
                         false,
                         true,
                         |s, _| {
@@ -301,7 +301,7 @@ impl Launcher {
                         .flex()
                         .items_center()
                         .font_weight(FontWeight::BOLD)
-                        .child("Mis capas"),
+                        .child(self.t("Mis capas", "My capes")),
                 )
                 .child(
                     p.panel()
@@ -309,22 +309,31 @@ impl Launcher {
                             div()
                                 .font_weight(FontWeight::BOLD)
                                 .child(if self.character.has_cape() {
-                                    "Capa oficial detectada"
+                                    self.t("Capa oficial detectada", "Official cape detected")
                                 } else {
-                                    "Sin capa activa"
+                                    self.t("Sin capa activa", "No active cape")
                                 }),
                         )
                         .child(p.muted(if self.character.has_cape() {
-                            "Tu perfil tiene una capa oficial cargada. Gira el modelo 3D o pulsa el botón de voltear para verla en la espalda."
+                            self.t(
+                                "Tu perfil tiene una capa oficial cargada. Gira el modelo 3D o pulsa el botón de voltear para verla en la espalda.",
+                                "Your profile has an official cape loaded. Rotate the 3D model or flip it to inspect the back.",
+                            )
                         } else if self.microsoft.is_some() {
-                            "Tu cuenta Microsoft no tiene una capa equipada actualmente."
+                            self.t(
+                                "Tu cuenta Microsoft no tiene una capa equipada actualmente.",
+                                "Your Microsoft account has no cape equipped right now.",
+                            )
                         } else {
-                            "Si tu nombre de usuario corresponde a una cuenta premium, la capa oficial se descarga automáticamente desde Mojang."
+                            self.t(
+                                "Si tu nombre de usuario corresponde a una cuenta premium, la capa oficial se descarga automáticamente desde Mojang.",
+                                "If your username matches a premium account, the official cape downloads automatically from Mojang.",
+                            )
                         }))
                         .child(self.button(
                             cx,
                             "studio-flip-cape",
-                            "Ver espalda",
+                            self.t("Ver espalda", "Show back"),
                             false,
                             true,
                             |s, _| s.character.studio_flip(),
@@ -360,7 +369,7 @@ impl Launcher {
                             div()
                                 .text_size(px(11.5))
                                 .text_color(rgb(p.secondary))
-                                .child("Probar un PNG"),
+                                .child(self.t("Probar un PNG", "Try a PNG")),
                         )
                         .on_click(cx.listener(|s, _, _, cx| {
                             s.pick_skin_png(cx);
@@ -402,7 +411,7 @@ impl Launcher {
                     cards = cards.child(self.button(
                         cx,
                         "studio-reset-skin",
-                        "Volver a skin por defecto",
+                        self.t("Volver a skin por defecto", "Reset to default skin"),
                         false,
                         true,
                         |s, _| {
@@ -423,10 +432,13 @@ impl Launcher {
                             .items_center()
                             .text_size(px(14.))
                             .font_weight(FontWeight::BOLD)
-                            .child("Mis skins"),
+                            .child(self.t("Mis skins", "My skins")),
                     )
                     .child(cards)
-                    .child(p.muted("Arrastra el modelo para girarlo o haz clic para saludar."))
+                    .child(p.muted(self.t(
+                        "Arrastra el modelo para girarlo o haz clic para saludar.",
+                        "Drag the model to rotate it or click to wave.",
+                    )))
                     .into_any_element()
             }
         };

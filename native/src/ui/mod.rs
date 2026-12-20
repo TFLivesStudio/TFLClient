@@ -15,10 +15,12 @@ use crate::servers::ServerEngine;
 use crate::theme::Palette;
 use crate::visual::{self, icon};
 use gpui::{
-    AnyElement, Context, Entity, FontWeight, RenderImage, SharedString, StyledImage, Window, div,
-    px, rgb, prelude::*,
+    AnyElement, Context, Entity, FontWeight, RenderImage, SharedString, StyledImage, Window,
+    WindowControlArea, div, px, rgb, prelude::*,
 };
+use gpui_component::InteractiveElementExt;
 use gpui_component::input::InputState;
+use gpui_component::slider::{SliderEvent, SliderState, SliderValue};
 use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
 
@@ -41,6 +43,15 @@ impl Page {
             Self::Servers => "Servidores",
             Self::Studio => "Personaje",
             Self::Settings => "Configuración",
+        }
+    }
+    fn label_en(self) -> &'static str {
+        match self {
+            Self::Home => "Play",
+            Self::Library | Self::Manage | Self::Content => "Library",
+            Self::Servers => "Servers",
+            Self::Studio => "Character",
+            Self::Settings => "Settings",
         }
     }
     fn icon(self) -> &'static str {
@@ -177,6 +188,11 @@ pub struct Launcher {
     notifications: VecDeque<NoticeItem>,
     unread_notices: usize,
     settings_tab: SettingsTab,
+    language_menu_open: bool,
+    min_ram_slider: Entity<SliderState>,
+    max_ram_slider: Entity<SliderState>,
+    server_ram_slider: Entity<SliderState>,
+    ram_sliders_pending: bool,
     bg_tab: u8,
     custom_backgrounds: Vec<CustomBackground>,
     java_status: Vec<(u8, bool)>,
@@ -199,6 +215,15 @@ pub struct Launcher {
     create_server_version: String,
     create_server_mem: u32,
     create_server_eula: bool,
+    selection_targets: Vec<crate::selection::SelectionTargetView>,
+    selection_target_id: String,
+    selection_channel: String,
+    selection_loading: bool,
+    selection_integrity: Option<crate::selection::IntegrityReport>,
+    selection_update: Option<crate::selection::SelectionUpdateInfo>,
+    addons_list: Vec<crate::addons::InstalledAddon>,
+    addon_inspection: Option<crate::addons::AddonInspection>,
+    addon_consent: bool,
     modpack_hits: Vec<crate::modrinth::SearchHit>,
     visual_fixture: bool,
     component_theme: Option<bool>,
@@ -409,11 +434,57 @@ impl Launcher {
             cx.new(|cx| InputState::new(window, cx).placeholder("Buscar versión (ej. 1.21.4)"));
         cx.observe(&version, |_, _, cx| cx.notify()).detach();
 
+        let default_prefs = Preferences::default();
+        let min_ram_slider = cx.new(|_| {
+            SliderState::new()
+                .min(512.)
+                .max(16384.)
+                .step(256.)
+                .default_value(default_prefs.min_memory_mb as f32)
+        });
+        cx.subscribe(&min_ram_slider, |s, _, ev: &SliderEvent, cx| {
+            if let SliderEvent::Change(SliderValue::Single(v)) = ev {
+                let mb = (*v).round().clamp(512., 16384.) as u32;
+                s.prefs.min_memory_mb = mb.min(s.prefs.memory_mb);
+                cx.notify();
+            }
+        })
+        .detach();
+        let max_ram_slider = cx.new(|_| {
+            SliderState::new()
+                .min(512.)
+                .max(16384.)
+                .step(256.)
+                .default_value(default_prefs.memory_mb as f32)
+        });
+        cx.subscribe(&max_ram_slider, |s, _, ev: &SliderEvent, cx| {
+            if let SliderEvent::Change(SliderValue::Single(v)) = ev {
+                let mb = (*v).round().clamp(512., 16384.) as u32;
+                s.prefs.memory_mb = mb.max(s.prefs.min_memory_mb);
+                cx.notify();
+            }
+        })
+        .detach();
+        let server_ram_slider = cx.new(|_| {
+            SliderState::new()
+                .min(1024.)
+                .max(16384.)
+                .step(512.)
+                .default_value(4096.)
+        });
+        cx.subscribe(&server_ram_slider, |s, _, ev: &SliderEvent, cx| {
+            if let SliderEvent::Change(SliderValue::Single(v)) = ev {
+                s.create_server_mem = (*v).round().clamp(1024., 16384.) as u32;
+                cx.notify();
+            }
+        })
+        .detach();
+
         let mut view = Self {
             page: Page::Home,
             detail_tab: DetailTab::Overview,
             tx,
-            prefs: Preferences::default(),
+            prefs: default_prefs,
             instances: Vec::new(),
             archived: Vec::new(),
             catalog_versions: Vec::new(),
@@ -497,6 +568,11 @@ impl Launcher {
             notifications: VecDeque::new(),
             unread_notices: 0,
             settings_tab: SettingsTab::General,
+            language_menu_open: false,
+            min_ram_slider,
+            max_ram_slider,
+            server_ram_slider,
+            ram_sliders_pending: false,
             bg_tab: 0,
             custom_backgrounds: Vec::new(),
             java_status: Vec::new(),
@@ -519,6 +595,15 @@ impl Launcher {
             create_server_version: String::new(),
             create_server_mem: 4096,
             create_server_eula: false,
+            selection_targets: Vec::new(),
+            selection_target_id: String::new(),
+            selection_channel: "stable".into(),
+            selection_loading: false,
+            selection_integrity: None,
+            selection_update: None,
+            addons_list: Vec::new(),
+            addon_inspection: None,
+            addon_consent: false,
             modpack_hits: Vec::new(),
             visual_fixture: false,
             component_theme: None,
@@ -637,6 +722,11 @@ impl Launcher {
         } else if mode.contains("settings-general") {
             self.page = Page::Settings;
             self.settings_tab = SettingsTab::General;
+            self.language_menu_open = true;
+        } else if mode.contains("settings-game") {
+            self.page = Page::Settings;
+            self.settings_tab = SettingsTab::Game;
+            self.ram_sliders_pending = true;
         } else if mode.contains("settings") {
             self.page = Page::Settings;
             self.settings_tab = SettingsTab::Appearance;
@@ -663,6 +753,7 @@ impl Launcher {
                 self.pending_slim = Some(prefs.slim_model);
                 self.prefs = prefs;
                 self.prefs_inputs_pending = true;
+                self.ram_sliders_pending = true;
                 self.path = path;
                 self.set_instances(instances);
                 self.status = "Todo listo".into();
@@ -701,6 +792,7 @@ impl Launcher {
                 self.busy = false;
                 self.prefs = prefs;
                 self.prefs_inputs_pending = true;
+                self.ram_sliders_pending = true;
                 self.status = "Preferencias guardadas".into();
                 self.error = false;
             }
@@ -812,6 +904,80 @@ impl Launcher {
             Event::Backgrounds(bgs) => {
                 self.custom_backgrounds = bgs;
             }
+            Event::SelectionCatalog(targets) => {
+                self.selection_loading = false;
+                if self.selection_target_id.is_empty()
+                    || !targets.iter().any(|t| t.target_id == self.selection_target_id)
+                {
+                    if let Some(first) = targets.first() {
+                        self.selection_target_id = first.target_id.clone();
+                        if let Some(ch) = first.channels.first() {
+                            self.selection_channel = ch.channel.clone();
+                        }
+                    }
+                } else if let Some(target) =
+                    targets.iter().find(|t| t.target_id == self.selection_target_id)
+                    && !target.channels.iter().any(|c| c.channel == self.selection_channel)
+                    && let Some(ch) = target.channels.first()
+                {
+                    self.selection_channel = ch.channel.clone();
+                }
+                self.selection_targets = targets;
+            }
+            Event::SelectionIntegrity { report, .. } => {
+                self.busy = false;
+                let ok = report.is_valid;
+                let issues =
+                    report.missing.len() + report.corrupted.len() + report.foreign_mods.len();
+                let msg = if ok {
+                    self.t("Integridad verificada correctamente.", "Integrity verified.")
+                } else {
+                    format!(
+                        "{} ({issues})",
+                        self.t("Archivos dañados o faltantes", "Corrupted or missing files")
+                    )
+                };
+                self.push_notice(
+                    if ok {
+                        NoticeKind::Success
+                    } else {
+                        NoticeKind::Error
+                    },
+                    "TFL Selection",
+                    msg,
+                );
+                self.selection_integrity = Some(report);
+            }
+            Event::SelectionUpdate { update, .. } => {
+                self.busy = false;
+                if let Some(ref upd) = update {
+                    self.push_notice(
+                        NoticeKind::Info,
+                        "TFL Selection",
+                        format!(
+                            "{} {}",
+                            self.t("Actualización disponible:", "Update available:"),
+                            upd.latest_release
+                        ),
+                    );
+                } else {
+                    self.push_notice(
+                        NoticeKind::Success,
+                        "TFL Selection",
+                        self.t("Ya tienes la última versión.", "Already up to date."),
+                    );
+                }
+                self.selection_update = update;
+            }
+            Event::AddonsCatalog(items) => {
+                self.addons_list = items;
+                self.busy = false;
+            }
+            Event::AddonInspected(insp) => {
+                self.addon_inspection = Some(insp);
+                self.addon_consent = false;
+                self.busy = false;
+            }
             Event::Cosmetics {
                 username,
                 skin,
@@ -843,6 +1009,7 @@ impl Launcher {
             }
             Event::Error(s) => {
                 self.modrinth_loading = false;
+                self.selection_loading = false;
                 self.preparing_game = false;
                 self.cancel_requested = false;
                 self.auth_pending = false;
@@ -902,6 +1069,20 @@ impl Launcher {
         }
     }
 
+    pub(super) fn t(&self, es: &str, en: &str) -> String {
+        let lang = &self.prefs.language;
+        for addon in self.addons_list.iter().filter(|a| a.enabled) {
+            for l in &addon.manifest.languages {
+                if l.locale.eq_ignore_ascii_case(lang)
+                    && let Some(val) = l.messages.get(en).and_then(|v| v.as_str())
+                {
+                    return val.to_owned();
+                }
+            }
+        }
+        crate::i18n::tr(lang, es, en).to_owned()
+    }
+
     fn set_instances(&mut self, instances: Vec<Instance>) {
         self.instances = instances;
         if self
@@ -943,6 +1124,7 @@ impl Launcher {
         self.page = page;
         self.picker = false;
         self.account_menu_open = false;
+        self.language_menu_open = false;
         if page == Page::Servers && !self.servers_pinged && !self.visual_fixture {
             self.servers_pinged = true;
             self.ping_all_directory();
@@ -1084,7 +1266,7 @@ impl Launcher {
                     .text_size(px(9.5))
                     .font_weight(FontWeight::SEMIBOLD)
                     .whitespace_nowrap()
-                    .child(page.label()),
+                    .child(self.t(page.label(), page.label_en())),
             )
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.choose(page);
@@ -1228,6 +1410,18 @@ impl gpui::Render for Launcher {
             self.jre25_input
                 .update(cx, |inp, cx| inp.set_value(j25, window, cx));
         }
+        if self.ram_sliders_pending {
+            self.ram_sliders_pending = false;
+            let min_mb = self.prefs.min_memory_mb.clamp(512, 16384) as f32;
+            let max_mb = self.prefs.memory_mb.clamp(512, 16384) as f32;
+            let srv_mb = self.create_server_mem.clamp(1024, 16384) as f32;
+            self.min_ram_slider
+                .update(cx, |s, cx| s.set_value(min_mb, window, cx));
+            self.max_ram_slider
+                .update(cx, |s, cx| s.set_value(max_mb, window, cx));
+            self.server_ram_slider
+                .update(cx, |s, cx| s.set_value(srv_mb, window, cx));
+        }
 
         let username = self.account_name().to_owned();
         if let Some(old) = self.character.set_username(&username) {
@@ -1307,23 +1501,17 @@ impl gpui::Render for Launcher {
             .child(
                 div()
                     .id("titlebar-brand-drag")
+                    .h_full()
                     .flex()
                     .items_center()
                     .gap_1()
-                    .window_control_area(gpui::WindowControlArea::Drag)
+                    .window_control_area(WindowControlArea::Drag)
                     .text_size(px(20.))
                     .child(div().font_weight(FontWeight::BOLD).child("TFL"))
                     .child("Client")
-                    .on_mouse_down(
-                        gpui::MouseButton::Left,
-                        cx.listener(|_, ev: &gpui::MouseDownEvent, w, _| {
-                            if ev.click_count >= 2 {
-                                crate::win_window::toggle_maximize(w);
-                            } else {
-                                crate::win_window::start_drag(w);
-                            }
-                        }),
-                    ),
+                    .when(cfg!(not(target_os = "windows")), |d| {
+                        d.on_double_click(|_, w, _| w.zoom_window())
+                    }),
             );
         if matches!(self.page, Page::Manage | Page::Content) {
             titlebar = titlebar
@@ -1336,7 +1524,7 @@ impl gpui::Render for Launcher {
                         .gap_2()
                         .whitespace_nowrap()
                         .child(icon("back", 14., p.text))
-                        .child("Biblioteca")
+                        .child(self.t("Biblioteca", "Library"))
                         .into_any_element(),
                     false,
                     true,
@@ -1430,17 +1618,10 @@ impl gpui::Render for Launcher {
                     .id("titlebar-spacer-drag")
                     .flex_1()
                     .h_full()
-                    .window_control_area(gpui::WindowControlArea::Drag)
-                    .on_mouse_down(
-                        gpui::MouseButton::Left,
-                        cx.listener(|_, ev: &gpui::MouseDownEvent, w, _| {
-                            if ev.click_count >= 2 {
-                                crate::win_window::toggle_maximize(w);
-                            } else {
-                                crate::win_window::start_drag(w);
-                            }
-                        }),
-                    ),
+                    .window_control_area(WindowControlArea::Drag)
+                    .when(cfg!(not(target_os = "windows")), |d| {
+                        d.on_double_click(|_, w, _| w.zoom_window())
+                    }),
             )
             .child(self.control(
                 cx,
@@ -1477,11 +1658,15 @@ impl gpui::Render for Launcher {
             ))
             .child(account_pill);
 
-        let is_max = crate::win_window::is_maximized(window);
-        for (id, glyph) in [
-            ("minimize", "minus"),
-            ("maximize", if is_max { "copy" } else { "square" }),
-            ("close", "x"),
+        let is_max = window.is_maximized();
+        for (id, glyph, area) in [
+            ("minimize", "minus", WindowControlArea::Min),
+            (
+                "maximize",
+                if is_max { "copy" } else { "square" },
+                WindowControlArea::Max,
+            ),
+            ("close", "x", WindowControlArea::Close),
         ] {
             let key = p
                 .surface(p.elevated, true)
@@ -1501,15 +1686,18 @@ impl gpui::Render for Launcher {
                     }
                 })
                 .child(icon(glyph, 14., p.text))
-                .on_click(cx.listener(move |s, _, w, cx| match id {
-                    "minimize" => w.minimize_window(),
-                    "maximize" => crate::win_window::toggle_maximize(w),
-                    _ => {
-                        if s.can_close(cx) {
-                            w.remove_window();
+                .when(cfg!(target_os = "windows"), |d| d.window_control_area(area))
+                .when(cfg!(not(target_os = "windows")), |d| {
+                    d.on_click(cx.listener(move |s, _, w, cx| match id {
+                        "minimize" => w.minimize_window(),
+                        "maximize" => w.zoom_window(),
+                        _ => {
+                            if s.can_close(cx) {
+                                w.remove_window();
+                            }
                         }
-                    }
-                }));
+                    }))
+                });
             titlebar = titlebar.child(key);
         }
 
@@ -1560,7 +1748,7 @@ impl gpui::Render for Launcher {
                         .child(self.button(
                             cx,
                             "status-activity",
-                            "Ver panel",
+                            self.t("Ver panel", "Open panel"),
                             false,
                             true,
                             |s, _| {
@@ -1574,9 +1762,9 @@ impl gpui::Render for Launcher {
                     cx,
                     "cancel-preparation",
                     if self.cancel_requested {
-                        "Cancelando…"
+                        self.t("Cancelando…", "Cancelling…")
                     } else {
-                        "Cancelar preparación"
+                        self.t("Cancelar preparación", "Cancel preparation")
                     },
                     false,
                     !self.cancel_requested,
@@ -1643,6 +1831,10 @@ impl gpui::Render for Launcher {
                     }
                     if s.account_menu_open {
                         s.account_menu_open = false;
+                        changed = true;
+                    }
+                    if s.language_menu_open {
+                        s.language_menu_open = false;
                         changed = true;
                     }
                     if s.picker {

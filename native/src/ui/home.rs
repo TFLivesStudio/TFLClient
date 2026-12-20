@@ -97,9 +97,9 @@ impl Launcher {
             let can_play = i.is_supported() && !self.busy && self.ready;
             let version = i.mc_version.clone();
             let copy = if self.busy {
-                "Preparando…".into()
+                self.t("Preparando…", "Preparing…")
             } else {
-                format!("Jugar {}", version)
+                format!("{} {}", self.t("Jugar", "Play"), version)
             };
             let detail = visual::surface(
                 p.pixel,
@@ -232,7 +232,7 @@ impl Launcher {
                     div()
                         .font_weight(FontWeight::BOLD)
                         .text_size(px(19.))
-                        .child("Abrir Biblioteca"),
+                        .child(self.t("Abrir Biblioteca", "Open Library")),
                 )
                 .on_click(cx.listener(|s, _, _, cx| {
                     s.choose(Page::Library);
@@ -344,7 +344,7 @@ impl Launcher {
                     }))
                     .whitespace_nowrap()
                     .flex_shrink_0()
-                    .child("ACCESO RÁPIDO"),
+                    .child(self.t("Acceso rápido", "Quick play").to_uppercase()),
             );
 
             for (idx, addr) in addresses.into_iter().take(max_show).enumerate() {
@@ -497,7 +497,7 @@ impl Launcher {
                         .text_size(px(12.))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(rgb(p.muted))
-                        .child("Elegir instancia"),
+                        .child(self.t("Elegir instancia", "Choose instance")),
                 );
             for instance in self
                 .instances
@@ -613,7 +613,7 @@ impl Launcher {
                                 .text_color(rgb(p.muted))
                                 .cursor_pointer()
                                 .hover(|s| s.text_color(rgb(p.text)))
-                                .child("Añadir un servidor")
+                                .child(self.t("Añadir un servidor", "Add a server"))
                                 .child(icon("right", 13., p.muted))
                                 .on_click(cx.listener(|s, _, _, cx| {
                                     s.choose(Page::Servers);
@@ -623,7 +623,7 @@ impl Launcher {
                         .into_any_element()
                 };
                 feed = feed.child(
-                    Self::feed_panel(p, "Mis servidores", "globe", Some(arrow_btn))
+                    Self::feed_panel(p, &self.t("Mis servidores", "My servers"), "globe", Some(arrow_btn))
                         .flex_1()
                         .min_h(px(108.))
                         .child(contents),
@@ -642,8 +642,12 @@ impl Launcher {
                         cx.notify();
                     }))
                     .into_any_element();
-                let mut activity =
-                    Self::feed_panel(p, "Actividad reciente", "history", Some(arrow_btn));
+                let mut activity = Self::feed_panel(
+                    p,
+                    &self.t("Actividad reciente", "Recent activity"),
+                    "history",
+                    Some(arrow_btn),
+                );
                 if let Some(i) = self.instances.iter().find(|i| i.last_played > 0) {
                     activity = activity.child(
                         div()
@@ -675,7 +679,10 @@ impl Launcher {
                     activity = activity.child(
                         div()
                             .p_3()
-                            .child(p.muted("Aquí aparecerán tus sesiones.")),
+                            .child(p.muted(self.t(
+                                "Aquí aparecerán tus sesiones.",
+                                "Your sessions will appear here.",
+                            ))),
                     );
                 }
                 feed = feed.child(activity);
@@ -683,12 +690,14 @@ impl Launcher {
 
             if self.prefs.home_system {
                 let mut specs = div().w_full().p_3().flex().flex_col().gap(px(8.));
+                let mem_label = self.t("Memoria", "Memory");
+                let disk_label = self.t("Disco", "Disk");
                 let data = if self.visual_fixture {
                     vec![
-                        ("cpu", "CPU", "Synthetic test CPU".to_owned()),
-                        ("monitor", "GPU", "Synthetic test GPU".to_owned()),
-                        ("memory", "Memoria", "8.0 GiB / 16 GiB".to_owned()),
-                        ("hard-drive", "Disco", "120 GiB / 500 GiB".to_owned()),
+                        ("cpu", "CPU".to_owned(), "Synthetic test CPU".to_owned()),
+                        ("monitor", "GPU".to_owned(), "Synthetic test GPU".to_owned()),
+                        ("memory", mem_label, "8.0 GiB / 16 GiB".to_owned()),
+                        ("hard-drive", disk_label, "120 GiB / 500 GiB".to_owned()),
                     ]
                 } else {
                     let gib = |v: f32| {
@@ -698,7 +707,7 @@ impl Launcher {
                             format!("{v:.0} GiB")
                         }
                     };
-                    let unknown = || "No disponible".to_owned();
+                    let unknown = || self.t("No disponible", "Unavailable");
                     if let Some(status) = &self.hardware {
                         let gpu = status
                             .gpu_adapters
@@ -721,22 +730,22 @@ impl Launcher {
                             _ => unknown(),
                         };
                         vec![
-                            ("cpu", "CPU", status.cpu_model.clone().unwrap_or_else(unknown)),
-                            ("monitor", "GPU", if gpu.is_empty() { unknown() } else { gpu }),
-                            ("memory", "Memoria", memory),
-                            ("hard-drive", "Disco", disk),
+                            ("cpu", "CPU".to_owned(), status.cpu_model.clone().unwrap_or_else(unknown)),
+                            ("monitor", "GPU".to_owned(), if gpu.is_empty() { unknown() } else { gpu }),
+                            ("memory", mem_label, memory),
+                            ("hard-drive", disk_label, disk),
                         ]
                     } else {
                         let value = if self.hardware_loaded {
-                            "No disponible"
+                            self.t("No disponible", "Unavailable")
                         } else {
-                            "Cargando…"
+                            self.t("Cargando…", "Loading…")
                         };
                         vec![
-                            ("cpu", "CPU", value.into()),
-                            ("monitor", "GPU", value.into()),
-                            ("memory", "Memoria", value.into()),
-                            ("hard-drive", "Disco", value.into()),
+                            ("cpu", "CPU".to_owned(), value.clone()),
+                            ("monitor", "GPU".to_owned(), value.clone()),
+                            ("memory", mem_label, value.clone()),
+                            ("hard-drive", disk_label, value),
                         ]
                     }
                 };
@@ -780,9 +789,14 @@ impl Launcher {
                     );
                 }
                 feed = feed.child(
-                    Self::feed_panel(p, "Información del equipo", "cpu", None)
-                        .flex_shrink_0()
-                        .child(specs),
+                    Self::feed_panel(
+                        p,
+                        &self.t("Información del equipo", "System status"),
+                        "cpu",
+                        None,
+                    )
+                    .flex_shrink_0()
+                    .child(specs),
                 );
             }
 
@@ -800,7 +814,7 @@ impl Launcher {
                     .cursor_pointer()
                     .hover(|s| s.opacity(0.88))
                     .child(icon("sliders", 14., p.muted))
-                    .child("Personalizar inicio")
+                    .child(self.t("Personalizar inicio", "Customize home"))
                     .on_click(cx.listener(|s, _, _, cx| {
                         s.settings_tab = SettingsTab::Appearance;
                         s.choose(Page::Settings);

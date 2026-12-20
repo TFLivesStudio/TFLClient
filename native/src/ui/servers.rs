@@ -123,12 +123,18 @@ impl Launcher {
                                 div()
                                     .text_size(px(20.))
                                     .font_weight(FontWeight::BOLD)
-                                    .child("Servidores"),
+                                    .child(self.t("Servidores", "Servers")),
                             )
                             .child(if self.prefs.advanced_mode {
-                                p.muted("Directorio público en vivo, favoritos guardados y tus propios servidores locales.")
+                                p.muted(self.t(
+                                    "Directorio público en vivo, favoritos guardados y tus propios servidores locales.",
+                                    "Live public directory, saved favorites, and your local server instances.",
+                                ))
                             } else {
-                                p.muted("Explora servidores y administra tus instancias locales.")
+                                p.muted(self.t(
+                                    "Explora servidores y administra tus instancias locales.",
+                                    "Browse servers and manage your local instances.",
+                                ))
                             }),
                     ),
             )
@@ -146,7 +152,7 @@ impl Launcher {
                             .gap_2()
                             .whitespace_nowrap()
                             .child(icon("refresh", 14., p.text))
-                            .child("Actualizar ping")
+                            .child(self.t("Actualizar ping", "Refresh ping"))
                             .into_any_element(),
                         false,
                         true,
@@ -161,7 +167,7 @@ impl Launcher {
                             .gap_2()
                             .whitespace_nowrap()
                             .child(icon("plus", 14., p.accent_fg))
-                            .child("Crear servidor")
+                            .child(self.t("Crear servidor", "Create server"))
                             .into_any_element(),
                         true,
                         true,
@@ -179,7 +185,7 @@ impl Launcher {
                 .child(self.button(
                     cx,
                     "srv-tab-public",
-                    format!("Públicos ({})", PUBLIC_DIRECTORY.len()),
+                    format!("{} ({})", self.t("Públicos", "Public"), PUBLIC_DIRECTORY.len()),
                     self.servers_tab == 0,
                     true,
                     |s, _| s.servers_tab = 0,
@@ -187,7 +193,7 @@ impl Launcher {
                 .child(self.button(
                     cx,
                     "srv-tab-local",
-                    format!("Mis instancias ({local_count})"),
+                    format!("{} ({local_count})", self.t("Mis instancias", "My instances")),
                     self.servers_tab == 1,
                     true,
                     |s, _| s.servers_tab = 1,

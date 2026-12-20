@@ -1,18 +1,20 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+mod addons;
 mod auth;
 mod backend;
 mod character;
 mod content;
 mod hardware;
+mod i18n;
 mod model;
 mod modrinth;
 mod scene;
 mod scene_data;
+mod selection;
 mod servers;
 mod theme;
 mod ui;
 mod visual;
-mod win_window;
 mod worlds;
 
 use gpui::{

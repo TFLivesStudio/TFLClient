@@ -70,10 +70,7 @@ impl Instance {
         self.extra.get("server_type").is_some_and(|v| !v.is_null())
     }
     pub fn is_supported(&self) -> bool {
-        !self.is_server()
-            && self.extra.get("selection").is_none_or(|v| v.is_null())
-            && self.extra.get("preparation").is_none_or(|v| v.is_null())
-            && self.loader != Loader::OrnitheGen2
+        !self.is_server() && self.extra.get("preparation").is_none_or(|v| v.is_null())
     }
 }
 
@@ -141,6 +138,7 @@ pub struct Preferences {
     pub home_quick: bool,
     pub dusk: bool,
     pub background_id: String,
+    pub addon_theme: String,
     pub console_font_size: u8,
     pub console_wrap: bool,
     pub console_follow: bool,
@@ -153,7 +151,7 @@ impl Default for Preferences {
         Self {
             username: "Player".into(),
             offline_accounts: vec!["Player".into()],
-            language: "es".into(),
+            language: "es-419".into(),
             theme: Theme::Dark,
             accent: 0x3b82f6,
             min_memory_mb: 1024,
@@ -180,6 +178,7 @@ impl Default for Preferences {
             home_quick: true,
             dusk: false,
             background_id: "animated:eldervale".into(),
+            addon_theme: String::new(),
             console_font_size: 12,
             console_wrap: true,
             console_follow: true,
@@ -247,6 +246,9 @@ impl Store {
     }
     pub fn archived_dir(&self) -> PathBuf {
         self.root.join("archived")
+    }
+    pub fn addons_dir(&self) -> PathBuf {
+        self.root.join("addons")
     }
     pub fn prefs(&self) -> Result<Preferences, String> {
         let path = self.root.join("preview-settings.json");
