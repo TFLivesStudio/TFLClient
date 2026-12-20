@@ -15,7 +15,7 @@ permissions:
 
 concurrency:
   group: gpui-preview-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   windows:
@@ -50,6 +50,8 @@ jobs:
         run: |
           $out = New-Item -ItemType Directory -Path 'TFLClient-GPUI-Preview'
           Copy-Item 'target/release/tflclient-gpui.exe' $out
+          $art = New-Item -ItemType Directory -Path (Join-Path $out 'art')
+          Copy-Item '../static/scenes/cinematic/forest.webp' $art
           Copy-Item '../LICENSE' $out
           Copy-Item 'Cargo.lock' $out
           Copy-Item 'dependency-tree.txt' $out
@@ -61,9 +63,9 @@ jobs:
           Windows x64 con Direct3D 11 y drivers actualizados.
           Perfil: %LOCALAPPDATA%\TFLClient-GPUI-Preview
           Sin Tauri, WebView2, Bun o Node en la cadena de ejecución.
-          Cuenta local únicamente; no importes tu perfil de producción.
+          Cuenta local o Microsoft temporal (no se guardan credenciales); no importes tu perfil de producción.
           Vanilla/Fabric/Quilt y Forge/NeoForge con versión explícita.
-          TFL Selection, Microsoft, servidores, addons y updater pendientes.
+          TFL Selection, sesiones persistentes, servidores, addons y updater pendientes.
           '@ | Set-Content (Join-Path $out 'LEEME.txt') -Encoding utf8
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

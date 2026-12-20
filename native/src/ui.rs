@@ -1,14 +1,14 @@
 //! All launcher controls below render directly through GPUI.
 use crate::{backend::{self, Command, Event}, model::{Instance, Loader, Preferences, Theme}};
-use gpui::{AnyElement, Context, Entity, FontWeight, SharedString, Styled, Window, div, px, rgb, prelude::*};
+use gpui::{AnyElement, Context, Entity, FontWeight, SharedString, Styled, StyledImage, Window, div, px, rgb, prelude::*};
 use gpui_component::input::{Input, InputState};
 use std::collections::VecDeque;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Page { Home, Library, Create, Settings, Activity }
+enum Page { Home, Library, Create, Manage, Settings, Activity }
 impl Page {
     fn label(self) -> &'static str {
-        match self { Self::Home => "Inicio", Self::Library => "Biblioteca", Self::Create => "Crear instancia", Self::Settings => "Ajustes", Self::Activity => "Actividad" }
+        match self { Self::Home => "Inicio", Self::Library => "Biblioteca", Self::Create => "Crear instancia", Self::Manage => "Gestionar instancia", Self::Settings => "Ajustes", Self::Activity => "Actividad" }
     }
 }
 #[derive(Clone, Copy)]
@@ -28,7 +28,8 @@ impl Palette {
         }
     }
     fn muted(self, value: impl Into<SharedString>) -> gpui::Div {
-        div().text_size(px(13.)).text_color(rgb(self.muted)).child(value.into())
+        let value: SharedString = value.into();
+        div().text_size(px(13.)).text_color(rgb(self.muted)).child(value)
     }
     fn panel(self) -> gpui::Div {
         div().flex().flex_col().gap_3().p_5().rounded_lg().border_1().border_color(rgb(self.border)).bg(rgb(self.panel))
@@ -53,13 +54,24 @@ pub struct Launcher {
     loader_version: Entity<InputState>,
     username: Entity<InputState>,
     loader: Loader,
+    edit_name: Entity<InputState>,
+    edit_memory: Option<u32>,
+    confirm_archive: bool,
+    scene: std::path::PathBuf,
+    microsoft: Option<String>,
+    auth_device: Option<(String, String)>,
+    auth_pending: bool,
 }
 impl Launcher {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let (tx, rx) = backend::start();
         cx.spawn(async move |weak, cx| {
             while let Ok(event) = rx.recv().await {
-                if weak.update(cx, |view, cx| { view.accept(event); cx.notify(); }).is_err() { break; }
+                if weak.update(cx, |view, cx| {
+                    view.accept(event);
+                    for _ in 0..31 { match rx.try_recv() { Ok(event) => view.accept(event), Err(_) => break } }
+                    cx.notify();
+                }).is_err() { break; }
             }
         }).detach();
         Self {
@@ -71,6 +83,11 @@ impl Launcher {
             loader_version: cx.new(|cx| InputState::new(window, cx).placeholder("Automática para Fabric / Quilt")),
             username: cx.new(|cx| InputState::new(window, cx).placeholder("Nuevo nombre local")),
             loader: Loader::Vanilla,
+            microsoft: None, auth_device: None, auth_pending: false,
+            edit_name: cx.new(|cx| InputState::new(window, cx).placeholder("Dejar vacío para conservar el nombre")),
+            edit_memory: None, confirm_archive: false,
+            scene: std::env::current_exe().ok().and_then(|p| p.parent().map(|p| p.join("art/forest.webp")))
+                .filter(|p| p.is_file()).unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../static/scenes/cinematic/forest.webp")),
         }
     }
     fn accept(&mut self, event: Event) {
@@ -80,14 +97,16 @@ impl Launcher {
                 self.set_instances(instances); self.status = "Todo listo".into();
             },
             Event::Instances(instances) => self.set_instances(instances),
-            Event::Preferences(prefs) => { self.prefs = prefs; self.status = "Preferencias guardadas".into(); self.error = false; },
+            Event::Preferences(prefs) => { self.busy = false; self.prefs = prefs; self.status = "Preferencias guardadas".into(); self.error = false; },
             Event::Notice(s) => self.status = s,
-            Event::Error(s) => { self.busy = false; self.running = None; self.progress = None; self.error = true; self.status = s; },
+            Event::AuthDevice { code, url } => { self.auth_device = Some((code, url)); self.status = "Esperando autorización en Microsoft".into(); },
+            Event::AuthAccount(name) => { self.microsoft = name; self.auth_device = None; self.auth_pending = false; },
+            Event::Error(s) => { self.auth_pending = false; self.auth_device = None; self.busy = false; self.running = None; self.progress = None; self.error = true; self.status = s; },
             Event::Busy(s) => { self.busy = true; self.status = s; self.progress = None; self.error = false; },
             Event::Progress { label, current, total } => { self.status = label; self.progress = Some((current, total)); },
             Event::Running(s) => { self.running = Some(s.clone()); self.busy = true; self.status = format!("{s} en ejecución"); self.progress = None; },
             Event::Log(s) => { if self.logs.len() >= 120 { self.logs.pop_front(); } self.logs.push_back(s); },
-            Event::Idle(s) => { self.running = None; self.busy = false; self.status = s; self.progress = None; self.error = false; },
+            Event::Idle(s) => { self.auth_pending = false; self.auth_device = None; self.running = None; self.busy = false; self.status = s; self.progress = None; self.error = false; },
         }
     }
     fn set_instances(&mut self, instances: Vec<Instance>) {
@@ -102,7 +121,7 @@ impl Launcher {
         }
         if starts_busy { self.busy = true; self.error = false; self.status = "Preparando…".into(); }
     }
-    fn save(&mut self, prefs: Preferences) { if self.ready && !self.busy { self.send(Command::SavePreferences(prefs), false); } }
+    fn save(&mut self, prefs: Preferences) { if self.ready && !self.busy { self.send(Command::SavePreferences(prefs), true); } }
     fn choose(&mut self, page: Page) { self.page = page; }
     fn launch_selected(&mut self) {
         if self.busy || !self.ready { return; }
@@ -116,8 +135,10 @@ impl Launcher {
         let p = Palette::new(&self.prefs);
         let bg = if active && enabled { p.accent } else { p.elevated };
         let fg = if active && enabled { 0x071221 } else if enabled { p.text } else { p.muted };
-        let element = div().id(id.into()).flex().items_center().justify_center().px_4().py_2().rounded_md()
-            .bg(rgb(bg)).text_color(rgb(fg)).text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child(label.into());
+        let id: SharedString = id.into();
+        let label: SharedString = label.into();
+        let element = div().id(id).flex().items_center().justify_center().px_4().py_2().rounded_md()
+            .bg(rgb(bg)).text_color(rgb(fg)).text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child(label);
         if enabled {
             element.cursor_pointer().hover(move |s| s.bg(rgb(if active { bg } else { p.border })))
                 .on_click(cx.listener(move |this, _, _, cx| { action(this, cx); cx.notify(); })).into_any_element()
@@ -133,6 +154,7 @@ impl Launcher {
             .child(div().font_weight(if selected { FontWeight::SEMIBOLD } else { FontWeight::NORMAL }).child(page.label()))
             .on_click(cx.listener(move |this, _, _, cx| { this.choose(page); cx.notify(); })).into_any_element()
     }
+    fn account_name(&self) -> &str { self.microsoft.as_deref().unwrap_or(&self.prefs.username) }
     fn selected_instance(&self) -> Option<&Instance> {
         self.selected.as_ref().and_then(|name| self.instances.iter().find(|i| &i.name == name))
     }
@@ -145,7 +167,7 @@ impl Launcher {
         let instance_title = selected.map_or("Tu próxima aventura", |i| i.name.as_str());
         let sub = selected.map_or("Crea una instancia para empezar.", |i| if i.is_supported() { "Tu Minecraft, listo cuando tú quieras." } else { "Esta instancia aún no es compatible con la vista previa." });
         let launchable = selected.is_some_and(Instance::is_supported) && !self.busy && self.ready;
-        let hero = p.panel().gap_4().p_8().min_h(px(280.)).justify_center()
+        let hero = div().flex().flex_col().flex_1().gap_4().p_6().min_h(px(280.)).justify_center()
             .child(div().text_color(rgb(p.accent)).text_size(px(12.)).font_weight(FontWeight::BOLD).child("TFL CLIENT"))
             .child(div().text_size(px(38.)).font_weight(FontWeight::BOLD).child(instance_title.to_owned()))
             .child(p.muted(sub.to_owned()))
@@ -153,12 +175,14 @@ impl Launcher {
                 .child(self.button(cx, "home-play", if self.busy { "Preparando…" } else { "Jugar" }, true, launchable, |s,_| s.launch_selected()))
                 .child(self.button(cx, "home-create", "Crear instancia", false, self.ready && !self.busy, |s,_| s.choose(Page::Create))));
         div().flex().flex_col().gap_5()
-            .child(Self::header(p, "Bienvenido", &format!("Hola, {}.", self.prefs.username)))
-            .child(hero)
+            .child(Self::header(p, "Bienvenido", &format!("Hola, {}.", self.account_name())))
+            .child(div().flex().rounded_lg().overflow_hidden().border_1().border_color(rgb(p.border)).bg(rgb(p.panel))
+                .child(hero)
+                .child(gpui::img(self.scene.clone()).w(px(300.)).h(px(280.)).object_fit(gpui::ObjectFit::Cover)))
             .child(div().flex().gap_3()
                 .child(p.panel().flex_1().child(p.muted("Instancias")).child(div().text_size(px(25.)).font_weight(FontWeight::BOLD).child(self.instances.len().to_string())))
                 .child(p.panel().flex_1().child(p.muted("Memoria asignada")).child(div().text_size(px(25.)).font_weight(FontWeight::BOLD).child(format!("{} MB", self.prefs.memory_mb))))
-                .child(p.panel().flex_1().child(p.muted("Cuenta activa")).child(div().text_size(px(25.)).font_weight(FontWeight::BOLD).child(self.prefs.username.clone()))))
+                .child(p.panel().flex_1().child(p.muted("Cuenta activa")).child(div().text_size(px(25.)).font_weight(FontWeight::BOLD).child(self.account_name().to_owned()))))
             .child(self.button(cx, "home-lib", "Abrir biblioteca", false, true, |s,_| s.choose(Page::Library))).into_any_element()
     }
     fn library(&self, cx: &Context<Self>, p: Palette) -> AnyElement {
@@ -187,6 +211,11 @@ impl Launcher {
                 .child(p.muted(format!("{} · {}", instance.mc_version, instance.loader.label())))
                 .child(p.muted(format!("Tiempo jugado: {} min", instance.play_time_secs / 60)))
                 .child(self.button(cx, "lib-play", "Jugar", true, instance.is_supported() && !self.busy && self.ready, |s,_| s.launch_selected()))
+                .child(self.button(cx, "lib-manage", "Gestionar", false, !self.busy && self.ready && instance.is_supported(), |s,_| {
+                    s.edit_memory = s.selected_instance().and_then(|i| i.max_memory);
+                    s.confirm_archive = false;
+                    s.choose(Page::Manage);
+                }))
                 .child(self.button(cx, "lib-open", "Abrir carpeta", false, !self.busy && self.ready, move |s,_| s.send(Command::OpenFolder(Some(name.clone())), false)));
         } else { detail = detail.child(p.muted("Selecciona una instancia")); }
         div().flex().flex_col().gap_4()
@@ -226,6 +255,48 @@ impl Launcher {
             .child(Self::header(p, "Crear instancia", "Elige una versión y personaliza la instalación."))
             .child(form).into_any_element()
     }
+    fn manage(&self, cx: &Context<Self>, p: Palette) -> AnyElement {
+        let Some(instance) = self.selected_instance() else {
+            return div().child("Selecciona primero una instancia.").into_any_element();
+        };
+        let mut ram = div().flex().gap_2().flex_wrap();
+        for memory in [None, Some(1024), Some(2048), Some(4096), Some(6144), Some(8192)] {
+            let label = memory.map_or("Global".into(), |v| format!("{} GB", v / 1024));
+            ram = ram.child(self.button(cx, format!("instance-ram-{label}"), label, self.edit_memory == memory,
+                !self.busy, move |s,_| s.edit_memory = memory));
+        }
+        let mut archive = p.panel().child(div().font_weight(FontWeight::BOLD).child("Archivar instancia"))
+            .child(p.muted("Mueve la instancia completa a la carpeta archived. No borra mundos, mods ni archivos."));
+        if self.confirm_archive {
+            archive = archive.child(p.muted("¿Archivar esta instancia? Podrás recuperar sus archivos manualmente."))
+                .child(self.button(cx, "archive-confirm", "Confirmar archivo", true, !self.busy, |s,_| {
+                    if let Some(name) = s.selected.clone() { s.send(Command::ArchiveInstance(name), true); s.page = Page::Library; s.confirm_archive = false; }
+                })).child(self.button(cx, "archive-cancel", "Cancelar", false, true, |s,_| s.confirm_archive = false));
+        } else {
+            archive = archive.child(self.button(cx, "archive", "Archivar", false, !self.busy, |s,_| s.confirm_archive = true));
+        }
+        div().flex().flex_col().gap_4().child(Self::header(p, &instance.name, "Gestionar instancia"))
+            .child(p.panel().child(div().font_weight(FontWeight::BOLD).child("Cambiar nombre")).child(Input::new(&self.edit_name))
+                .child(div().font_weight(FontWeight::BOLD).child("Memoria dedicada")).child(ram)
+                .child(self.button(cx, "save-management", "Guardar cambios", true, !self.busy, |s,cx| {
+                    if let Some(name) = s.selected.clone() {
+                        let entered = s.edit_name.read(cx).value().to_string();
+                        let new_name = if entered.trim().is_empty() { name.clone() } else { entered.trim().into() };
+                        s.send(Command::UpdateInstance { name, new_name, memory: s.edit_memory }, true);
+                        s.page = Page::Library;
+                    }
+                }))).child(archive)
+            .child(self.button(cx, "management-back", "Volver a biblioteca", false, true, |s,_| s.page = Page::Library))
+            .into_any_element()
+    }
+    pub fn can_close(&mut self, cx: &mut Context<Self>) -> bool {
+        if !self.busy { return true; }
+        if self.auth_pending { self.page = Page::Settings; self.status = "Cancela o termina la autorización de Microsoft antes de cerrar.".into(); cx.notify(); return false; }
+        self.page = Page::Activity;
+        self.status = "Espera a que termine la operación o detén Minecraft antes de cerrar.".into();
+        cx.notify();
+        false
+    }
     fn settings(&self, cx: &Context<Self>, p: Palette) -> AnyElement {
         let enabled = self.ready && !self.busy;
         let mut themes = div().flex().gap_2();
@@ -246,16 +317,36 @@ impl Launcher {
                 let mut v = s.prefs.clone(); v.memory_mb = mb; s.save(v);
             }));
         }
+        let mut account = p.panel().child(div().font_weight(FontWeight::BOLD).child(format!("Cuenta activa · {}", self.account_name())))
+            .child(p.muted("El inicio Microsoft se realiza exclusivamente en el navegador oficial; los tokens se conservan solo en memoria durante esta prueba."));
+        if let Some((code, url)) = &self.auth_device {
+            let code = code.clone();
+            let url = url.clone();
+            account = account.child(p.muted("Introduce este código en la página de Microsoft. No lo compartas con nadie."))
+                .child(div().text_size(px(27.)).font_weight(FontWeight::BOLD).child(code.clone()))
+                .child(div().flex().gap_2()
+                    .child(self.button(cx, "copy-code", "Copiar código", false, true, move |_,cx| cx.write_to_clipboard(gpui::ClipboardItem::new_string(code.clone()))))
+                    .child(self.button(cx, "open-microsoft", "Abrir Microsoft", true, true, move |_,cx| cx.open_url(&url))));
+        }
+        if self.auth_pending {
+            account = account.child(self.button(cx, "cancel-auth", "Cancelar inicio de sesión", false, true, |s,_| s.send(Command::CancelLogin, false)));
+        } else if self.microsoft.is_some() {
+            account = account.child(self.button(cx, "logout-ms", "Cerrar sesión Microsoft", false, enabled, |s,_| s.send(Command::LogoutMicrosoft, true)));
+        } else {
+            account = account.child(self.button(cx, "login-ms", "Iniciar sesión con Microsoft", true, enabled, |s,_| {
+                s.auth_pending = true; s.send(Command::LoginMicrosoft, true);
+            }))
+            .child(p.muted(format!("Cuenta local: {}", self.prefs.username)))
+            .child(Input::new(&self.username))
+            .child(self.button(cx, "save-account", "Guardar nombre local", false, enabled, |s,cx| {
+                let mut v = s.prefs.clone(); v.username = s.username.read(cx).value().to_string(); s.save(v);
+            }));
+        }
         div().flex().flex_col().gap_4()
             .child(Self::header(p, "Ajustes", "Personaliza TFL Client y administra tu perfil de prueba."))
             .child(p.panel().child(div().font_weight(FontWeight::BOLD).child("Apariencia")).child(themes).child(p.muted("Color de acento")).child(accents))
             .child(p.panel().child(div().font_weight(FontWeight::BOLD).child("Minecraft")).child(p.muted("Memoria máxima global. Elige un valor acorde a tu equipo.")).child(memory))
-            .child(p.panel().child(div().font_weight(FontWeight::BOLD).child(format!("Cuenta local · {}", self.prefs.username)))
-                .child(p.muted("Cuenta offline para pruebas. Microsoft y multiplayer premium aún no están migrados."))
-                .child(Input::new(&self.username))
-                .child(self.button(cx, "save-account", "Guardar nombre", false, enabled, |s,cx| {
-                    let mut v = s.prefs.clone(); v.username = s.username.read(cx).value().to_string(); s.save(v);
-                })))
+            .child(account)
             .child(p.panel().child(div().font_weight(FontWeight::BOLD).child("Datos de la vista previa"))
                 .child(p.muted(self.path.clone()))
                 .child(self.button(cx, "open-profile", "Abrir carpeta de datos", false, enabled, |s,_| s.send(Command::OpenFolder(None), false))))
@@ -282,10 +373,10 @@ impl gpui::Render for Launcher {
                 .child(div().flex().flex_col().child(div().font_weight(FontWeight::BOLD).child("TFL Client")).child(p.muted("GPUI Preview"))));
         for page in [Page::Home, Page::Library, Page::Create, Page::Activity, Page::Settings] { sidebar = sidebar.child(self.nav(cx, page, p)); }
         sidebar = sidebar.child(div().flex_1()).child(div().p_3().flex().flex_col().gap_1()
-            .child(div().font_weight(FontWeight::SEMIBOLD).child(self.prefs.username.clone())).child(p.muted("Cuenta local · Perfil aislado")));
+            .child(div().font_weight(FontWeight::SEMIBOLD).child(self.account_name().to_owned())).child(p.muted(if self.microsoft.is_some() { "Microsoft · Sesión temporal" } else { "Cuenta local · Perfil aislado" })));
         let page = match self.page {
             Page::Home => self.home(cx, p), Page::Library => self.library(cx, p), Page::Create => self.create(cx, p),
-            Page::Settings => self.settings(cx, p), Page::Activity => self.activity(cx, p),
+            Page::Manage => self.manage(cx, p), Page::Settings => self.settings(cx, p), Page::Activity => self.activity(cx, p),
         };
         let mut footer = div().flex().flex_col().gap_2().px_5().py_3().border_t_1().border_color(rgb(p.border)).bg(rgb(p.side))
             .child(div().flex().gap_2().items_center()

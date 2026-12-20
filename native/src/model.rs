@@ -69,6 +69,7 @@ impl Store {
         let store = Self { root };
         for path in [&store.root, &store.instances(), &store.shared()] {
             fs::create_dir_all(path).map_err(err)?;
+            require_plain_dir(path)?;
         }
         Ok(store)
     }
@@ -96,21 +97,18 @@ impl Store {
     pub fn path(&self, name: &str) -> Result<PathBuf, String> {
         validate_name(name)?;
         let path = self.instances().join(name);
-        if let Ok(meta) = fs::symlink_metadata(&path) {
-            if meta.file_type().is_symlink() || !meta.is_dir() { return Err("Carpeta de instancia insegura".into()); }
-            #[cfg(windows)] {
-                use std::os::windows::fs::MetadataExt;
-                if meta.file_attributes() & 0x400 != 0 { return Err("No se permiten enlaces de instancia".into()); }
-            }
-        }
+        if path.exists() || fs::symlink_metadata(&path).is_ok() { require_plain_dir(&path)?; }
         Ok(path)
     }
     pub fn get(&self, name: &str) -> Result<Instance, String> {
         let manifest = self.path(name)?.join("instance.tfl.json");
         let meta = fs::symlink_metadata(&manifest).map_err(err)?;
         if !meta.is_file() || meta.file_type().is_symlink() { return Err("Manifiesto inseguro".into()); }
-        let value: Instance = serde_json::from_slice(&fs::read(manifest).map_err(err)?).map_err(err)?;
+        let mut value: Instance = serde_json::from_slice(&fs::read(manifest).map_err(err)?).map_err(err)?;
         if value.name != name { return Err("El manifiesto no coincide con la carpeta".into()); }
+        if self.path(name)?.join("selection.lock.json").exists() && !value.extra.get("selection").is_some_and(|v| !v.is_null()) {
+            value.extra.insert("selection".into(), serde_json::json!({"unmigrated": true}));
+        }
         Ok(value)
     }
     pub fn list(&self) -> Result<Vec<Instance>, String> {
@@ -140,6 +138,46 @@ impl Store {
         if let Err(e) = self.save_instance(&value) { let _ = fs::remove_dir(path); return Err(e); }
         Ok(value)
     }
+    pub fn update_instance(&self, name: &str, new_name: String, memory: Option<u32>) -> Result<Instance, String> {
+        validate_name(&new_name)?;
+        if memory.is_some_and(|v| !(1024..=8192).contains(&v)) { return Err("RAM fuera de rango".into()); }
+        let mut value = self.get(name)?;
+        if !value.is_supported() { return Err("Esta instancia no está migrada".into()); }
+        let old = self.path(name)?;
+        let new = self.path(&new_name)?;
+        if name != new_name {
+            if new.exists() { return Err("Ya existe una instancia con ese nombre".into()); }
+            fs::rename(&old, &new).map_err(err)?;
+        }
+        value.name = new_name;
+        value.min_memory = None;
+        value.max_memory = memory;
+        if let Err(e) = self.save_instance(&value) {
+            if old != new { let _ = fs::rename(new, old); }
+            return Err(e);
+        }
+        Ok(value)
+    }
+    // Reversible archival rather than a recursive destructive delete.
+    pub fn archive_instance(&self, name: &str) -> Result<PathBuf, String> {
+        let value = self.get(name)?;
+        if !value.is_supported() { return Err("Esta instancia no está migrada".into()); }
+        let archived = self.root.join("archived");
+        fs::create_dir_all(&archived).map_err(err)?;
+        require_plain_dir(&archived)?;
+        let dest = archived.join(format!("{}-{}", value.name, Uuid::new_v4()));
+        fs::rename(self.path(name)?, &dest).map_err(err)?;
+        Ok(dest)
+    }
+}
+fn require_plain_dir(path: &Path) -> Result<(), String> {
+    let meta = fs::symlink_metadata(path).map_err(err)?;
+    if !meta.is_dir() || meta.file_type().is_symlink() { return Err("Carpeta insegura".into()); }
+    #[cfg(windows)] {
+        use std::os::windows::fs::MetadataExt;
+        if meta.file_attributes() & 0x400 != 0 { return Err("No se permiten enlaces de directorio".into()); }
+    }
+    Ok(())
 }
 pub fn validate_name(name: &str) -> Result<(), String> {
     let upper = name.split('.').next().unwrap_or_default().to_ascii_uppercase();
@@ -196,6 +234,18 @@ mod tests {
         prefs.memory_mb = 4096;
         store.save_prefs(&prefs).unwrap();
         assert_eq!(store.prefs().unwrap().memory_mb, 4096);
+    }
+    #[test] fn update_and_archive_preserve_the_world() {
+        let temp = tempfile::tempdir().unwrap();
+        let store = Store::new(temp.path().join("profile")).unwrap();
+        store.create("Origin".into(), "1.21.1".into(), Loader::Vanilla, None, "1.21.1".into()).unwrap();
+        fs::write(store.path("Origin").unwrap().join("world.marker"), "keep").unwrap();
+        store.update_instance("Origin", "Renamed".into(), Some(4096)).unwrap();
+        assert!(store.get("Origin").is_err());
+        assert_eq!(store.get("Renamed").unwrap().max_memory, Some(4096));
+        let archived = store.archive_instance("Renamed").unwrap();
+        assert_eq!(fs::read_to_string(archived.join("world.marker")).unwrap(), "keep");
+        assert!(store.list().unwrap().is_empty());
     }
     #[test] fn reject_unsafe_paths_and_names() {
         for name in ["..", ".", "CON", "NUL.txt", "abc.", " abc", "a/b", "a\\b", "X:"] { assert!(validate_name(name).is_err(), "{name}"); }

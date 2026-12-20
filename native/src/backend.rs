@@ -9,11 +9,15 @@ pub enum Command {
     Refresh,
     Create { name: String, version: String, loader: Loader, loader_version: String },
     SavePreferences(Preferences),
+    UpdateInstance { name: String, new_name: String, memory: Option<u32> },
+    ArchiveInstance(String),
     Launch(String),
     Stop,
+    LoginMicrosoft,
+    CancelLogin,
+    LogoutMicrosoft,
     OpenFolder(Option<String>),
 }
-#[derive(Debug)]
 pub enum Event {
     Ready { instances: Vec<Instance>, prefs: Preferences, path: String },
     Instances(Vec<Instance>),
@@ -25,6 +29,8 @@ pub enum Event {
     Running(String),
     Log(String),
     Idle(String),
+    AuthDevice { code: String, url: String },
+    AuthAccount(Option<String>),
 }
 type Result<T> = std::result::Result<T, String>;
 fn err(e: impl std::fmt::Display) -> String { e.to_string() }
@@ -52,6 +58,7 @@ async fn run(rx: &Receiver<Command>, tx: &Sender<Event>) -> Result<()> {
     fs2::FileExt::try_lock_exclusive(&lock).map_err(|_| "Ya hay una vista previa utilizando este perfil".to_string())?;
     let mut prefs = store.prefs()?;
     let launcher = Launchwerk::new(store.shared());
+    let mut session: Option<crate::auth::Session> = None;
     let _ = tx.send(Event::Ready { instances: store.list()?, prefs: prefs.clone(), path: store.root.display().to_string() }).await;
     while let Ok(cmd) = rx.recv().await {
         let result = match cmd {
@@ -73,12 +80,50 @@ async fn run(rx: &Receiver<Command>, tx: &Sender<Event>) -> Result<()> {
                     Err(e) => Err(e),
                 }
             },
+            Command::UpdateInstance { name, new_name, memory } => {
+                match store.update_instance(&name, new_name, memory) {
+                    Ok(instance) => {
+                        let _ = tx.send(Event::Idle(format!("Instancia guardada: {}", instance.name))).await;
+                        refresh(&store, tx).await
+                    },
+                    Err(e) => Err(e),
+                }
+            },
+            Command::ArchiveInstance(name) => {
+                match store.archive_instance(&name) {
+                    Ok(path) => {
+                        let _ = tx.send(Event::Idle(format!("Instancia archivada en {}", path.display()))).await;
+                        refresh(&store, tx).await
+                    },
+                    Err(e) => Err(e),
+                }
+            },
             Command::OpenFolder(name) => match name {
                 Some(name) => store.path(&name).and_then(|p| open_folder(p)),
                 None => open_folder(store.root.clone()),
             },
+            Command::LoginMicrosoft => {
+                let _ = tx.send(Event::Busy("Conectando con Microsoft".into())).await;
+                match crate::auth::login(rx, tx).await {
+                    Ok(account) => {
+                        let username = account.0.username.clone();
+                        session = Some(account);
+                        let _ = tx.send(Event::AuthAccount(Some(username))).await;
+                        let _ = tx.send(Event::Idle("Sesión Microsoft activa (solo en memoria)".into())).await;
+                        Ok(())
+                    },
+                    Err(e) => Err(e),
+                }
+            },
+            Command::LogoutMicrosoft => {
+                session = None;
+                let _ = tx.send(Event::AuthAccount(None)).await;
+                let _ = tx.send(Event::Idle("Cuenta local activa".into())).await;
+                Ok(())
+            },
+            Command::CancelLogin => Ok(()),
             Command::Launch(name) => {
-                let result = launch(&store, &launcher, &prefs, &name, rx, tx).await;
+                let result = launch(&store, &launcher, &prefs, &mut session, &name, rx, tx).await;
                 if result.is_ok() { let _ = refresh(&store, tx).await; }
                 result
             },
@@ -204,7 +249,7 @@ async fn ensure_game(store: &Store, data: &Instance, java: &PathBuf, tx: &Sender
     }
     Ok(())
 }
-async fn launch(store: &Store, launcher: &Launchwerk, prefs: &Preferences, name: &str, rx: &Receiver<Command>, tx: &Sender<Event>) -> Result<()> {
+async fn launch(store: &Store, launcher: &Launchwerk, prefs: &Preferences, session: &mut Option<crate::auth::Session>, name: &str, rx: &Receiver<Command>, tx: &Sender<Event>) -> Result<()> {
     let mut instance = store.get(name)?;
     if !instance.is_supported() { return Err("Esta instancia requiere funciones que aún no están migradas".into()); }
     model::validate_version(&instance.mc_version)?;
@@ -219,8 +264,15 @@ async fn launch(store: &Store, launcher: &Launchwerk, prefs: &Preferences, name:
     let max = instance.max_memory.unwrap_or(prefs.memory_mb);
     let min = instance.min_memory.unwrap_or(1024).min(max);
     if max == 0 || max > 32768 || min == 0 { return Err("Memoria de la instancia inválida".into()); }
-    let config = LaunchConfig::builder().java_path(java).username(prefs.username.clone())
-        .ram(format!("{min}M"), format!("{max}M")).cracked(true).build();
+    let builder = LaunchConfig::builder().java_path(java).ram(format!("{min}M"), format!("{max}M"));
+    let config = if let Some(account) = session.as_mut() {
+        let _ = tx.send(Event::Busy("Verificando sesión Microsoft".into())).await;
+        crate::auth::refresh(account).await?;
+        builder.username(account.0.username.clone()).auth_uuid(account.0.uuid.clone())
+            .access_token(account.0.access_token.clone()).user_type("msa").cracked(false).build()
+    } else {
+        builder.username(prefs.username.clone()).cracked(true).build()
+    };
     let dir = store.path(name)?;
     let handle = launcher.prepare(manifest, config, dir);
     let id = handle.id();

@@ -8,8 +8,9 @@ No se modifica main, el updater firmado ni los recursos de la versión publicada
 
 - Ejecutable propio en `native/`, con GPUI 0.2.2 y GPUI Component 0.4.2 para campos de entrada;
   sin activar su WebView opcional. Workspace independiente.
-- Ventana nativa, navegación, inicio, biblioteca, creación de instancias, ajustes, cuenta local,
-  actividad y consola reciente, temas claro/oscuro/OLED y acentos.
+- Ventana nativa, navegación, inicio, biblioteca, creación de instancias, ajustes, cuenta local y Microsoft (sesión temporal),
+  actividad y consola reciente, temas claro/oscuro/OLED y acentos. La home utiliza
+  una escena existente del repositorio, renderizada de manera nativa.
 - Reutilización de `aqua` para Java, Minecraft y loaders y `launchwerk`/`zellkern` para procesos.
   El backend corre en Tokio fuera del hilo de render; el UI recibe eventos acotados y progreso real.
 - Perfil aislado, persistencia de ajustes y manifiestos compatibles con el formato RC8, bloqueo
@@ -42,9 +43,9 @@ No copiar/mover los datos de producción al perfil experimental.
 | Área | Estado de implementación | Cierre requerido |
 |---|---|---|
 | Ventana y UI nativa | Implementada, pendiente build y revisión visual | Win x64, layout y DPI 100/150/200% |
-| Instancias | Crear/listar/abrir carpeta, guardar compatible | Editar, duplicar, borrar con confirmación, importación, iconos |
+| Instancias | Crear/listar/editar nombre y memoria/abrir carpeta/archivar de forma reversible, guardar compatible | Duplicar, recuperar archivo por UI, importación, iconos |
 | Launchwerk/Aqua | Adaptador directo y gestión de proceso | Verificar ejecución real, errores, cancelación, Java, todos los loaders |
-| Cuenta | Local | Microsoft con almacén seguro y flujos sin WebView, sesiones, cambio de cuentas |
+| Cuenta | Local y Microsoft mediante código de dispositivo en navegador, sesión temporal | Verificar Microsoft real, aislamiento de almacén seguro, sesiones persistentes y cambio de cuentas |
 | Descargas | Progreso real, errores | Reintento, recuperación al reiniciar, cola, cancelación |
 | TFL Selection | No migrado | Catálogo firmado, integridad, reparación, identidad, instalación |
 | Mods/contenido | No migrado | Modrinth/CurseForge, dependencia, rollback, export/import, shaders |
