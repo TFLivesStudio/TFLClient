@@ -437,8 +437,8 @@ impl Launcher {
         let default_prefs = Preferences::default();
         let min_ram_slider = cx.new(|_| {
             SliderState::new()
-                .min(512.)
                 .max(16384.)
+                .min(512.)
                 .step(256.)
                 .default_value(default_prefs.min_memory_mb as f32)
         });
@@ -452,8 +452,8 @@ impl Launcher {
         .detach();
         let max_ram_slider = cx.new(|_| {
             SliderState::new()
-                .min(512.)
                 .max(16384.)
+                .min(512.)
                 .step(256.)
                 .default_value(default_prefs.memory_mb as f32)
         });
@@ -467,8 +467,8 @@ impl Launcher {
         .detach();
         let server_ram_slider = cx.new(|_| {
             SliderState::new()
-                .min(1024.)
                 .max(16384.)
+                .min(1024.)
                 .step(512.)
                 .default_value(4096.)
         });
