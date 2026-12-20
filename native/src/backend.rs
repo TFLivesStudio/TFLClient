@@ -1309,8 +1309,7 @@ async fn launch_server(
     }
     let major = aqua::infer_java_version(&instance.mc_version);
     let java = ensure_java_with_prefs(store, prefs, major, &instance.mc_version, &tx, &cancel).await?;
-    let max = instance.max_memory.unwrap_or(prefs.memory_mb);
-    let min = instance.min_memory.unwrap_or(prefs.min_memory_mb).min(max);
+    let (min, max) = instance.launch_memory(prefs);
 
     let mut cmd = tokio::process::Command::new(&java);
     cmd.arg(format!("-Xms{min}M"))
@@ -1780,11 +1779,7 @@ async fn launch(
         .join(&instance.launch_version_id)
         .join(format!("{}.json", instance.launch_version_id));
     let manifest = VersionManifest::from_file(&manifest_path).map_err(err)?;
-    let max = instance.max_memory.unwrap_or(prefs.memory_mb);
-    let min = instance.min_memory.unwrap_or(prefs.min_memory_mb).min(max);
-    if max == 0 || max > 32768 || min == 0 {
-        return Err("Memoria de la instancia inválida".into());
-    }
+    let (min, max) = instance.launch_memory(prefs);
     let mut builder = LaunchConfig::builder()
         .java_path(java)
         .ram(format!("{min}M"), format!("{max}M"));

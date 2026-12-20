@@ -1272,12 +1272,18 @@ impl Launcher {
     }
 
     fn settings_game(&self, cx: &Context<Self>, p: Palette, enabled: bool) -> AnyElement {
-        let host_gb = self
-            .hardware
-            .as_ref()
-            .filter(|h| h.ram_total_mb > 0)
-            .map(|h| (h.ram_total_mb as f32 / 1024.).round() as u32)
-            .unwrap_or(16);
+        let host_limit = match crate::model::detected_memory_mb() {
+            Some(mb) => format!(
+                "{}: {mb} MiB ({:.1} GiB)",
+                self.t("Sistema", "System"),
+                mb as f32 / 1024.
+            ),
+            None => format!(
+                "{}: {} MiB",
+                self.t("RAM no detectada · límite temporal", "RAM unavailable · temporary limit"),
+                crate::model::host_memory_mb()
+            ),
+        };
 
         let mut java_row = div().flex().flex_wrap().gap_2();
         for major in [8u8, 17, 21, 25] {
@@ -1327,11 +1333,11 @@ impl Launcher {
                             .items_center()
                             .justify_between()
                             .child(div().font_weight(FontWeight::BOLD).child(format!(
-                                "{} · {} MB",
+                                "{} · {} MiB",
                                 self.t("Memoria mínima (Xms)", "Minimum memory (Xms)"),
                                 self.prefs.min_memory_mb
                             )))
-                            .child(p.muted(format!("Sistema: {host_gb} GB"))),
+                            .child(p.muted(host_limit)),
                     )
                     .child(div().w_full().py_1().child(Slider::new(&self.min_ram_slider)))
                     .child(
@@ -1341,7 +1347,7 @@ impl Launcher {
                             .items_center()
                             .justify_between()
                             .child(div().font_weight(FontWeight::BOLD).child(format!(
-                                "{} · {} MB ({:.1} GB)",
+                                "{} · {} MiB ({:.1} GiB)",
                                 self.t("Memoria máxima (Xmx)", "Maximum memory (Xmx)"),
                                 self.prefs.memory_mb,
                                 self.prefs.memory_mb as f32 / 1024.

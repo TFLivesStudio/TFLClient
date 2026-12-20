@@ -437,44 +437,46 @@ impl Launcher {
         let default_prefs = Preferences::default();
         let min_ram_slider = cx.new(|_| {
             SliderState::new()
-                .max(16384.)
+                .max(crate::model::host_memory_mb() as f32)
                 .min(512.)
-                .step(256.)
+                .step(1.)
                 .default_value(default_prefs.min_memory_mb as f32)
         });
         cx.subscribe(&min_ram_slider, |s, _, ev: &SliderEvent, cx| {
             if let SliderEvent::Change(SliderValue::Single(v)) = ev {
-                let mb = (*v).round().clamp(512., 16384.) as u32;
+                let mb = (*v).round().clamp(512., crate::model::host_memory_mb() as f32) as u32;
                 s.prefs.min_memory_mb = mb.min(s.prefs.memory_mb);
+                s.ram_sliders_pending |= mb != s.prefs.min_memory_mb;
                 cx.notify();
             }
         })
         .detach();
         let max_ram_slider = cx.new(|_| {
             SliderState::new()
-                .max(16384.)
+                .max(crate::model::host_memory_mb() as f32)
                 .min(512.)
-                .step(256.)
+                .step(1.)
                 .default_value(default_prefs.memory_mb as f32)
         });
         cx.subscribe(&max_ram_slider, |s, _, ev: &SliderEvent, cx| {
             if let SliderEvent::Change(SliderValue::Single(v)) = ev {
-                let mb = (*v).round().clamp(512., 16384.) as u32;
+                let mb = (*v).round().clamp(512., crate::model::host_memory_mb() as f32) as u32;
                 s.prefs.memory_mb = mb.max(s.prefs.min_memory_mb);
+                s.ram_sliders_pending |= mb != s.prefs.memory_mb;
                 cx.notify();
             }
         })
         .detach();
         let server_ram_slider = cx.new(|_| {
             SliderState::new()
-                .max(16384.)
+                .max(crate::model::host_memory_mb() as f32)
                 .min(1024.)
-                .step(512.)
-                .default_value(4096.)
+                .step(1.)
+                .default_value(4096u32.min(crate::model::host_memory_mb()) as f32)
         });
         cx.subscribe(&server_ram_slider, |s, _, ev: &SliderEvent, cx| {
             if let SliderEvent::Change(SliderValue::Single(v)) = ev {
-                s.create_server_mem = (*v).round().clamp(1024., 16384.) as u32;
+                s.create_server_mem = (*v).round().clamp(1024., crate::model::host_memory_mb() as f32) as u32;
                 cx.notify();
             }
         })
@@ -593,7 +595,7 @@ impl Launcher {
             create_server_engine: ServerEngine::Paper,
             create_server_versions: Vec::new(),
             create_server_version: String::new(),
-            create_server_mem: 4096,
+            create_server_mem: 4096u32.min(crate::model::host_memory_mb()),
             create_server_eula: false,
             selection_targets: Vec::new(),
             selection_target_id: String::new(),
@@ -1415,9 +1417,9 @@ impl gpui::Render for Launcher {
         }
         if self.ram_sliders_pending {
             self.ram_sliders_pending = false;
-            let min_mb = self.prefs.min_memory_mb.clamp(512, 16384) as f32;
-            let max_mb = self.prefs.memory_mb.clamp(512, 16384) as f32;
-            let srv_mb = self.create_server_mem.clamp(1024, 16384) as f32;
+            let min_mb = self.prefs.min_memory_mb.clamp(512, crate::model::host_memory_mb()) as f32;
+            let max_mb = self.prefs.memory_mb.clamp(512, crate::model::host_memory_mb()) as f32;
+            let srv_mb = self.create_server_mem.clamp(1024, crate::model::host_memory_mb()) as f32;
             self.min_ram_slider
                 .update(cx, |s, cx| s.set_value(min_mb, window, cx));
             self.max_ram_slider

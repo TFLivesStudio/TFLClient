@@ -1136,8 +1136,8 @@ impl Launcher {
 
     fn management_panel(&self, cx: &Context<Self>, p: Palette, instance: &Instance) -> AnyElement {
         let mut ram = div().flex().gap_2().flex_wrap();
-        for memory in [None, Some(1024), Some(2048), Some(4096), Some(6144), Some(8192)] {
-            let label = memory.map_or("Global".into(), |v| format!("{} GB", v / 1024));
+        for memory in crate::model::memory_presets() {
+            let label = memory.map_or("Global".into(), |v| if v % 1024 == 0 { format!("{} GiB", v / 1024) } else { format!("{v} MiB") });
             ram = ram.child(self.button(
                 cx,
                 format!("instance-ram-{label}"),

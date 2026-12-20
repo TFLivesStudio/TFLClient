@@ -3,8 +3,53 @@ use serde::{Deserialize, Serialize};
 use std::{
     fs, io,
     path::{Path, PathBuf},
+    sync::LazyLock,
 };
+use sysinfo::{MemoryRefreshKind, RefreshKind, System};
 use uuid::Uuid;
+
+// Query RAM once, independently of the optional Home inventory. Free memory
+// changes continuously, so use the physical total reported by the OS.
+static PHYSICAL_MEMORY_MB: LazyLock<Option<u32>> = LazyLock::new(|| {
+    let system = System::new_with_specifics(
+        RefreshKind::new().with_memory(MemoryRefreshKind::new().with_ram()),
+    );
+    detected_limit(system.total_memory())
+});
+
+fn detected_limit(bytes: u64) -> Option<u32> {
+    let mb = (bytes / 1_048_576).min(u32::MAX as u64) as u32;
+    (mb != 0).then_some(mb)
+}
+
+pub fn detected_memory_mb() -> Option<u32> {
+    *PHYSICAL_MEMORY_MB
+}
+
+pub fn host_memory_mb() -> u32 {
+    // Server creation requires at least 1 GiB. If detection fails, retain
+    // only the launcher's default heap as a conservative temporary limit.
+    detected_memory_mb().unwrap_or(2048).max(1024)
+}
+
+pub fn memory_presets() -> Vec<Option<u32>> {
+    let ceiling = host_memory_mb();
+    std::iter::once(None)
+        .chain(
+            [1, 2, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128]
+                .into_iter()
+                .map(|gb| gb * 1024)
+                .take_while(|&mb| mb < ceiling)
+                .map(Some),
+        )
+        .chain(std::iter::once(Some(ceiling)))
+        .collect()
+}
+
+fn bounded_heap(min: u32, max: u32, ceiling: u32) -> (u32, u32) {
+    let max = max.clamp(512, ceiling);
+    (min.clamp(512, max), max)
+}
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, Default, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -66,6 +111,16 @@ pub struct Instance {
 }
 
 impl Instance {
+    /// Imported instance overrides can come from a larger machine. Apply a
+    /// local limit at launch without rewriting the original manifest.
+    pub fn launch_memory(&self, prefs: &Preferences) -> (u32, u32) {
+        bounded_heap(
+            self.min_memory.unwrap_or(prefs.min_memory_mb),
+            self.max_memory.unwrap_or(prefs.memory_mb),
+            host_memory_mb(),
+        )
+    }
+
     pub fn is_server(&self) -> bool {
         self.extra.get("server_type").is_some_and(|v| !v.is_null())
     }
@@ -155,7 +210,7 @@ impl Default for Preferences {
             theme: Theme::Dark,
             accent: 0x3b82f6,
             min_memory_mb: 1024,
-            memory_mb: 2048,
+            memory_mb: 2048.min(host_memory_mb()),
             jvm_args: String::new(),
             env_vars: String::new(),
             jre8_path: String::new(),
@@ -255,7 +310,8 @@ impl Store {
         match fs::read(path) {
             Ok(bytes) => {
                 let mut p: Preferences = serde_json::from_slice(&bytes).map_err(err)?;
-                p.memory_mb = p.memory_mb.clamp(1024, 16384);
+                (p.min_memory_mb, p.memory_mb) =
+                    bounded_heap(p.min_memory_mb, p.memory_mb, host_memory_mb());
                 if validate_username(&p.username).is_err() {
                     p.username = "Player".into();
                 }
@@ -268,7 +324,6 @@ impl Store {
                 }
                 p.favorite_servers
                     .retain(|s| !s.name.trim().is_empty() && validate_server_address(&s.address).is_ok());
-                p.min_memory_mb = p.min_memory_mb.clamp(512, p.memory_mb);
                 if p.background_id.is_empty() {
                     p.background_id = if p.dusk {
                         "static:dusk".into()
@@ -288,7 +343,7 @@ impl Store {
     }
     pub fn save_prefs(&self, prefs: &Preferences) -> Result<(), String> {
         validate_username(&prefs.username)?;
-        if !(512..=32768).contains(&prefs.memory_mb)
+        if !(512..=host_memory_mb()).contains(&prefs.memory_mb)
             || !(512..=prefs.memory_mb).contains(&prefs.min_memory_mb)
         {
             return Err("RAM fuera de rango".into());
@@ -354,6 +409,9 @@ impl Store {
     ) -> Result<Instance, String> {
         validate_name(&name)?;
         validate_version(&mc_version)?;
+        if !(1024..=host_memory_mb()).contains(&memory_mb) {
+            return Err("RAM fuera de rango".into());
+        }
         let dir = self.path(&name)?;
         fs::create_dir_all(&dir).map_err(err)?;
         let mut extra = serde_json::Map::new();
@@ -423,7 +481,7 @@ impl Store {
         memory: Option<u32>,
     ) -> Result<Instance, String> {
         validate_name(&new_name)?;
-        if memory.is_some_and(|v| !(1024..=16384).contains(&v)) {
+        if memory.is_some_and(|v| !(1024..=host_memory_mb()).contains(&v)) {
             return Err("RAM fuera de rango".into());
         }
         let mut value = self.get(name)?;
@@ -707,6 +765,43 @@ mod tests {
     use super::*;
 
     #[test]
+    fn physical_heap_limits_use_the_actual_device_size() {
+        assert_eq!(detected_limit(0), None);
+        assert_eq!(detected_limit(32_527 * 1_048_576 + 512), Some(32_527));
+        assert_eq!(bounded_heap(1024, 65536, 65536), (1024, 65536));
+        assert_eq!(bounded_heap(8192, 16384, 7631), (7631, 7631));
+        assert_eq!(bounded_heap(512, 512, 32768), (512, 512));
+        assert_eq!(bounded_heap(4096, 1024, 8192), (1024, 1024));
+    }
+
+    #[test]
+    fn heap_limit_roundtrips_and_bounds_imported_instances() {
+        let temp = tempfile::tempdir().unwrap();
+        let store = Store::new(temp.path().join("profile")).unwrap();
+        let limit = host_memory_mb();
+        let mut prefs = Preferences::default();
+        prefs.memory_mb = limit;
+        store.save_prefs(&prefs).unwrap();
+        assert_eq!(store.prefs().unwrap().memory_mb, limit);
+        assert_eq!(memory_presets().last(), Some(&Some(limit)));
+        let overflow = limit.checked_add(1).unwrap();
+        prefs.memory_mb = overflow;
+        assert!(store.save_prefs(&prefs).is_err());
+        assert!(store.create_server(
+            "Test".into(), "1.21.1".into(), "paper", "server.jar".into(), overflow
+        ).is_err());
+        assert!(!store.path("Test").unwrap().exists());
+        let mut instance = store
+            .create("Test".into(), "1.21.1".into(), Loader::Vanilla, None, "1.21.1".into())
+            .unwrap();
+        assert!(store.update_instance("Test", "Test".into(), Some(overflow)).is_err());
+        instance.min_memory = Some(overflow);
+        instance.max_memory = Some(overflow);
+        assert_eq!(instance.launch_memory(&prefs), (limit, limit));
+        assert_eq!(instance.max_memory, Some(overflow));
+    }
+
+    #[test]
     fn manifest_roundtrip_and_duplicate_guard() {
         let temp = tempfile::tempdir().unwrap();
         let store = Store::new(temp.path().join("profile")).unwrap();
@@ -720,9 +815,9 @@ mod tests {
         let mut prefs = Preferences::default();
         prefs.theme = Theme::Oled;
         store.save_prefs(&prefs).unwrap();
-        prefs.memory_mb = 4096;
+        prefs.memory_mb = 4096.min(host_memory_mb());
         store.save_prefs(&prefs).unwrap();
-        assert_eq!(store.prefs().unwrap().memory_mb, 4096);
+        assert_eq!(store.prefs().unwrap().memory_mb, prefs.memory_mb);
     }
 
     #[test]
@@ -738,9 +833,10 @@ mod tests {
             fs::read_to_string(store.path(&dup.name).unwrap().join("world.marker")).unwrap(),
             "keep"
         );
-        store.update_instance("Origin", "Renamed".into(), Some(4096)).unwrap();
+        let heap = 4096.min(host_memory_mb());
+        store.update_instance("Origin", "Renamed".into(), Some(heap)).unwrap();
         assert!(store.get("Origin").is_err());
-        assert_eq!(store.get("Renamed").unwrap().max_memory, Some(4096));
+        assert_eq!(store.get("Renamed").unwrap().max_memory, Some(heap));
         let archived = store.archive_instance("Renamed").unwrap();
         assert_eq!(fs::read_to_string(archived.join("world.marker")).unwrap(), "keep");
         let list = store.list_archived().unwrap();
