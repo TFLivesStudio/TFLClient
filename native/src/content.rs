@@ -3,7 +3,7 @@ use crate::model::{Store, require_plain_dir};
 use std::{fs, io, path::{Path, PathBuf}};
 use uuid::Uuid;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
 pub enum Kind { #[default] Mods, Resources, Shaders }
 impl Kind {
     pub fn label(self) -> &'static str { match self { Self::Mods => "Mods", Self::Resources => "Resource packs", Self::Shaders => "Shaders" } }
@@ -28,14 +28,14 @@ fn dir(store: &Store, instance: &str, kind: Kind) -> Result<PathBuf> {
     require_plain_dir(&path)?;
     Ok(path)
 }
-fn valid_name(name: &str, kind: Kind) -> Result<()> {
+pub(crate) fn valid_name(name: &str, kind: Kind) -> Result<()> {
     if name.is_empty() || name.len() > 200 || name.trim() != name || name.ends_with('.') || name == "." || name == ".." ||
         name.chars().any(|c| c.is_control() || "/\\:*?\"<>|".contains(c)) || !kind.accepts(name) {
         return Err("Archivo de contenido inválido".into());
     }
     Ok(())
 }
-fn safe_file(path: &Path) -> Result<fs::Metadata> {
+pub(crate) fn safe_file(path: &Path) -> Result<fs::Metadata> {
     let meta = fs::symlink_metadata(path).map_err(err)?;
     if !meta.is_file() || meta.file_type().is_symlink() { return Err("Se necesita un archivo normal, no un enlace".into()); }
     #[cfg(windows)] {

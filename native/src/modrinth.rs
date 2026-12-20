@@ -1,5 +1,7 @@
 //! Native Modrinth API v2 explorer & safe `.mrpack` importer.
 //! Enforces HTTPS Modrinth CDN URLs, SHA-512 verification, and zip path-traversal guards.
+pub mod browser;
+
 use crate::content::Kind;
 use crate::model::{self, Loader, Store, require_plain_dir};
 use serde::{Deserialize, Serialize};
@@ -24,7 +26,6 @@ pub struct SearchHit {
     pub author: String,
     #[serde(default)]
     pub downloads: u64,
-    #[allow(dead_code)]
     #[serde(default)]
     pub icon_url: Option<String>,
 }
@@ -36,8 +37,6 @@ struct SearchResponse {
 
 #[derive(Deserialize)]
 struct ProjectVersion {
-    #[serde(default)]
-    version_number: String,
     files: Vec<VersionFile>,
 }
 
@@ -84,7 +83,9 @@ struct MrpackHashes {
 
 fn client() -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
-        .timeout(Duration::from_secs(30))
+        .redirect(reqwest::redirect::Policy::none())
+        .connect_timeout(Duration::from_secs(12))
+        .read_timeout(Duration::from_secs(30))
         .user_agent(USER_AGENT)
         .build()
         .map_err(|e| e.to_string())
@@ -146,12 +147,7 @@ fn safe_filename(name: &str) -> Result<(), String> {
     Ok(())
 }
 
-pub async fn search(
-    query: &str,
-    mc_version: &str,
-    loader: Loader,
-    kind: Kind,
-) -> Result<Vec<SearchHit>, String> {
+fn search_facets(mc_version: &str, loader: Loader, kind: Kind) -> Vec<Vec<String>> {
     let project_type = match kind {
         Kind::Mods => "mod",
         Kind::Resources => "resourcepack",
@@ -166,6 +162,16 @@ pub async fn search(
     {
         facets.push(vec![format!("categories:{id}")]);
     }
+    facets
+}
+
+pub async fn search(
+    query: &str,
+    mc_version: &str,
+    loader: Loader,
+    kind: Kind,
+) -> Result<Vec<SearchHit>, String> {
+    let facets = search_facets(mc_version, loader, kind);
     let facets_json = serde_json::to_string(&facets).map_err(|e| e.to_string())?;
     let mut endpoint = url::Url::parse(&format!("{MODRINTH_API}/search")).map_err(|e| e.to_string())?;
     endpoint
@@ -190,39 +196,43 @@ async fn download_verified(
     expected_sha512: Option<&str>,
     dest: &Path,
 ) -> Result<(), String> {
-    let parsed = allowed_modrinth_url(url)?;
-    let bytes = http
-        .get(parsed)
-        .send()
-        .await
-        .map_err(|e| e.to_string())?
-        .error_for_status()
-        .map_err(|e| e.to_string())?
-        .bytes()
-        .await
-        .map_err(|e| e.to_string())?;
-    if bytes.len() > 256 * 1024 * 1024 {
-        return Err("El archivo supera el límite de 256 MB".into());
+    use tokio::io::AsyncWriteExt;
+    let expected = expected_sha512
+        .filter(|hash| hash.len() == 128 && hash.bytes().all(|b| b.is_ascii_hexdigit()))
+        .ok_or("Falta el SHA-512 del archivo")?;
+    let mut response = http.get(allowed_modrinth_url(url)?)
+        .send().await.map_err(|e| e.to_string())?
+        .error_for_status().map_err(|e| e.to_string())?;
+    if !response.status().is_success() {
+        return Err("Redirección no permitida en la descarga".into());
     }
-    if let Some(expected) = expected_sha512 {
-        let actual = hex_lower(&Sha512::digest(&bytes));
-        if !actual.eq_ignore_ascii_case(expected.trim()) {
-            return Err("La verificación SHA-512 falló; archivo descartado".into());
+    let parent = dest.parent().ok_or("Ruta de descarga inválida")?;
+    fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    require_plain_dir(parent)?;
+    let tmp = parent.join(format!(".{}.partial", Uuid::new_v4()));
+    let mut output = tokio::fs::File::create_new(&tmp).await.map_err(|e| e.to_string())?;
+    let result: Result<(), String> = async {
+        let mut total = 0u64;
+        let mut hash = Sha512::new();
+        while let Some(chunk) = response.chunk().await.map_err(|e| e.to_string())? {
+            total += chunk.len() as u64;
+            if total > 256 * 1024 * 1024 {
+                return Err("El archivo supera el límite de 256 MB".into());
+            }
+            hash.update(&chunk);
+            output.write_all(&chunk).await.map_err(|e| e.to_string())?;
         }
-    }
-    if let Some(parent) = dest.parent() {
-        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-    }
-    let tmp = dest.with_extension(format!("{}.tmp", Uuid::new_v4()));
-    let write_res = (|| {
-        fs::write(&tmp, &bytes).map_err(|e| e.to_string())?;
-        fs::rename(&tmp, dest).map_err(|e| e.to_string())?;
-        Ok::<(), String>(())
-    })();
-    if write_res.is_err() {
-        let _ = fs::remove_file(&tmp);
-    }
-    write_res
+        if total == 0 || !hex_lower(&hash.finalize()).eq_ignore_ascii_case(expected) {
+            return Err("La verificación SHA-512 falló, archivo descartado".into());
+        }
+        output.flush().await.map_err(|e| e.to_string())?;
+        output.sync_all().await.map_err(|e| e.to_string())?;
+        drop(output);
+        // Publish without replacing a file another download may have just installed.
+        tokio::fs::hard_link(&tmp, dest).await.map_err(|e| e.to_string())
+    }.await;
+    let _ = tokio::fs::remove_file(tmp).await;
+    result
 }
 
 pub async fn install_project(
@@ -273,12 +283,16 @@ pub async fn install_project(
         .or_else(|| version.files.first())
         .ok_or("La versión no tiene archivos")?;
     safe_filename(&file.filename)?;
+    crate::content::valid_name(&file.filename, kind)?;
+    if file.filename.to_ascii_lowercase().ends_with(".disabled") {
+        return Err("Extensión de descarga no permitida".into());
+    }
     let dest = target_dir.join(&file.filename);
-    if dest.exists() {
+    if dest.exists() || target_dir.join(format!("{}.disabled", file.filename)).exists() {
         return Err(format!("{} ya está instalado", file.filename));
     }
     download_verified(&http, &file.url, file.hashes.sha512.as_deref(), &dest).await?;
-    Ok(format!("{} ({})", file.filename, version.version_number))
+    Ok(file.filename.clone())
 }
 
 #[allow(dead_code)]
@@ -411,6 +425,16 @@ pub async fn import_mrpack(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn explorer_scopes_project_type_and_only_filters_mods_by_loader() {
+        for (kind, ty) in [(Kind::Mods, "mod"), (Kind::Resources, "resourcepack"), (Kind::Shaders, "shader")] {
+            let facets = search_facets("1.21.1", Loader::Fabric, kind);
+            assert_eq!(facets[0], vec![format!("project_type:{ty}")]);
+            assert_eq!(facets[1], vec!["versions:1.21.1"]);
+            assert_eq!(facets.len(), if kind == Kind::Mods { 3 } else { 2 });
+        }
+    }
+
     #[test]
     fn guards_block_traversal_and_untrusted_hosts() {
         assert!(safe_relative("../evil.jar").is_err());
