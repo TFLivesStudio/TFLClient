@@ -1,0 +1,4 @@
+# Preserve exact signed bytes for Ed25519 test fixtures on Windows checkouts
+src-tauri/src/services/selection/testdata/*.json text eol=lf
+src-tauri/src/services/selection/testdata/*.sig text eol=lf
+src-tauri/src/services/selection/testdata/*.pub text eol=lf
