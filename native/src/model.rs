@@ -1,24 +1,46 @@
 //! Preview state and the existing RC8 instance manifest format.
 use serde::{Deserialize, Serialize};
-use std::{fs, io, path::{Path, PathBuf}};
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+};
 use uuid::Uuid;
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, Default, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Loader {
-    #[default] Vanilla,
+    #[default]
+    Vanilla,
     Fabric,
     Quilt,
     Forge,
     NeoForge,
-    #[serde(rename = "ornithe-gen2")] OrnitheGen2,
+    #[serde(rename = "ornithe-gen2")]
+    OrnitheGen2,
 }
+
 impl Loader {
     pub fn label(self) -> &'static str {
-        match self { Self::Vanilla => "Vanilla", Self::Fabric => "Fabric", Self::Quilt => "Quilt",
-            Self::Forge => "Forge", Self::NeoForge => "NeoForge", Self::OrnitheGen2 => "Ornithe Gen2" }
+        match self {
+            Self::Vanilla => "Vanilla",
+            Self::Fabric => "Fabric",
+            Self::Quilt => "Quilt",
+            Self::Forge => "Forge",
+            Self::NeoForge => "NeoForge",
+            Self::OrnitheGen2 => "Ornithe Gen2",
+        }
+    }
+    pub fn modrinth_id(self) -> Option<&'static str> {
+        match self {
+            Self::Fabric => Some("fabric"),
+            Self::Quilt => Some("quilt"),
+            Self::Forge => Some("forge"),
+            Self::NeoForge => Some("neoforge"),
+            Self::Vanilla | Self::OrnitheGen2 => None,
+        }
     }
 }
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Instance {
     pub uuid: String,
@@ -27,47 +49,144 @@ pub struct Instance {
     pub loader: Loader,
     pub loader_version: Option<String>,
     pub launch_version_id: String,
-    #[serde(default)] pub last_played: i64,
-    #[serde(default)] pub last_activity: i64,
-    #[serde(default)] pub play_time_secs: u64,
-    #[serde(default)] pub min_memory: Option<u32>,
-    #[serde(default)] pub max_memory: Option<u32>,
-    // Preserve forward-compatible metadata, including Selection identity and
-    // server information; unsupported instances are visible but never launched.
-    #[serde(flatten)] pub extra: serde_json::Map<String, serde_json::Value>,
+    #[serde(default)]
+    pub last_played: i64,
+    #[serde(default)]
+    pub last_activity: i64,
+    #[serde(default)]
+    pub play_time_secs: u64,
+    #[serde(default)]
+    pub min_memory: Option<u32>,
+    #[serde(default)]
+    pub max_memory: Option<u32>,
+    /// Preserve forward-compatible metadata, including Selection identity and
+    /// server information; unsupported instances are visible but never launched.
+    #[serde(flatten)]
+    pub extra: serde_json::Map<String, serde_json::Value>,
 }
+
 impl Instance {
     pub fn is_supported(&self) -> bool {
-        self.extra.get("server_type").is_none_or(|v| v.is_null()) &&
-        self.extra.get("selection").is_none_or(|v| v.is_null()) &&
-        self.extra.get("preparation").is_none_or(|v| v.is_null()) &&
-        self.loader != Loader::OrnitheGen2
+        self.extra.get("server_type").is_none_or(|v| v.is_null())
+            && self.extra.get("selection").is_none_or(|v| v.is_null())
+            && self.extra.get("preparation").is_none_or(|v| v.is_null())
+            && self.loader != Loader::OrnitheGen2
     }
 }
+
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, Default)]
-pub enum Theme { #[default] Dark, Light, Oled }
+pub enum Theme {
+    #[default]
+    Dark,
+    Light,
+    Oled,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct SavedServer {
+    pub id: String,
+    pub name: String,
+    pub address: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct SessionRecord {
+    pub instance_uuid: String,
+    pub instance_name: String,
+    pub mc_version: String,
+    pub started_at: i64,
+    pub duration_secs: u64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ArchivedInstance {
+    pub folder: String,
+    pub name: String,
+    pub mc_version: String,
+    pub loader: Loader,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Preferences {
     pub username: String,
+    pub offline_accounts: Vec<String>,
     pub theme: Theme,
     pub accent: u32,
     pub memory_mb: u32,
     pub pixel: bool,
+    pub advanced_mode: bool,
+    pub slim_model: bool,
     pub home_servers: bool,
     pub home_activity: bool,
     pub home_system: bool,
     pub home_quick: bool,
     pub dusk: bool,
+    pub favorite_servers: Vec<SavedServer>,
+    pub sessions: Vec<SessionRecord>,
 }
+
 impl Default for Preferences {
-    fn default() -> Self { Self { username: "Player".into(), theme: Theme::Dark, accent: 0x3b82f6, memory_mb: 2048, pixel: true, home_servers: true, home_activity: true, home_system: true, home_quick: true, dusk: false } }
+    fn default() -> Self {
+        Self {
+            username: "Player".into(),
+            offline_accounts: vec!["Player".into()],
+            theme: Theme::Dark,
+            accent: 0x3b82f6,
+            memory_mb: 2048,
+            pixel: true,
+            advanced_mode: true,
+            slim_model: false,
+            home_servers: true,
+            home_activity: true,
+            home_system: true,
+            home_quick: true,
+            dusk: false,
+            favorite_servers: Vec::new(),
+            sessions: Vec::new(),
+        }
+    }
 }
+
+impl Preferences {
+    pub fn record_session(&mut self, inst: &Instance, started_at: i64, duration_secs: u64) {
+        self.sessions.push(SessionRecord {
+            instance_uuid: inst.uuid.clone(),
+            instance_name: inst.name.clone(),
+            mc_version: inst.mc_version.clone(),
+            started_at,
+            duration_secs,
+        });
+        if self.sessions.len() > 250 {
+            let drain = self.sessions.len() - 250;
+            self.sessions.drain(0..drain);
+        }
+    }
+
+    pub fn ensure_account_listed(&mut self, name: &str) {
+        if validate_username(name).is_ok()
+            && !self
+                .offline_accounts
+                .iter()
+                .any(|a| a.eq_ignore_ascii_case(name))
+        {
+            self.offline_accounts.push(name.to_owned());
+            if self.offline_accounts.len() > 16 {
+                self.offline_accounts.truncate(16);
+            }
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
-pub struct Store { pub root: PathBuf }
+pub struct Store {
+    pub root: PathBuf,
+}
+
 impl Store {
     pub fn preview() -> Result<Self, String> {
-        let dirs = directories::BaseDirs::new().ok_or("No se encontró el directorio de datos de usuario")?;
+        let dirs = directories::BaseDirs::new()
+            .ok_or("No se encontró el directorio de datos de usuario")?;
         // Do not read TFL_DATA_DIR: a preview must not touch any live profile.
         Self::new(dirs.data_local_dir().join("TFLClient-GPUI-Preview"))
     }
@@ -79,16 +198,33 @@ impl Store {
         }
         Ok(store)
     }
-    pub fn instances(&self) -> PathBuf { self.root.join("instances") }
-    pub fn shared(&self) -> PathBuf { self.root.join("shared") }
+    pub fn instances(&self) -> PathBuf {
+        self.root.join("instances")
+    }
+    pub fn shared(&self) -> PathBuf {
+        self.root.join("shared")
+    }
+    pub fn archived_dir(&self) -> PathBuf {
+        self.root.join("archived")
+    }
     pub fn prefs(&self) -> Result<Preferences, String> {
         let path = self.root.join("preview-settings.json");
         match fs::read(path) {
             Ok(bytes) => {
                 let mut p: Preferences = serde_json::from_slice(&bytes).map_err(err)?;
-                p.memory_mb = p.memory_mb.clamp(1024, 8192);
-                if validate_username(&p.username).is_err() { p.username = "Player".into(); }
-                if p.accent > 0xffffff { p.accent = 0x3b82f6; }
+                p.memory_mb = p.memory_mb.clamp(1024, 16384);
+                if validate_username(&p.username).is_err() {
+                    p.username = "Player".into();
+                }
+                p.offline_accounts
+                    .retain(|n| validate_username(n).is_ok());
+                let active = p.username.clone();
+                p.ensure_account_listed(&active);
+                if p.accent > 0xffffff {
+                    p.accent = 0x3b82f6;
+                }
+                p.favorite_servers
+                    .retain(|s| !s.name.trim().is_empty() && validate_server_address(&s.address).is_ok());
                 Ok(p)
             }
             Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Preferences::default()),
@@ -97,23 +233,36 @@ impl Store {
     }
     pub fn save_prefs(&self, prefs: &Preferences) -> Result<(), String> {
         validate_username(&prefs.username)?;
-        if !(1024..=8192).contains(&prefs.memory_mb) { return Err("RAM fuera de rango".into()); }
+        if !(1024..=16384).contains(&prefs.memory_mb) {
+            return Err("RAM fuera de rango".into());
+        }
         atomic_json(&self.root.join("preview-settings.json"), prefs)
     }
     pub fn path(&self, name: &str) -> Result<PathBuf, String> {
         validate_name(name)?;
         let path = self.instances().join(name);
-        if path.exists() || fs::symlink_metadata(&path).is_ok() { require_plain_dir(&path)?; }
+        if path.exists() || fs::symlink_metadata(&path).is_ok() {
+            require_plain_dir(&path)?;
+        }
         Ok(path)
     }
     pub fn get(&self, name: &str) -> Result<Instance, String> {
         let manifest = self.path(name)?.join("instance.tfl.json");
         let meta = fs::symlink_metadata(&manifest).map_err(err)?;
-        if !meta.is_file() || meta.file_type().is_symlink() { return Err("Manifiesto inseguro".into()); }
-        let mut value: Instance = serde_json::from_slice(&fs::read(manifest).map_err(err)?).map_err(err)?;
-        if value.name != name { return Err("El manifiesto no coincide con la carpeta".into()); }
-        if self.path(name)?.join("selection.lock.json").exists() && !value.extra.get("selection").is_some_and(|v| !v.is_null()) {
-            value.extra.insert("selection".into(), serde_json::json!({"unmigrated": true}));
+        if !meta.is_file() || meta.file_type().is_symlink() {
+            return Err("Manifiesto inseguro".into());
+        }
+        let mut value: Instance =
+            serde_json::from_slice(&fs::read(manifest).map_err(err)?).map_err(err)?;
+        if value.name != name {
+            return Err("El manifiesto no coincide con la carpeta".into());
+        }
+        if self.path(name)?.join("selection.lock.json").exists()
+            && !value.extra.get("selection").is_some_and(|v| !v.is_null())
+        {
+            value
+                .extra
+                .insert("selection".into(), serde_json::json!({"unmigrated": true}));
         }
         Ok(value)
     }
@@ -121,119 +270,360 @@ impl Store {
         let mut values = Vec::new();
         for entry in fs::read_dir(self.instances()).map_err(err)? {
             let entry = entry.map_err(err)?;
-            if let Some(name) = entry.file_name().to_str() {
-                if let Ok(instance) = self.get(name) { values.push(instance); }
+            if let Some(name) = entry.file_name().to_str()
+                && let Ok(instance) = self.get(name)
+            {
+                values.push(instance);
             }
         }
-        values.sort_by(|a,b| b.last_activity.max(b.last_played).cmp(&a.last_activity.max(a.last_played)).then(a.name.cmp(&b.name)));
+        values.sort_by(|a, b| {
+            b.last_activity
+                .max(b.last_played)
+                .cmp(&a.last_activity.max(a.last_played))
+                .then(a.name.cmp(&b.name))
+        });
         Ok(values)
     }
     pub fn save_instance(&self, instance: &Instance) -> Result<(), String> {
         atomic_json(&self.path(&instance.name)?.join("instance.tfl.json"), instance)
     }
-    pub fn create(&self, name: String, version: String, loader: Loader, loader_version: Option<String>, launch_id: String) -> Result<Instance, String> {
+    pub fn create(
+        &self,
+        name: String,
+        version: String,
+        loader: Loader,
+        loader_version: Option<String>,
+        launch_id: String,
+    ) -> Result<Instance, String> {
         validate_name(&name)?;
         validate_version(&version)?;
         validate_version(&launch_id)?;
-        if let Some(v) = &loader_version { validate_version(v)?; }
+        if let Some(v) = &loader_version {
+            validate_version(v)?;
+        }
         let path = self.path(&name)?;
         fs::create_dir(&path).map_err(|e| format!("No se pudo crear la instancia: {e}"))?;
-        let value = Instance { uuid: Uuid::new_v4().to_string(), name, mc_version: version, loader, loader_version,
-            launch_version_id: launch_id, last_played: 0, last_activity: 0, play_time_secs: 0,
-            min_memory: None, max_memory: None, extra: Default::default() };
-        if let Err(e) = self.save_instance(&value) { let _ = fs::remove_dir(path); return Err(e); }
+        let value = Instance {
+            uuid: Uuid::new_v4().to_string(),
+            name,
+            mc_version: version,
+            loader,
+            loader_version,
+            launch_version_id: launch_id,
+            last_played: 0,
+            last_activity: 0,
+            play_time_secs: 0,
+            min_memory: None,
+            max_memory: None,
+            extra: Default::default(),
+        };
+        if let Err(e) = self.save_instance(&value) {
+            let _ = fs::remove_dir(path);
+            return Err(e);
+        }
         Ok(value)
     }
-    pub fn update_instance(&self, name: &str, new_name: String, memory: Option<u32>) -> Result<Instance, String> {
+    pub fn update_instance(
+        &self,
+        name: &str,
+        new_name: String,
+        memory: Option<u32>,
+    ) -> Result<Instance, String> {
         validate_name(&new_name)?;
-        if memory.is_some_and(|v| !(1024..=8192).contains(&v)) { return Err("RAM fuera de rango".into()); }
+        if memory.is_some_and(|v| !(1024..=16384).contains(&v)) {
+            return Err("RAM fuera de rango".into());
+        }
         let mut value = self.get(name)?;
-        if !value.is_supported() { return Err("Esta instancia no está migrada".into()); }
+        if !value.is_supported() {
+            return Err("Esta instancia no está migrada".into());
+        }
         let old = self.path(name)?;
         let new = self.path(&new_name)?;
         if name != new_name {
-            if new.exists() { return Err("Ya existe una instancia con ese nombre".into()); }
+            if new.exists() {
+                return Err("Ya existe una instancia con ese nombre".into());
+            }
             fs::rename(&old, &new).map_err(err)?;
         }
         value.name = new_name;
         value.min_memory = None;
         value.max_memory = memory;
         if let Err(e) = self.save_instance(&value) {
-            if old != new { let _ = fs::rename(new, old); }
+            if old != new {
+                let _ = fs::rename(new, old);
+            }
             return Err(e);
         }
         Ok(value)
     }
-    // Reversible archival rather than a recursive destructive delete.
+    pub fn duplicate_instance(&self, name: &str) -> Result<Instance, String> {
+        let mut value = self.get(name)?;
+        if !value.is_supported() {
+            return Err("Esta instancia no está migrada".into());
+        }
+        let src = self.path(name)?;
+        let mut candidate = format!("{name} (Copia)");
+        let mut n = 2usize;
+        while self.instances().join(&candidate).exists() || candidate.len() > 80 {
+            if n > 20 || name.len() > 68 {
+                candidate = format!("Copia-{}", &Uuid::new_v4().to_string()[..8]);
+                break;
+            }
+            candidate = format!("{name} (Copia {n})");
+            n += 1;
+        }
+        let dest = self.path(&candidate)?;
+        copy_dir_plain(&src, &dest)?;
+        value.uuid = Uuid::new_v4().to_string();
+        value.name = candidate;
+        value.last_played = 0;
+        value.last_activity = 0;
+        value.play_time_secs = 0;
+        if let Err(e) = self.save_instance(&value) {
+            let _ = fs::remove_dir_all(&dest);
+            return Err(e);
+        }
+        Ok(value)
+    }
+    /// Reversible archival rather than a recursive destructive delete.
     pub fn archive_instance(&self, name: &str) -> Result<PathBuf, String> {
         let value = self.get(name)?;
-        if !value.is_supported() { return Err("Esta instancia no está migrada".into()); }
-        let archived = self.root.join("archived");
+        if !value.is_supported() {
+            return Err("Esta instancia no está migrada".into());
+        }
+        let archived = self.archived_dir();
         fs::create_dir_all(&archived).map_err(err)?;
         require_plain_dir(&archived)?;
         let dest = archived.join(format!("{}-{}", value.name, Uuid::new_v4()));
         fs::rename(self.path(name)?, &dest).map_err(err)?;
         Ok(dest)
     }
+    pub fn list_archived(&self) -> Result<Vec<ArchivedInstance>, String> {
+        let archived = self.archived_dir();
+        if !archived.is_dir() {
+            return Ok(Vec::new());
+        }
+        require_plain_dir(&archived)?;
+        let mut out = Vec::new();
+        for entry in fs::read_dir(&archived).map_err(err)? {
+            let entry = entry.map_err(err)?;
+            let folder = entry.file_name().to_string_lossy().into_owned();
+            let path = entry.path();
+            if !path.is_dir() || require_plain_dir(&path).is_err() {
+                continue;
+            }
+            let manifest = path.join("instance.tfl.json");
+            if let Ok(bytes) = fs::read(&manifest)
+                && let Ok(inst) = serde_json::from_slice::<Instance>(&bytes)
+            {
+                out.push(ArchivedInstance {
+                    folder,
+                    name: inst.name,
+                    mc_version: inst.mc_version,
+                    loader: inst.loader,
+                });
+            }
+        }
+        out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+        Ok(out)
+    }
+    pub fn restore_archived(&self, folder: &str) -> Result<Instance, String> {
+        if folder.is_empty()
+            || folder == "."
+            || folder == ".."
+            || folder.chars().any(|c| c.is_control() || "/\\".contains(c))
+        {
+            return Err("Carpeta archivada inválida".into());
+        }
+        let archived = self.archived_dir();
+        require_plain_dir(&archived)?;
+        let src = archived.join(folder);
+        require_plain_dir(&src)?;
+        let manifest = src.join("instance.tfl.json");
+        let mut inst: Instance =
+            serde_json::from_slice(&fs::read(&manifest).map_err(err)?).map_err(err)?;
+        let mut target_name = inst.name.clone();
+        if validate_name(&target_name).is_err() || self.instances().join(&target_name).exists() {
+            target_name = format!("{} (Restaurada)", inst.name.chars().take(60).collect::<String>());
+            if self.instances().join(&target_name).exists() {
+                target_name = format!("Restaurada-{}", &Uuid::new_v4().to_string()[..8]);
+            }
+        }
+        let dest = self.path(&target_name)?;
+        fs::rename(&src, &dest).map_err(err)?;
+        inst.name = target_name;
+        if let Err(e) = self.save_instance(&inst) {
+            let _ = fs::rename(&dest, &src);
+            return Err(e);
+        }
+        Ok(inst)
+    }
 }
-pub(crate) fn require_plain_dir(path: &Path) -> Result<(), String> {
-    let meta = fs::symlink_metadata(path).map_err(err)?;
-    if !meta.is_dir() || meta.file_type().is_symlink() { return Err("Carpeta insegura".into()); }
-    #[cfg(windows)] {
-        use std::os::windows::fs::MetadataExt;
-        if meta.file_attributes() & 0x400 != 0 { return Err("No se permiten enlaces de directorio".into()); }
+
+fn copy_dir_plain(src: &Path, dest: &Path) -> Result<(), String> {
+    require_plain_dir(src)?;
+    fs::create_dir_all(dest).map_err(err)?;
+    for entry in fs::read_dir(src).map_err(err)? {
+        let entry = entry.map_err(err)?;
+        let path = entry.path();
+        let meta = fs::symlink_metadata(&path).map_err(err)?;
+        if meta.file_type().is_symlink() {
+            continue;
+        }
+        let target = dest.join(entry.file_name());
+        if meta.is_dir() {
+            copy_dir_plain(&path, &target)?;
+        } else if meta.is_file() {
+            fs::copy(&path, &target).map_err(err)?;
+        }
     }
     Ok(())
 }
+
+pub(crate) fn require_plain_dir(path: &Path) -> Result<(), String> {
+    let meta = fs::symlink_metadata(path).map_err(err)?;
+    if !meta.is_dir() || meta.file_type().is_symlink() {
+        return Err("Carpeta insegura".into());
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        if meta.file_attributes() & 0x400 != 0 {
+            return Err("No se permiten enlaces de directorio".into());
+        }
+    }
+    Ok(())
+}
+
 pub fn validate_name(name: &str) -> Result<(), String> {
     let upper = name.split('.').next().unwrap_or_default().to_ascii_uppercase();
-    let reserved = matches!(upper.as_str(), "CON" | "PRN" | "AUX" | "NUL") ||
-        (upper.len() == 4 && (upper.starts_with("COM") || upper.starts_with("LPT")) && upper.as_bytes()[3].is_ascii_digit());
-    if name.is_empty() || name.len() > 80 || name.trim() != name || name.ends_with('.') ||
-        name == "." || name == ".." || reserved || name.chars().any(|c| c.is_control() || "/\\:*?\"<>|".contains(c)) {
+    let reserved = matches!(upper.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || (upper.len() == 4
+            && (upper.starts_with("COM") || upper.starts_with("LPT"))
+            && upper.as_bytes()[3].is_ascii_digit());
+    if name.is_empty()
+        || name.len() > 80
+        || name.trim() != name
+        || name.ends_with('.')
+        || name == "."
+        || name == ".."
+        || reserved
+        || name
+            .chars()
+            .any(|c| c.is_control() || "/\\:*?\"<>|".contains(c))
+    {
         return Err("Nombre de instancia inválido".into());
     }
     Ok(())
 }
+
 pub fn validate_version(version: &str) -> Result<(), String> {
-    if version.is_empty() || version.len() > 128 || version == "." || version == ".." ||
-        version.ends_with('.') || !version.bytes().all(|b| b.is_ascii_alphanumeric() || b".-+_".contains(&b)) {
+    if version.is_empty()
+        || version.len() > 128
+        || version == "."
+        || version == ".."
+        || version.ends_with('.')
+        || !version
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b".-+_".contains(&b))
+    {
         return Err("Versión inválida".into());
     }
     Ok(())
 }
+
 pub fn validate_username(name: &str) -> Result<(), String> {
-    if !(3..=16).contains(&name.len()) || !name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
+    if !(3..=16).contains(&name.len())
+        || !name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+    {
         return Err("El nombre de cuenta debe tener 3–16 caracteres: letras, números o _".into());
     }
     Ok(())
 }
-pub fn now() -> i64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64) }
-fn err(e: impl std::fmt::Display) -> String { e.to_string() }
-fn atomic_json<T: Serialize>(path: &Path, data: &T) -> Result<(), String> {
+
+pub fn validate_server_address(addr: &str) -> Result<(), String> {
+    let trimmed = addr.trim();
+    if trimmed.is_empty()
+        || trimmed.len() > 128
+        || trimmed
+            .chars()
+            .any(|c| c.is_whitespace() || c.is_control() || "/\\?#".contains(c))
+    {
+        return Err("Dirección de servidor inválida".into());
+    }
+    Ok(())
+}
+
+pub fn now() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64)
+}
+
+/// Format unix timestamp as YYYY-MM-DD HH:MM UTC without extra crates.
+pub fn format_date(ts: i64) -> String {
+    if ts <= 0 {
+        return "—".into();
+    }
+    let days = ts.div_euclid(86400);
+    let secs = ts.rem_euclid(86400);
+    let h = secs / 3600;
+    let m = (secs % 3600) / 60;
+    // Howard Hinnant civil-from-days algorithm.
+    let z = days + 719468;
+    let era = if z >= 0 { z } else { z - 146096 } / 146097;
+    let doe = (z - era * 146097) as u64;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let y = yoe as i64 + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = if month <= 2 { y + 1 } else { y };
+    format!("{year:04}-{month:02}-{d:02} {h:02}:{m:02}")
+}
+
+fn err(e: impl std::fmt::Display) -> String {
+    e.to_string()
+}
+
+pub(crate) fn atomic_json<T: Serialize>(path: &Path, data: &T) -> Result<(), String> {
     let tmp = path.with_extension(format!("{}.tmp", Uuid::new_v4()));
     let result = (|| {
         use std::io::Write;
-        let mut file = fs::OpenOptions::new().write(true).create_new(true).open(&tmp).map_err(err)?;
-        file.write_all(&serde_json::to_vec_pretty(data).map_err(err)?).map_err(err)?;
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&tmp)
+            .map_err(err)?;
+        file.write_all(&serde_json::to_vec_pretty(data).map_err(err)?)
+            .map_err(err)?;
         file.sync_all().map_err(err)?;
         drop(file);
         fs::rename(&tmp, path).map_err(err)?;
         Ok(())
     })();
-    if result.is_err() { let _ = fs::remove_file(tmp); }
+    if result.is_err() {
+        let _ = fs::remove_file(tmp);
+    }
     result
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test] fn manifest_roundtrip_and_duplicate_guard() {
+
+    #[test]
+    fn manifest_roundtrip_and_duplicate_guard() {
         let temp = tempfile::tempdir().unwrap();
         let store = Store::new(temp.path().join("profile")).unwrap();
-        let instance = store.create("My world".into(), "1.21.1".into(), Loader::Vanilla, None, "1.21.1".into()).unwrap();
+        let instance = store
+            .create("My world".into(), "1.21.1".into(), Loader::Vanilla, None, "1.21.1".into())
+            .unwrap();
         assert_eq!(store.list().unwrap()[0].uuid, instance.uuid);
-        assert!(store.create(instance.name.clone(), "1.21.1".into(), Loader::Vanilla, None, "1.21.1".into()).is_err());
+        assert!(store
+            .create(instance.name.clone(), "1.21.1".into(), Loader::Vanilla, None, "1.21.1".into())
+            .is_err());
         let mut prefs = Preferences::default();
         prefs.theme = Theme::Oled;
         store.save_prefs(&prefs).unwrap();
@@ -241,23 +631,52 @@ mod tests {
         store.save_prefs(&prefs).unwrap();
         assert_eq!(store.prefs().unwrap().memory_mb, 4096);
     }
-    #[test] fn update_and_archive_preserve_the_world() {
+
+    #[test]
+    fn update_duplicate_archive_and_restore() {
         let temp = tempfile::tempdir().unwrap();
         let store = Store::new(temp.path().join("profile")).unwrap();
-        store.create("Origin".into(), "1.21.1".into(), Loader::Vanilla, None, "1.21.1".into()).unwrap();
+        store
+            .create("Origin".into(), "1.21.1".into(), Loader::Vanilla, None, "1.21.1".into())
+            .unwrap();
         fs::write(store.path("Origin").unwrap().join("world.marker"), "keep").unwrap();
+        let dup = store.duplicate_instance("Origin").unwrap();
+        assert_eq!(
+            fs::read_to_string(store.path(&dup.name).unwrap().join("world.marker")).unwrap(),
+            "keep"
+        );
         store.update_instance("Origin", "Renamed".into(), Some(4096)).unwrap();
         assert!(store.get("Origin").is_err());
         assert_eq!(store.get("Renamed").unwrap().max_memory, Some(4096));
         let archived = store.archive_instance("Renamed").unwrap();
         assert_eq!(fs::read_to_string(archived.join("world.marker")).unwrap(), "keep");
-        assert!(store.list().unwrap().is_empty());
+        let list = store.list_archived().unwrap();
+        assert_eq!(list.len(), 1);
+        let restored = store.restore_archived(&list[0].folder).unwrap();
+        assert_eq!(restored.name, "Renamed");
+        assert_eq!(
+            fs::read_to_string(store.path("Renamed").unwrap().join("world.marker")).unwrap(),
+            "keep"
+        );
     }
-    #[test] fn reject_unsafe_paths_and_names() {
-        for name in ["..", ".", "CON", "NUL.txt", "abc.", " abc", "a/b", "a\\b", "X:"] { assert!(validate_name(name).is_err(), "{name}"); }
-        for id in ["..", "../root", "a/b", "abc."] { assert!(validate_version(id).is_err()); }
+
+    #[test]
+    fn reject_unsafe_paths_and_names() {
+        for name in ["..", ".", "CON", "NUL.txt", "abc.", " abc", "a/b", "a\\b", "X:"] {
+            assert!(validate_name(name).is_err(), "{name}");
+        }
+        for id in ["..", "../root", "a/b", "abc."] {
+            assert!(validate_version(id).is_err());
+        }
         assert!(validate_username("bad name").is_err());
         assert!(validate_username("Player_42").is_ok());
+        assert!(validate_server_address("mc.hypixel.net").is_ok());
+        assert!(validate_server_address("bad server/path").is_err());
+    }
+
+    #[test]
+    fn format_date_utc() {
+        assert_eq!(format_date(0), "—");
+        assert_eq!(format_date(1729000000), "2024-10-15 13:46");
     }
 }
-

@@ -1,39 +1,67 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 mod auth;
-mod content;
 mod backend;
-mod model;
-mod ui;
-mod visual;
 mod character;
+mod content;
+mod hardware;
+mod model;
+mod modrinth;
 mod scene;
 mod scene_data;
-mod hardware;
+mod theme;
+mod ui;
+mod visual;
+mod worlds;
 
-use gpui::{App, Application, Bounds, TitlebarOptions, WindowBounds, WindowOptions, px, size, prelude::*};
+use gpui::{
+    App, Application, Bounds, TitlebarOptions, WindowBounds, WindowOptions, px, size, prelude::*,
+};
 use gpui_component::Root;
 
 fn main() {
     Application::new().with_assets(visual::Assets).run(|cx: &mut App| {
         gpui_component::init(cx);
-        let _ = cx.text_system().add_fonts(vec![std::borrow::Cow::Borrowed(include_bytes!("../../static/fonts/Monocraft.ttf"))]);
-        for font in [include_bytes!("../assets/inter-400.ttf").as_slice(), include_bytes!("../assets/inter-600.ttf").as_slice(), include_bytes!("../assets/inter-700.ttf").as_slice(), include_bytes!("../assets/nunito-600.ttf").as_slice(), include_bytes!("../assets/nunito-700.ttf").as_slice()] { let _ = cx.text_system().add_fonts(vec![std::borrow::Cow::Borrowed(font)]); }
+        let _ = cx.text_system().add_fonts(vec![std::borrow::Cow::Borrowed(include_bytes!(
+            "../../static/fonts/Monocraft.ttf"
+        ))]);
+        for font in [
+            include_bytes!("../assets/inter-400.ttf").as_slice(),
+            include_bytes!("../assets/inter-600.ttf").as_slice(),
+            include_bytes!("../assets/inter-700.ttf").as_slice(),
+            include_bytes!("../assets/nunito-600.ttf").as_slice(),
+            include_bytes!("../assets/nunito-700.ttf").as_slice(),
+        ] {
+            let _ = cx.text_system().add_fonts(vec![std::borrow::Cow::Borrowed(font)]);
+        }
         cx.on_window_closed(|cx| {
-            if cx.windows().is_empty() { cx.quit(); }
-        }).detach();
+            if cx.windows().is_empty() {
+                cx.quit();
+            }
+        })
+        .detach();
         let bounds = Bounds::centered(None, size(px(1280.), px(820.)), cx);
-        cx.open_window(WindowOptions {
-            titlebar: Some(TitlebarOptions { title: Some("TFL Client · GPUI Preview".into()), appears_transparent: true, ..Default::default() }),
-            window_bounds: Some(WindowBounds::Windowed(bounds)),
-            window_min_size: Some(size(px(800.), px(600.))),
-            ..Default::default()
-        }, |window, cx| {
-            let view = cx.new(|cx| ui::Launcher::new(window, cx));
-            let weak = view.downgrade();
-            window.on_window_should_close(cx, move |_, cx| weak.update(cx, |view, cx| view.can_close(cx)).unwrap_or(true));
-            cx.new(|cx| Root::new(view, window, cx))
-        }).expect("No se pudo abrir TFL Client GPUI");
+        cx.open_window(
+            WindowOptions {
+                titlebar: Some(TitlebarOptions {
+                    title: Some("TFL Client · GPUI Preview".into()),
+                    appears_transparent: true,
+                    ..Default::default()
+                }),
+                window_bounds: Some(WindowBounds::Windowed(bounds)),
+                window_min_size: Some(size(px(800.), px(600.))),
+                ..Default::default()
+            },
+            |window, cx| {
+                let view = cx.new(|cx| ui::Launcher::new(window, cx));
+                let weak = view.downgrade();
+                window.on_window_should_close(cx, move |_, cx| {
+                    weak.update(cx, |view, cx| view.can_close(cx))
+                        .unwrap_or(true)
+                });
+                cx.new(|cx| Root::new(view, window, cx))
+            },
+        )
+        .expect("No se pudo abrir TFL Client GPUI");
         cx.activate(true);
     });
 }
-

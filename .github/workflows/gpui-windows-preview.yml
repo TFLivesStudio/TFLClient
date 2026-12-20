@@ -89,15 +89,20 @@ jobs:
         working-directory: native
         shell: pwsh
         run: |
+          $sw = [System.Diagnostics.Stopwatch]::StartNew()
           $process = Start-Process -FilePath './TFLClient-GPUI-Preview/tflclient-gpui.exe' -PassThru
           try {
             $deadline = (Get-Date).AddSeconds(40)
             do {
-              Start-Sleep -Milliseconds 500
+              Start-Sleep -Milliseconds 250
               $process.Refresh()
               if ($process.HasExited) { throw "GPUI exited with $($process.ExitCode)" }
               if ($process.MainWindowHandle -ne 0 -and $process.Responding -and $process.MainWindowTitle -like '*GPUI Preview*') {
-                Write-Host "GPUI created a responsive native window"
+                $sw.Stop()
+                Start-Sleep -Seconds 2
+                $process.Refresh()
+                $ramMb = [Math]::Round($process.WorkingSet64 / 1MB, 1)
+                Write-Host "GPUI created a responsive native window in $($sw.ElapsedMilliseconds) ms (WorkingSet64: $ramMb MB)"
                 exit 0
               }
             } while ((Get-Date) -lt $deadline)
@@ -148,6 +153,8 @@ jobs:
       - name: Render baseline from the original frontend (not a native runtime dependency)
         env:
           VISUAL_URL: http://localhost:1423
+          VIEWPORT_WIDTH: "1008"
+          VIEWPORT_HEIGHT: "711"
         run: |
           set -euo pipefail
           export PLAYWRIGHT_MODULE="$RUNNER_TEMP/tfl-browser/node_modules/playwright/index.mjs"

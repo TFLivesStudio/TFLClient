@@ -1,0 +1,1284 @@
+//! Modular native GPUI shell matching RC8 (`feat/frontend-reimagined`, `1c9b1fc`).
+//! All controls render directly through GPUI with zero WebView/Tauri dependencies.
+mod detail;
+mod home;
+mod library;
+mod overlays;
+mod settings;
+mod studio;
+
+use crate::backend::{self, CatalogVersion, Command, Event};
+use crate::model::{ArchivedInstance, Instance, Loader, Preferences, Theme};
+use crate::theme::Palette;
+use crate::visual::{self, icon};
+use gpui::{AnyElement, Context, Entity, FontWeight, SharedString, StyledImage, Window, div, px, rgb, rgba, prelude::*};
+use gpui_component::input::InputState;
+use std::collections::VecDeque;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Page {
+    Home,
+    Library,
+    Servers,
+    Studio,
+    Create,
+    Manage,
+    Content,
+    Settings,
+    Activity,
+}
+
+impl Page {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Home => "Jugar",
+            Self::Library | Self::Manage | Self::Content => "Biblioteca",
+            Self::Servers => "Servidores",
+            Self::Studio => "Personaje",
+            Self::Create => "Crear",
+            Self::Settings => "Configuración",
+            Self::Activity => "Actividad",
+        }
+    }
+    fn icon(self) -> &'static str {
+        match self {
+            Self::Home => "gamepad",
+            Self::Library | Self::Manage | Self::Content => "boxes",
+            Self::Servers => "globe",
+            Self::Studio => "shirt",
+            Self::Settings => "settings",
+            Self::Activity => "activity",
+            Self::Create => "plus",
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum SettingsTab {
+    General,
+    Appearance,
+    Scenes,
+    Game,
+    Accounts,
+    Console,
+    Addons,
+    Integrations,
+    Updates,
+}
+
+impl SettingsTab {
+    fn label(self) -> &'static str {
+        match self {
+            Self::General => "General",
+            Self::Appearance => "Apariencia",
+            Self::Scenes => "Fondos",
+            Self::Game => "Minecraft y Java",
+            Self::Accounts => "Cuentas",
+            Self::Console => "Consola y monitoreo",
+            Self::Addons => "Addons",
+            Self::Integrations => "Integraciones",
+            Self::Updates => "Actualizaciones",
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum DetailTab {
+    Overview,
+    Mods,
+    Resources,
+    Shaders,
+    Servers,
+    Worlds,
+    Screenshots,
+    Backups,
+    Logs,
+    Settings,
+}
+
+pub struct Launcher {
+    page: Page,
+    detail_tab: DetailTab,
+    tx: async_channel::Sender<Command>,
+    prefs: Preferences,
+    instances: Vec<Instance>,
+    archived: Vec<ArchivedInstance>,
+    catalog_versions: Vec<CatalogVersion>,
+    chosen_version: String,
+    selected: Option<String>,
+    ready: bool,
+    busy: bool,
+    running: Option<String>,
+    status: String,
+    error: bool,
+    progress: Option<(u64, u64)>,
+    logs: VecDeque<String>,
+    instance_log: Vec<String>,
+    path: String,
+    name: Entity<InputState>,
+    version: Entity<InputState>,
+    loader_version: Entity<InputState>,
+    username: Entity<InputState>,
+    server_name: Entity<InputState>,
+    server_addr: Entity<InputState>,
+    modrinth_query: Entity<InputState>,
+    palette_query: Entity<InputState>,
+    loader: Loader,
+    edit_name: Entity<InputState>,
+    edit_memory: Option<u32>,
+    confirm_archive: bool,
+    search: Entity<InputState>,
+    settings_search: Entity<InputState>,
+    sort_by: u8,
+    picker: bool,
+    account_menu_open: bool,
+    command_palette_open: bool,
+    settings_tab: SettingsTab,
+    visual_fixture: bool,
+    component_theme: Option<bool>,
+    character: crate::character::Character,
+    pending_slim: Option<bool>,
+    pending_rerender: bool,
+    pending_clear_skin: bool,
+    local_skin_name: Option<String>,
+    studio_tab: u8,
+    eldervale: crate::scene::Scene,
+    hardware: Option<crate::hardware::SystemStatus>,
+    dusk_image: Option<std::sync::Arc<gpui::RenderImage>>,
+    hardware_loaded: bool,
+    microsoft: Option<String>,
+    auth_device: Option<(String, String)>,
+    auth_pending: bool,
+    content_kind: crate::content::Kind,
+    content_items: Vec<crate::content::Item>,
+    content_archive: Option<String>,
+    content_browse_online: bool,
+    modrinth_hits: Vec<crate::modrinth::SearchHit>,
+    modrinth_loading: bool,
+    worlds: Vec<crate::worlds::WorldItem>,
+    backups: Vec<crate::worlds::BackupItem>,
+    screenshots: Vec<crate::worlds::ScreenshotItem>,
+    cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    preparing_game: bool,
+    cancel_requested: bool,
+}
+
+impl Launcher {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let (tx, rx, cancel) = backend::start();
+        cx.spawn(async move |weak, cx| {
+            while let Ok(event) = rx.recv().await {
+                if weak
+                    .update(cx, |view, cx| {
+                        view.accept(event);
+                        for _ in 0..31 {
+                            match rx.try_recv() {
+                                Ok(event) => view.accept(event),
+                                Err(_) => break,
+                            }
+                        }
+                        cx.notify();
+                    })
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        })
+        .detach();
+
+        // Background Eldervale scene worker (bounded: at most 1 frame in flight).
+        let executor = cx.background_executor().clone();
+        cx.spawn(async move |weak, cx| loop {
+            let Ok((visible, work)) = weak.update(cx, |s, _| {
+                let visible = s.page == Page::Home && !s.prefs.dusk && !s.visual_fixture;
+                (visible, if visible { s.eldervale.begin() } else { None })
+            }) else {
+                break;
+            };
+            if let Some((mut world, t)) = work {
+                let (world, pixels) = executor
+                    .spawn(async move {
+                        let pixels = world.render_pixels(t);
+                        (world, pixels)
+                    })
+                    .await;
+                if weak
+                    .update(cx, |s, cx| {
+                        let visible = s.page == Page::Home && !s.prefs.dusk && !s.visual_fixture;
+                        s.eldervale.finish(world, pixels, visible);
+                        if visible {
+                            cx.notify();
+                        }
+                    })
+                    .is_err()
+                {
+                    break;
+                }
+            }
+            executor
+                .timer(std::time::Duration::from_millis(if visible { 42 } else { 250 }))
+                .await;
+        })
+        .detach();
+
+        // Background 3D character breathing/glance/wave animation worker (~20 fps when visible).
+        let executor = cx.background_executor().clone();
+        cx.spawn(async move |weak, cx| loop {
+            let Ok((visible, job)) = weak.update(cx, |s, _| {
+                let visible = matches!(s.page, Page::Home | Page::Studio) && !s.visual_fixture;
+                (visible, if visible { s.character.begin_frame() } else { None })
+            }) else {
+                break;
+            };
+            if let Some((mut scratch, skin, cape, slim, yaw, pose)) = job {
+                let (scratch, pixels) = executor
+                    .spawn(async move {
+                        let pixels = crate::character::render_model_pixels(
+                            &mut scratch,
+                            &skin,
+                            cape.as_ref(),
+                            slim,
+                            yaw,
+                            &pose,
+                        );
+                        (scratch, pixels)
+                    })
+                    .await;
+                if weak
+                    .update(cx, |s, cx| {
+                        let visible =
+                            matches!(s.page, Page::Home | Page::Studio) && !s.visual_fixture;
+                        s.character.finish_frame(scratch, pixels, visible);
+                        if visible {
+                            cx.notify();
+                        }
+                    })
+                    .is_err()
+                {
+                    break;
+                }
+            }
+            executor
+                .timer(std::time::Duration::from_millis(if visible { 50 } else { 250 }))
+                .await;
+        })
+        .detach();
+
+        // Background hardware inventory lookup (only while Home widget is visible).
+        let executor = cx.background_executor().clone();
+        cx.spawn(async move |weak, cx| loop {
+            let Ok(request) = weak.update(cx, |s, _| {
+                if s.ready && s.page == Page::Home && s.prefs.home_system && !s.visual_fixture {
+                    Some((
+                        std::path::PathBuf::from(&s.path).join("instances"),
+                        s.prefs.memory_mb,
+                    ))
+                } else {
+                    None
+                }
+            }) else {
+                break;
+            };
+            let visible = request.is_some();
+            if let Some((path, mem)) = request {
+                let value = executor
+                    .spawn(async move { crate::hardware::get_system_status(&path, mem).ok() })
+                    .await;
+                if weak
+                    .update(cx, |s, cx| {
+                        s.hardware = value;
+                        s.hardware_loaded = true;
+                        cx.notify();
+                    })
+                    .is_err()
+                {
+                    break;
+                }
+            }
+            executor
+                .timer(std::time::Duration::from_secs(if visible { 30 } else { 1 }))
+                .await;
+        })
+        .detach();
+
+        let search = cx.new(|cx| InputState::new(window, cx).placeholder("Buscar instancias…"));
+        cx.observe(&search, |_, _, cx| cx.notify()).detach();
+        let settings_search = cx.new(|cx| InputState::new(window, cx).placeholder("Buscar…"));
+        cx.observe(&settings_search, |_, _, cx| cx.notify()).detach();
+        let palette_query = cx.new(|cx| InputState::new(window, cx).placeholder("Buscar instancia o acción…"));
+        cx.observe(&palette_query, |_, _, cx| cx.notify()).detach();
+        let modrinth_query = cx.new(|cx| InputState::new(window, cx).placeholder("Buscar en Modrinth…"));
+        cx.observe(&modrinth_query, |_, _, cx| cx.notify()).detach();
+
+        let mut view = Self {
+            page: Page::Home,
+            detail_tab: DetailTab::Overview,
+            tx,
+            prefs: Preferences::default(),
+            instances: Vec::new(),
+            archived: Vec::new(),
+            catalog_versions: Vec::new(),
+            chosen_version: "1.21.4".into(),
+            selected: None,
+            ready: false,
+            busy: false,
+            running: None,
+            status: "Abriendo el perfil experimental…".into(),
+            error: false,
+            progress: None,
+            logs: VecDeque::new(),
+            instance_log: Vec::new(),
+            path: String::new(),
+            name: cx.new(|cx| InputState::new(window, cx).placeholder("Ej. Survival 1.21")),
+            version: cx.new(|cx| InputState::new(window, cx).placeholder("O escribe una versión exacta")),
+            loader_version: cx.new(|cx| InputState::new(window, cx).placeholder("Automática para Fabric / Quilt")),
+            username: cx.new(|cx| InputState::new(window, cx).placeholder("Nuevo nombre local (3–16)")),
+            server_name: cx.new(|cx| InputState::new(window, cx).placeholder("Nombre del servidor")),
+            server_addr: cx.new(|cx| InputState::new(window, cx).placeholder("mc.ejemplo.net")),
+            modrinth_query,
+            palette_query,
+            loader: Loader::Vanilla,
+            microsoft: None,
+            auth_device: None,
+            auth_pending: false,
+            content_kind: Default::default(),
+            content_items: Vec::new(),
+            content_archive: None,
+            content_browse_online: false,
+            modrinth_hits: Vec::new(),
+            modrinth_loading: false,
+            worlds: Vec::new(),
+            backups: Vec::new(),
+            screenshots: Vec::new(),
+            cancel,
+            preparing_game: false,
+            cancel_requested: false,
+            edit_name: cx.new(|cx| InputState::new(window, cx).placeholder("Dejar vacío para conservar el nombre")),
+            edit_memory: None,
+            confirm_archive: false,
+            search,
+            settings_search,
+            sort_by: 0,
+            picker: false,
+            account_menu_open: false,
+            command_palette_open: false,
+            settings_tab: SettingsTab::General,
+            visual_fixture: false,
+            component_theme: None,
+            character: crate::character::Character::new(),
+            pending_slim: None,
+            pending_rerender: false,
+            pending_clear_skin: false,
+            local_skin_name: None,
+            studio_tab: 0,
+            eldervale: crate::scene::Scene::new(),
+            hardware: None,
+            hardware_loaded: false,
+            dusk_image: None,
+        };
+        if let Ok(mode) = std::env::var("TFL_GPUI_VISUAL_FIXTURE") {
+            view.setup_fixture(&mode);
+        }
+        view
+    }
+
+    fn setup_fixture(&mut self, mode: &str) {
+        self.visual_fixture = true;
+        self.ready = true;
+        self.prefs.username = "Alex".into();
+        self.prefs.offline_accounts = vec!["Alex".into()];
+        self.prefs.dusk = !mode.contains("animated");
+        self.prefs.theme = if mode.contains("oled") {
+            Theme::Oled
+        } else if mode.contains("light") {
+            Theme::Light
+        } else {
+            Theme::Dark
+        };
+        self.prefs.pixel = !mode.contains("modern");
+        self.prefs.accent = 0x3b82f6;
+        for (name, uuid, loader, version) in [
+            ("Horizontes", "horizons", Loader::Fabric, "1.21.1"),
+            ("Create · New beginnings", "create", Loader::Forge, "1.21.1"),
+            ("Vanilla stories", "vanilla", Loader::Vanilla, "1.21.1"),
+            ("TFL Client 1.8.9", "tfl-selection", Loader::OrnitheGen2, "1.8.9"),
+        ] {
+            self.instances.push(Instance {
+                name: name.into(),
+                uuid: uuid.into(),
+                loader,
+                mc_version: version.into(),
+                loader_version: None,
+                launch_version_id: version.into(),
+                last_played: 1729000000,
+                last_activity: 1729000000,
+                play_time_secs: if uuid == "horizons" { 3600 } else { 12600 },
+                min_memory: None,
+                max_memory: None,
+                extra: Default::default(),
+            });
+        }
+        self.selected = Some("Horizontes".into());
+        if mode.contains("library") {
+            self.page = Page::Library;
+        } else if mode.contains("settings") {
+            self.page = Page::Settings;
+            self.settings_tab = SettingsTab::Appearance;
+        } else if mode.contains("detail") {
+            self.page = Page::Manage;
+            self.detail_tab = DetailTab::Overview;
+            self.selected = Some("Create · New beginnings".into());
+        } else if mode.contains("studio") {
+            self.page = Page::Studio;
+        }
+    }
+
+    fn accept(&mut self, event: Event) {
+        if self.visual_fixture {
+            return;
+        }
+        match event {
+            Event::Ready {
+                instances,
+                prefs,
+                path,
+            } => {
+                self.ready = true;
+                self.pending_slim = Some(prefs.slim_model);
+                self.prefs = prefs;
+                self.path = path;
+                self.set_instances(instances);
+                self.status = "Todo listo".into();
+            }
+            Event::Instances(instances) => self.set_instances(instances),
+            Event::Versions(versions) => self.catalog_versions = versions,
+            Event::Archived(items) => self.archived = items,
+            Event::Preferences(prefs) => {
+                self.busy = false;
+                self.prefs = prefs;
+                self.status = "Preferencias guardadas".into();
+                self.error = false;
+            }
+            Event::Notice(s) => self.status = s,
+            Event::AuthDevice { code, url } => {
+                self.auth_device = Some((code, url));
+                self.status = "Esperando autorización en Microsoft".into();
+            }
+            Event::Content {
+                instance,
+                kind,
+                items,
+            } => {
+                if self.selected.as_deref() == Some(instance.as_str()) && self.content_kind == kind {
+                    self.content_items = items;
+                }
+                self.busy = false;
+                self.error = false;
+                self.status = "Contenido actualizado".into();
+            }
+            Event::ModrinthResults {
+                instance,
+                kind,
+                hits,
+            } => {
+                self.modrinth_loading = false;
+                if self.selected.as_deref() == Some(instance.as_str()) && self.content_kind == kind {
+                    self.modrinth_hits = hits;
+                }
+            }
+            Event::Worlds { instance, items } => {
+                if self.selected.as_deref() == Some(instance.as_str()) {
+                    self.worlds = items;
+                }
+            }
+            Event::Backups { instance, items } => {
+                if self.selected.as_deref() == Some(instance.as_str()) {
+                    self.backups = items;
+                }
+            }
+            Event::Screenshots { instance, items } => {
+                if self.selected.as_deref() == Some(instance.as_str()) {
+                    self.screenshots = items;
+                }
+            }
+            Event::InstanceLog { instance, lines } => {
+                if self.selected.as_deref() == Some(instance.as_str()) {
+                    self.instance_log = lines;
+                }
+            }
+            Event::Cosmetics { skin, cape, slim } => {
+                self.character.set_remote_profile(skin, cape, slim);
+            }
+            Event::LocalSkin { name, skin } => {
+                self.local_skin_name = Some(name.clone());
+                self.character.set_custom_skin(skin);
+                self.status = format!("Skin cargada en vista previa: {name}");
+            }
+            Event::AuthAccount(name) => {
+                self.microsoft = name;
+                self.auth_device = None;
+                self.auth_pending = false;
+            }
+            Event::Error(s) => {
+                self.modrinth_loading = false;
+                self.preparing_game = false;
+                self.cancel_requested = false;
+                self.auth_pending = false;
+                self.auth_device = None;
+                self.busy = false;
+                self.running = None;
+                self.progress = None;
+                self.error = true;
+                self.status = s;
+            }
+            Event::Busy(s) => {
+                self.busy = true;
+                self.status = s;
+                self.progress = None;
+                self.error = false;
+            }
+            Event::Progress {
+                label,
+                current,
+                total,
+            } => {
+                if !self.cancel_requested {
+                    self.status = label;
+                }
+                self.progress = Some((current, total));
+            }
+            Event::Running(s) => {
+                self.preparing_game = false;
+                self.cancel_requested = false;
+                self.running = Some(s.clone());
+                self.busy = true;
+                self.status = format!("{s} en ejecución");
+                self.progress = None;
+            }
+            Event::Log(s) => {
+                if self.logs.len() >= 150 {
+                    self.logs.pop_front();
+                }
+                self.logs.push_back(s);
+            }
+            Event::Idle(s) => {
+                self.preparing_game = false;
+                self.cancel_requested = false;
+                self.auth_pending = false;
+                self.auth_device = None;
+                self.running = None;
+                self.busy = false;
+                self.status = s;
+                self.progress = None;
+                self.error = false;
+            }
+        }
+    }
+
+    fn set_instances(&mut self, instances: Vec<Instance>) {
+        self.instances = instances;
+        if self
+            .selected
+            .as_ref()
+            .is_none_or(|name| !self.instances.iter().any(|i| &i.name == name))
+        {
+            self.selected = self.instances.first().map(|i| i.name.clone());
+        }
+    }
+
+    pub(super) fn send(&mut self, command: Command, starts_busy: bool) {
+        if self.visual_fixture {
+            return;
+        }
+        if self.tx.try_send(command).is_err() {
+            self.status = "El servicio nativo no está disponible".into();
+            self.error = true;
+            return;
+        }
+        if starts_busy {
+            self.busy = true;
+            self.error = false;
+            self.status = "Preparando…".into();
+        }
+    }
+
+    pub(super) fn save(&mut self, prefs: Preferences) {
+        if self.visual_fixture {
+            self.prefs = prefs;
+            return;
+        }
+        if self.ready && !self.busy {
+            self.send(Command::SavePreferences(prefs), true);
+        }
+    }
+
+    pub(super) fn choose(&mut self, page: Page) {
+        self.page = page;
+        self.picker = false;
+        self.account_menu_open = false;
+    }
+
+    pub(super) fn launch_selected(&mut self) {
+        if self.busy || !self.ready {
+            return;
+        }
+        if let Some(name) = self.selected.clone() {
+            self.logs.clear();
+            self.preparing_game = true;
+            self.cancel_requested = false;
+            self.cancel.store(false, std::sync::atomic::Ordering::Release);
+            self.send(Command::Launch(name), true);
+            if !self.busy {
+                self.preparing_game = false;
+            }
+        }
+    }
+
+    fn cancel_preparation(&mut self) {
+        if self.preparing_game {
+            self.cancel.store(true, std::sync::atomic::Ordering::Release);
+            self.cancel_requested = true;
+            self.status = "Cancelación solicitada; espera a que termine la etapa actual.".into();
+        }
+    }
+
+    pub(super) fn button(
+        &self,
+        cx: &Context<Self>,
+        id: impl Into<SharedString>,
+        label: impl Into<SharedString>,
+        active: bool,
+        enabled: bool,
+        action: impl Fn(&mut Self, &mut Context<Self>) + 'static,
+    ) -> AnyElement {
+        let label: SharedString = label.into();
+        self.control(cx, id, div().whitespace_nowrap().child(label).into_any_element(), active, enabled, action)
+    }
+
+    pub(super) fn control(
+        &self,
+        cx: &Context<Self>,
+        id: impl Into<SharedString>,
+        content: AnyElement,
+        primary: bool,
+        enabled: bool,
+        action: impl Fn(&mut Self, &mut Context<Self>) + 'static,
+    ) -> AnyElement {
+        let p = Palette::new(&self.prefs);
+        let bg = if primary && enabled {
+            p.accent
+        } else {
+            p.elevated
+        };
+        let fg = if primary && enabled {
+            p.accent_fg
+        } else if enabled {
+            p.text
+        } else {
+            p.muted
+        };
+        let id: SharedString = id.into();
+        let surf = if primary && enabled {
+            p.surface_accent(bg, true)
+        } else {
+            p.surface(bg, true)
+        };
+        let element = surf
+            .id(id)
+            .flex()
+            .items_center()
+            .justify_center()
+            .gap_2()
+            .px_3()
+            .h(px(34.))
+            .flex_shrink_0()
+            .text_color(rgb(fg))
+            .text_size(px(12.5))
+            .font_weight(FontWeight::SEMIBOLD)
+            .child(content);
+        if enabled {
+            element
+                .cursor_pointer()
+                .hover(move |s| {
+                    if p.pixel {
+                        s.opacity(0.88)
+                    } else {
+                        s.bg(rgb(if primary { p.accent_hover } else { p.border_subtle }))
+                    }
+                })
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    action(this, cx);
+                    cx.notify();
+                }))
+                .into_any_element()
+        } else {
+            element.opacity(0.55).into_any_element()
+        }
+    }
+
+    fn nav(&self, cx: &Context<Self>, page: Page, p: Palette, compact: bool) -> AnyElement {
+        let selected = self.page == page
+            || (page == Page::Library
+                && matches!(self.page, Page::Create | Page::Manage | Page::Content));
+        let color = if selected { p.text } else { p.nav_idle_text };
+        let base = if selected {
+            p.surface_outlined(p.nav_active_bg, p.nav_active_border, false, 5.)
+        } else {
+            div().relative().rounded(px(5.))
+        };
+        base.id(page.label())
+            .flex()
+            .flex_col()
+            .items_center()
+            .justify_center()
+            .gap(if compact { px(5.) } else { px(7.) })
+            .w_full()
+            .h(px(if compact { 52. } else { 62. }))
+            .px_0()
+            .text_color(rgb(color))
+            .cursor_pointer()
+            .hover(move |s| s.bg(rgb(p.nav_hover_bg)).text_color(rgb(p.text)))
+            .child(icon(page.icon(), 18., color))
+            .child(
+                div()
+                    .text_size(px(9.5))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .whitespace_nowrap()
+                    .child(page.label()),
+            )
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.choose(page);
+                cx.notify();
+            }))
+            .into_any_element()
+    }
+
+    pub(super) fn account_name(&self) -> &str {
+        self.microsoft.as_deref().unwrap_or(&self.prefs.username)
+    }
+
+    pub(super) fn selected_instance(&self) -> Option<&Instance> {
+        self.selected
+            .as_ref()
+            .and_then(|name| self.instances.iter().find(|i| &i.name == name))
+    }
+
+    pub(super) fn header(p: Palette, title: &str, desc: &str) -> gpui::Div {
+        let mut h = div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(
+                div()
+                    .text_size(px(20.))
+                    .font_weight(FontWeight::BOLD)
+                    .child(title.to_owned()),
+            );
+        if !desc.is_empty() {
+            h = h.child(p.muted(desc.to_owned()));
+        }
+        h
+    }
+
+    pub(super) fn open_manage(&mut self) {
+        self.edit_memory = self.selected_instance().and_then(|i| i.max_memory);
+        self.confirm_archive = false;
+        self.detail_tab = DetailTab::Overview;
+        self.content_browse_online = false;
+        self.choose(Page::Manage);
+    }
+
+    pub(super) fn instance_mark(&self, i: &Instance, p: Palette, side: f32) -> AnyElement {
+        if i.loader == Loader::OrnitheGen2 || i.extra.get("selection").is_some_and(|v| !v.is_null())
+        {
+            return icon("logo", side, if p.light { 0x0e111c } else { p.text }).into_any_element();
+        }
+        let engine = i
+            .extra
+            .get("server_type")
+            .and_then(|v| v.as_str())
+            .unwrap_or(i.loader.label())
+            .to_ascii_lowercase();
+        if [
+            "vanilla", "fabric", "forge", "neoforge", "quilt", "paper", "purpur", "folia",
+            "divinemc", "leaf", "mohist", "arclight",
+        ]
+        .contains(&engine.as_str())
+        {
+            let asset = visual::asset(
+                &format!("engine-icons/{engine}.png"),
+                &format!("../static/engine-icons/{engine}.png"),
+            );
+            if asset.is_file() {
+                return gpui::img(asset)
+                    .size(px(side))
+                    .object_fit(gpui::ObjectFit::Contain)
+                    .into_any_element();
+            }
+        }
+        icon("boxes", side, p.accent).into_any_element()
+    }
+
+    pub fn can_close(&mut self, cx: &mut Context<Self>) -> bool {
+        if !self.busy {
+            return true;
+        }
+        if self.auth_pending {
+            self.page = Page::Settings;
+            self.status = "Cancela o termina la autorización de Microsoft antes de cerrar.".into();
+            cx.notify();
+            return false;
+        }
+        self.page = Page::Activity;
+        self.status = "Espera a que termine la operación o detén Minecraft antes de cerrar.".into();
+        cx.notify();
+        false
+    }
+
+    pub(super) fn activity(&self, cx: &Context<Self>, p: Palette) -> AnyElement {
+        let mut log = div()
+            .id("native-console")
+            .flex()
+            .flex_col()
+            .gap_1()
+            .max_h(px(360.))
+            .overflow_y_scroll();
+        if self.logs.is_empty() {
+            log = log.child(p.muted("Las líneas del proceso aparecen al lanzar una instancia."));
+        }
+        for line in &self.logs {
+            log = log.child(
+                div()
+                    .text_size(px(12.))
+                    .text_color(rgb(p.muted))
+                    .child(line.clone()),
+            );
+        }
+        div()
+            .flex()
+            .flex_col()
+            .gap_4()
+            .child(Self::header(
+                p,
+                "Actividad",
+                "Estado de descargas y sesiones de Minecraft.",
+            ))
+            .child(
+                p.panel()
+                    .child(div().font_weight(FontWeight::BOLD).child(self.status.clone()))
+                    .child(div().child(self.button(
+                        cx,
+                        "stop-game",
+                        "Detener",
+                        false,
+                        self.running.is_some(),
+                        |s, _| {
+                            s.running = None;
+                            s.send(Command::Stop, false);
+                        },
+                    ))),
+            )
+            .child(
+                p.panel()
+                    .child(div().font_weight(FontWeight::BOLD).child("Consola reciente"))
+                    .child(log),
+            )
+            .into_any_element()
+    }
+}
+
+impl gpui::Render for Launcher {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let p = Palette::new(&self.prefs);
+        if self.page == Page::Home && self.prefs.dusk && self.dusk_image.is_none() {
+            self.dusk_image = Some(crate::scene::dusk_texture());
+        }
+        let light = self.prefs.theme == Theme::Light;
+        if self.component_theme != Some(light) {
+            self.component_theme = Some(light);
+            gpui_component::Theme::change(
+                if light {
+                    gpui_component::ThemeMode::Light
+                } else {
+                    gpui_component::ThemeMode::Dark
+                },
+                Some(window),
+                cx,
+            );
+        }
+        let username = self.account_name().to_owned();
+        if let Some(old) = self.character.set_username(&username) {
+            for texture in old {
+                let _ = window.drop_image(texture);
+            }
+        }
+        if let Some(slim) = self.pending_slim.take()
+            && let Some(old) = self.character.set_slim(slim)
+        {
+            for texture in old {
+                let _ = window.drop_image(texture);
+            }
+        }
+        if self.pending_clear_skin {
+            self.pending_clear_skin = false;
+            if let Some(old) = self.character.clear_custom_skin() {
+                for texture in old {
+                    let _ = window.drop_image(texture);
+                }
+            }
+        }
+        if self.pending_rerender {
+            self.pending_rerender = false;
+            let old = self.character.render_static_now();
+            let _ = window.drop_image(old);
+        }
+        if let Some(old) = self.character.take_old() {
+            let _ = window.drop_image(old);
+        }
+        if let Some(old) = self.eldervale.take_old() {
+            let _ = window.drop_image(old);
+        }
+
+        let size = window.viewport_size();
+        let width = f32::from(size.width);
+        let height = f32::from(size.height);
+        let compact = height <= 680.;
+
+        // Left rail: 86px wide, 5px horizontal padding -> 76px inner button width so "Configuración" fits on ONE line!
+        let mut rail = div()
+            .w(px(86.))
+            .h_full()
+            .flex_shrink_0()
+            .flex()
+            .flex_col()
+            .gap(px(if compact { 5. } else { 10. }))
+            .px(px(5.))
+            .pt(px(4.))
+            .pb(px(12.))
+            .bg(rgb(p.side));
+        for page in [
+            Page::Home,
+            Page::Library,
+            Page::Servers,
+            Page::Studio,
+            Page::Settings,
+        ] {
+            rail = rail.child(self.nav(cx, page, p, compact));
+        }
+        rail = rail.child(div().flex_1()).child(
+            div()
+                .h(px(36.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(icon("logo", 26., p.accent)),
+        );
+
+        let mut titlebar = div()
+            .h(px(if height <= 635. { 44. } else { 54. }))
+            .flex_shrink_0()
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .px(px(14.))
+            .bg(rgb(p.bg))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .window_control_area(gpui::WindowControlArea::Drag)
+                    .text_size(px(20.))
+                    .child(div().font_weight(FontWeight::BOLD).child("TFL"))
+                    .child("Client"),
+            );
+        if matches!(self.page, Page::Manage | Page::Content) {
+            titlebar = titlebar
+                .child(self.control(
+                    cx,
+                    "back-library",
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .whitespace_nowrap()
+                        .child(icon("back", 14., p.text))
+                        .child("Biblioteca")
+                        .into_any_element(),
+                    false,
+                    true,
+                    |s, _| s.choose(Page::Library),
+                ))
+                .child(icon("right", 13., p.muted))
+                .child(
+                    div()
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .whitespace_nowrap()
+                        .child(self.selected.clone().unwrap_or_default()),
+                );
+        }
+
+        let account_pill = p
+            .surface(p.elevated, true)
+            .id("account-menu")
+            .h(px(34.))
+            .pl(px(38.))
+            .pr(px(10.))
+            .flex()
+            .items_center()
+            .gap_2()
+            .flex_shrink_0()
+            .cursor_pointer()
+            .hover(move |s| s.opacity(0.9))
+            .child(
+                gpui::img(self.character.portrait.clone())
+                    .absolute()
+                    .bottom_0()
+                    .left(px(5.))
+                    .w(px(29.))
+                    .h(px(42.))
+                    .object_fit(gpui::ObjectFit::Contain),
+            )
+            .child(
+                div()
+                    .text_size(px(12.5))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(rgb(p.text))
+                    .whitespace_nowrap()
+                    .child(self.account_name().to_owned()),
+            )
+            .child(icon("chevron", 12., p.muted))
+            .on_click(cx.listener(|s, _, _, cx| {
+                s.account_menu_open = !s.account_menu_open;
+                s.command_palette_open = false;
+                cx.notify();
+            }));
+
+        titlebar = titlebar
+            .child(
+                div()
+                    .flex_1()
+                    .h_full()
+                    .window_control_area(gpui::WindowControlArea::Drag),
+            )
+            .child(self.control(
+                cx,
+                "command-search",
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .whitespace_nowrap()
+                    .child(icon("search", 14., p.text))
+                    .child("Ctrl K")
+                    .into_any_element(),
+                false,
+                true,
+                |s, _| {
+                    s.command_palette_open = !s.command_palette_open;
+                    s.account_menu_open = false;
+                },
+            ))
+            .child(self.control(
+                cx,
+                "notices",
+                icon("bell", 15., p.text).into_any_element(),
+                false,
+                true,
+                |s, _| s.choose(Page::Activity),
+            ))
+            .child(self.control(
+                cx,
+                "tasks",
+                icon("activity", 16., p.text).into_any_element(),
+                false,
+                true,
+                |s, _| s.choose(Page::Activity),
+            ))
+            .child(account_pill);
+
+        for (id, glyph) in [
+            ("minimize", "minus"),
+            ("maximize", if window.is_maximized() { "copy" } else { "square" }),
+            ("close", "x"),
+        ] {
+            let key = p
+                .surface(p.elevated, true)
+                .id(id)
+                .w(px(32.))
+                .h(px(if p.pixel { 29. } else { 32. }))
+                .flex()
+                .items_center()
+                .justify_center()
+                .flex_shrink_0()
+                .cursor_pointer()
+                .hover(move |s| {
+                    if id == "close" {
+                        s.bg(rgb(0xa52540))
+                    } else {
+                        s.opacity(0.80)
+                    }
+                })
+                .child(icon(glyph, 14., p.text))
+                .on_click(cx.listener(move |s, _, w, cx| match id {
+                    "minimize" => w.minimize_window(),
+                    "maximize" => w.zoom_window(),
+                    _ => {
+                        if s.can_close(cx) {
+                            w.remove_window();
+                        }
+                    }
+                }));
+            titlebar = titlebar.child(key);
+        }
+
+        let page = match self.page {
+            Page::Home => self.home(cx, p, width, height),
+            Page::Library | Page::Create => self.library(cx, p, width, false),
+            Page::Servers => self.library(cx, p, width, true),
+            Page::Studio => self.studio(cx, p, height, width),
+            Page::Manage | Page::Content => self.detail(cx, p),
+            Page::Settings => self.settings(cx, p),
+            Page::Activity => div()
+                .size_full()
+                .p_4()
+                .bg(rgb(p.workspace))
+                .border_1()
+                .border_color(rgb(p.border))
+                .rounded(px(6.))
+                .child(self.activity(cx, p))
+                .into_any_element(),
+        };
+
+        let mut content = div()
+            .relative()
+            .flex_1()
+            .min_w_0()
+            .min_h_0()
+            .mr(px(12.))
+            .mb(px(12.))
+            .mt(px(2.))
+            .flex()
+            .flex_col()
+            .overflow_hidden()
+            .child(div().flex_1().min_h_0().min_w_0().child(page));
+
+        if self.busy || self.error {
+            let mut status = div()
+                .bg(rgb(p.workspace))
+                .border_t_1()
+                .border_color(rgb(p.border))
+                .px_3()
+                .py_2()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .child(
+                            div()
+                                .size(px(7.))
+                                .rounded_full()
+                                .bg(rgb(if self.error { p.error } else { p.accent })),
+                        )
+                        .child(div().flex_1().text_size(px(12.)).child(self.status.clone()))
+                        .child(self.button(
+                            cx,
+                            "status-activity",
+                            "Actividad",
+                            false,
+                            true,
+                            |s, _| s.choose(Page::Activity),
+                        )),
+                );
+            if self.preparing_game {
+                status = status.child(self.button(
+                    cx,
+                    "cancel-preparation",
+                    if self.cancel_requested {
+                        "Cancelando…"
+                    } else {
+                        "Cancelar preparación"
+                    },
+                    false,
+                    !self.cancel_requested,
+                    |s, _| s.cancel_preparation(),
+                ));
+            }
+            if let Some((current, total)) = self.progress {
+                status = status.child(
+                    div()
+                        .h(px(4.))
+                        .w_full()
+                        .bg(rgb(p.border))
+                        .child(
+                            div()
+                                .h(px(4.))
+                                .bg(rgb(p.accent))
+                                .w(gpui::relative(if total == 0 {
+                                    0.
+                                } else {
+                                    (current as f32 / total as f32).clamp(0., 1.)
+                                })),
+                        ),
+                );
+            }
+            content = content.child(status);
+        }
+
+        let mut root = div()
+            .relative()
+            .size_full()
+            .flex()
+            .flex_col()
+            .bg(rgb(p.bg))
+            .text_color(rgb(p.text))
+            .font_family("Inter")
+            .text_size(px(13.))
+            .child(titlebar)
+            .child(div().flex_1().min_h_0().flex().child(rail).child(content));
+
+        if self.page == Page::Create {
+            root = root.child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .size_full()
+                    .bg(rgba(0x050914aa))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(
+                        p.surface(p.workspace, false)
+                            .w(px(560.))
+                            .max_h(px(height - 60.))
+                            .p_5()
+                            .id("create-dialog")
+                            .overflow_y_scroll()
+                            .child(
+                                div()
+                                    .flex()
+                                    .justify_end()
+                                    .child(self.button(cx, "close-create", "×", false, true, |s, _| {
+                                        s.choose(Page::Library)
+                                    })),
+                            )
+                            .child(self.create_form(cx, p)),
+                    ),
+            );
+        }
+        if self.command_palette_open {
+            root = root.child(self.command_palette_overlay(cx, p));
+        }
+        if self.account_menu_open {
+            root = root.child(self.account_menu_overlay(cx, p));
+        }
+        root
+    }
+}
