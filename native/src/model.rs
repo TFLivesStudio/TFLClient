@@ -170,7 +170,7 @@ impl Store {
         Ok(dest)
     }
 }
-fn require_plain_dir(path: &Path) -> Result<(), String> {
+pub(crate) fn require_plain_dir(path: &Path) -> Result<(), String> {
     let meta = fs::symlink_metadata(path).map_err(err)?;
     if !meta.is_dir() || meta.file_type().is_symlink() { return Err("Carpeta insegura".into()); }
     #[cfg(windows)] {

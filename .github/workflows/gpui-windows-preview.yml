@@ -27,6 +27,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-rust
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        with:
+          workspaces: native -> target
+          key: gpui-windows-preview
       - name: Resolve dependencies
         working-directory: native
         shell: pwsh
@@ -65,7 +69,8 @@ jobs:
           Sin Tauri, WebView2, Bun o Node en la cadena de ejecución.
           Cuenta local o Microsoft temporal (no se guardan credenciales); no importes tu perfil de producción.
           Vanilla/Fabric/Quilt y Forge/NeoForge con versión explícita.
-          TFL Selection, sesiones persistentes, servidores, addons y updater pendientes.
+          Contenido local JAR/ZIP con activación, desactivación y archivado.
+          TFL Selection, sesiones persistentes, tiendas de contenido, servidores, addons y updater pendientes.
           '@ | Set-Content (Join-Path $out 'LEEME.txt') -Encoding utf8
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

@@ -46,9 +46,9 @@ No copiar/mover los datos de producción al perfil experimental.
 | Instancias | Crear/listar/editar nombre y memoria/abrir carpeta/archivar de forma reversible, guardar compatible | Duplicar, recuperar archivo por UI, importación, iconos |
 | Launchwerk/Aqua | Adaptador directo y gestión de proceso | Verificar ejecución real, errores, cancelación, Java, todos los loaders |
 | Cuenta | Local y Microsoft mediante código de dispositivo en navegador, sesión temporal | Verificar Microsoft real, aislamiento de almacén seguro, sesiones persistentes y cambio de cuentas |
-| Descargas | Progreso real, errores | Reintento, recuperación al reiniciar, cola, cancelación |
+| Descargas | Progreso real, errores, cancelación cooperativa de Aqua y entre etapas | Reintento, recuperación al reiniciar, cola y cancelación de procesos de instalación externos |
 | TFL Selection | No migrado | Catálogo firmado, integridad, reparación, identidad, instalación |
-| Mods/contenido | No migrado | Modrinth/CurseForge, dependencia, rollback, export/import, shaders |
+| Mods/contenido | Gestión local de JAR/ZIP con selector nativo, activar/desactivar y archivar | Modrinth/CurseForge, dependencia, rollback, export/import, detalles, validación de compatibilidad |
 | Servidores y mundos | No migrado | Consola interactiva, tareas, copias, EULA, permisos, túneles |
 | Experiencia | Temas y acentos básicos | Pixel, fondos, skins, traducciones, accesibilidad, menús, animaciones |
 | Plataforma | Vista previa Windows | Instalador firmado, shortcuts, tray, updater, macOS/Linux |

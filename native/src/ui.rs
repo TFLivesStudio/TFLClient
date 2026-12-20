@@ -5,10 +5,10 @@ use gpui_component::input::{Input, InputState};
 use std::collections::VecDeque;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Page { Home, Library, Create, Manage, Settings, Activity }
+enum Page { Home, Library, Create, Manage, Content, Settings, Activity }
 impl Page {
     fn label(self) -> &'static str {
-        match self { Self::Home => "Inicio", Self::Library => "Biblioteca", Self::Create => "Crear instancia", Self::Manage => "Gestionar instancia", Self::Settings => "Ajustes", Self::Activity => "Actividad" }
+        match self { Self::Home => "Inicio", Self::Library => "Biblioteca", Self::Create => "Crear instancia", Self::Manage => "Gestionar instancia", Self::Content => "Contenido", Self::Settings => "Ajustes", Self::Activity => "Actividad" }
     }
 }
 #[derive(Clone, Copy)]
@@ -61,10 +61,16 @@ pub struct Launcher {
     microsoft: Option<String>,
     auth_device: Option<(String, String)>,
     auth_pending: bool,
+    content_kind: crate::content::Kind,
+    content_items: Vec<crate::content::Item>,
+    content_archive: Option<String>,
+    cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    preparing_game: bool,
+    cancel_requested: bool,
 }
 impl Launcher {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let (tx, rx) = backend::start();
+        let (tx, rx, cancel) = backend::start();
         cx.spawn(async move |weak, cx| {
             while let Ok(event) = rx.recv().await {
                 if weak.update(cx, |view, cx| {
@@ -84,6 +90,8 @@ impl Launcher {
             username: cx.new(|cx| InputState::new(window, cx).placeholder("Nuevo nombre local")),
             loader: Loader::Vanilla,
             microsoft: None, auth_device: None, auth_pending: false,
+            content_kind: Default::default(), content_items: Vec::new(), content_archive: None,
+            cancel, preparing_game: false, cancel_requested: false,
             edit_name: cx.new(|cx| InputState::new(window, cx).placeholder("Dejar vacío para conservar el nombre")),
             edit_memory: None, confirm_archive: false,
             scene: std::env::current_exe().ok().and_then(|p| p.parent().map(|p| p.join("art/forest.webp")))
@@ -100,13 +108,19 @@ impl Launcher {
             Event::Preferences(prefs) => { self.busy = false; self.prefs = prefs; self.status = "Preferencias guardadas".into(); self.error = false; },
             Event::Notice(s) => self.status = s,
             Event::AuthDevice { code, url } => { self.auth_device = Some((code, url)); self.status = "Esperando autorización en Microsoft".into(); },
+            Event::Content { instance, kind, items } => {
+                if self.selected.as_deref() == Some(instance.as_str()) && self.content_kind == kind { self.content_items = items; }
+                self.busy = false;
+                self.error = false;
+                self.status = "Contenido actualizado".into();
+            },
             Event::AuthAccount(name) => { self.microsoft = name; self.auth_device = None; self.auth_pending = false; },
-            Event::Error(s) => { self.auth_pending = false; self.auth_device = None; self.busy = false; self.running = None; self.progress = None; self.error = true; self.status = s; },
+            Event::Error(s) => { self.preparing_game = false; self.cancel_requested = false; self.auth_pending = false; self.auth_device = None; self.busy = false; self.running = None; self.progress = None; self.error = true; self.status = s; },
             Event::Busy(s) => { self.busy = true; self.status = s; self.progress = None; self.error = false; },
-            Event::Progress { label, current, total } => { self.status = label; self.progress = Some((current, total)); },
-            Event::Running(s) => { self.running = Some(s.clone()); self.busy = true; self.status = format!("{s} en ejecución"); self.progress = None; },
+            Event::Progress { label, current, total } => { if !self.cancel_requested { self.status = label; } self.progress = Some((current, total)); },
+            Event::Running(s) => { self.preparing_game = false; self.cancel_requested = false; self.running = Some(s.clone()); self.busy = true; self.status = format!("{s} en ejecución"); self.progress = None; },
             Event::Log(s) => { if self.logs.len() >= 120 { self.logs.pop_front(); } self.logs.push_back(s); },
-            Event::Idle(s) => { self.auth_pending = false; self.auth_device = None; self.running = None; self.busy = false; self.status = s; self.progress = None; self.error = false; },
+            Event::Idle(s) => { self.preparing_game = false; self.cancel_requested = false; self.auth_pending = false; self.auth_device = None; self.running = None; self.busy = false; self.status = s; self.progress = None; self.error = false; },
         }
     }
     fn set_instances(&mut self, instances: Vec<Instance>) {
@@ -127,7 +141,18 @@ impl Launcher {
         if self.busy || !self.ready { return; }
         if let Some(name) = self.selected.clone() {
             self.logs.clear();
+            self.preparing_game = true;
+            self.cancel_requested = false;
+            self.cancel.store(false, std::sync::atomic::Ordering::Release);
             self.send(Command::Launch(name), true);
+            if !self.busy { self.preparing_game = false; }
+        }
+    }
+    fn cancel_preparation(&mut self) {
+        if self.preparing_game {
+            self.cancel.store(true, std::sync::atomic::Ordering::Release);
+            self.cancel_requested = true;
+            self.status = "Cancelación solicitada; espera a que termine la etapa actual.".into();
         }
     }
     fn button(&self, cx: &Context<Self>, id: impl Into<SharedString>, label: impl Into<SharedString>,
@@ -216,6 +241,11 @@ impl Launcher {
                     s.confirm_archive = false;
                     s.choose(Page::Manage);
                 }))
+                .child(self.button(cx, "lib-content", "Contenido local", false, !self.busy && self.ready && instance.is_supported(), |s,_| {
+                    s.content_kind = if s.selected_instance().is_some_and(|i| i.loader == Loader::Vanilla) { crate::content::Kind::Resources } else { crate::content::Kind::Mods };
+                    s.load_content();
+                    s.choose(Page::Content);
+                }))
                 .child(self.button(cx, "lib-open", "Abrir carpeta", false, !self.busy && self.ready, move |s,_| s.send(Command::OpenFolder(Some(name.clone())), false)));
         } else { detail = detail.child(p.muted("Selecciona una instancia")); }
         div().flex().flex_col().gap_4()
@@ -254,6 +284,72 @@ impl Launcher {
         div().flex().flex_col().gap_5()
             .child(Self::header(p, "Crear instancia", "Elige una versión y personaliza la instalación."))
             .child(form).into_any_element()
+    }
+    fn load_content(&mut self) {
+        self.content_items.clear();
+        self.content_archive = None;
+        if let Some(name) = self.selected.clone() { self.send(Command::ListContent(name, self.content_kind), true); }
+    }
+    fn pick_content(&mut self, cx: &mut Context<Self>) {
+        if self.busy { return; }
+        let Some(name) = self.selected.clone() else { return; };
+        let kind = self.content_kind;
+        let result = cx.prompt_for_paths(gpui::PathPromptOptions {
+            files: true, directories: false, multiple: true,
+            prompt: Some(format!("Añadir {}", kind.label()).into()),
+        });
+        // This waits for the operating system's picker without blocking the UI.
+        cx.spawn(async move |weak,cx| {
+            if let Ok(Ok(Some(paths))) = result.await && !paths.is_empty() {
+                let _ = weak.update(cx, |s,cx| {
+                    if !s.busy && s.selected.as_deref() == Some(name.as_str()) && s.content_kind == kind {
+                        s.send(Command::AddContent(name.clone(), kind, paths), true); cx.notify();
+                    }
+                });
+            }
+        }).detach();
+    }
+    fn content(&self, cx: &Context<Self>, p: Palette) -> AnyElement {
+        let Some(instance) = self.selected_instance() else { return div().child("Selecciona una instancia.").into_any_element(); };
+        let mut tabs = div().flex().gap_2();
+        for kind in [crate::content::Kind::Mods, crate::content::Kind::Resources, crate::content::Kind::Shaders] {
+            let enabled = !self.busy && (kind != crate::content::Kind::Mods || instance.loader != Loader::Vanilla);
+            tabs = tabs.child(self.button(cx, format!("content-{}", kind.label()), kind.label(), kind == self.content_kind, enabled, move |s,_| {
+                s.content_kind = kind; s.load_content();
+            }));
+        }
+        let mut list = div().flex().flex_col().gap_2();
+        if self.content_items.is_empty() {
+            list = list.child(p.panel().child(p.muted("No hay archivos en esta categoría.")));
+        }
+        for (index,item) in self.content_items.iter().enumerate() {
+            let filename = item.name.clone();
+            let archive = filename.clone();
+            let confirmed = self.content_archive.as_deref() == Some(filename.as_str());
+            let row = p.panel().p_3().child(div().font_weight(FontWeight::SEMIBOLD).child(filename.clone()))
+                .child(p.muted(format!("{} · {:.1} MB", if item.enabled { "Activado" } else { "Desactivado" }, item.bytes as f64 / 1_048_576.)))
+                .child(div().flex().gap_2()
+                    .child(self.button(cx, format!("toggle-{index}"), if item.enabled { "Desactivar" } else { "Activar" }, false, !self.busy, move |s,_| {
+                        if let Some(name) = s.selected.clone() { s.send(Command::ToggleContent(name, s.content_kind, filename.clone()), true); }
+                    }))
+                    .child(self.button(cx, format!("archive-content-{index}"), if confirmed { "Confirmar archivo" } else { "Archivar" }, confirmed, !self.busy, move |s,_| {
+                        if s.content_archive.as_deref() == Some(archive.as_str()) {
+                            if let Some(name) = s.selected.clone() { s.send(Command::ArchiveContent(name, s.content_kind, archive.clone()), true); }
+                            s.content_archive = None;
+                        } else { s.content_archive = Some(archive.clone()); }
+                    })));
+            list = list.child(row);
+        }
+        let name = instance.name.clone();
+        div().flex().flex_col().gap_4().child(Self::header(p, "Contenido local", &instance.name))
+            .child(tabs)
+            .child(p.muted("Instala únicamente archivos de confianza, compatibles con tu versión y loader. No se resuelven dependencias de archivos locales."))
+            .child(div().flex().gap_2()
+                .child(self.button(cx, "pick-content", "Añadir archivos", true, !self.busy, |s,cx| s.pick_content(cx)))
+                .child(self.button(cx, "open-content-folder", "Abrir carpeta", false, !self.busy, move |s,_| s.send(Command::OpenContentFolder(name.clone(), s.content_kind), false)))
+                .child(self.button(cx, "reload-content", "Actualizar", false, !self.busy, |s,_| s.load_content())))
+            .child(list)
+            .child(self.button(cx, "content-back", "Volver a biblioteca", false, true, |s,_| s.choose(Page::Library))).into_any_element()
     }
     fn manage(&self, cx: &Context<Self>, p: Palette) -> AnyElement {
         let Some(instance) = self.selected_instance() else {
@@ -376,13 +472,16 @@ impl gpui::Render for Launcher {
             .child(div().font_weight(FontWeight::SEMIBOLD).child(self.account_name().to_owned())).child(p.muted(if self.microsoft.is_some() { "Microsoft · Sesión temporal" } else { "Cuenta local · Perfil aislado" })));
         let page = match self.page {
             Page::Home => self.home(cx, p), Page::Library => self.library(cx, p), Page::Create => self.create(cx, p),
-            Page::Manage => self.manage(cx, p), Page::Settings => self.settings(cx, p), Page::Activity => self.activity(cx, p),
+            Page::Manage => self.manage(cx, p), Page::Content => self.content(cx, p), Page::Settings => self.settings(cx, p), Page::Activity => self.activity(cx, p),
         };
         let mut footer = div().flex().flex_col().gap_2().px_5().py_3().border_t_1().border_color(rgb(p.border)).bg(rgb(p.side))
             .child(div().flex().gap_2().items_center()
                 .child(div().w(px(7.)).h(px(7.)).rounded_md().bg(rgb(if self.error { 0xf87171 } else if self.busy { p.accent } else { 0x34d399 })))
                 .child(div().text_size(px(13.)).flex_1().child(self.status.clone()))
                 .child(self.button(cx, "status-activity", "Actividad", false, true, |s,_| s.choose(Page::Activity))));
+        if self.preparing_game {
+            footer = footer.child(self.button(cx, "cancel-preparation", if self.cancel_requested { "Cancelando…" } else { "Cancelar preparación" }, false, !self.cancel_requested, |s,_| s.cancel_preparation()));
+        }
         if let Some((current, total)) = self.progress {
             footer = footer.child(div().flex().gap_2().items_center().child(div().flex_1().h(px(5.)).rounded_md().bg(rgb(p.border))
                 .child(div().h(px(5.)).rounded_md().bg(rgb(p.accent)).w(gpui::relative(if total == 0 { 0.0 } else { (current as f32 / total as f32).clamp(0., 1.) }))))
