@@ -663,9 +663,9 @@ impl Launcher {
         let model=div().id("studio-model").relative().w_full().h(px((height*0.39).clamp(245.,310.))).flex().items_center().justify_center().cursor_pointer().border_b_1().border_color(rgb(p.border))
             .child(div().absolute().top_3().left_3().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).child("MI APARIENCIA"))
             .child(gpui::img(self.character.image.clone()).h(px((height*0.35).clamp(210.,276.))).w(px((height*0.35).clamp(210.,276.)*0.8)).object_fit(gpui::ObjectFit::Contain))
-            .on_mouse_down(gpui::MouseButton::Left,cx.listener(|s,e,_,_|s.character.start_drag(f32::from(e.position.x))))
-            .on_mouse_move(cx.listener(|s,e,w,cx| {if e.pressed_button==Some(gpui::MouseButton::Left) {if let Some(old)=s.character.drag(f32::from(e.position.x)){let _=w.drop_image(old);cx.notify();}} else{s.character.end_drag();}}))
-            .on_mouse_up(gpui::MouseButton::Left,cx.listener(|s,_,_,_|s.character.end_drag()));
+            .on_mouse_down(gpui::MouseButton::Left,cx.listener(|s,e: &gpui::MouseDownEvent,_,_|s.character.start_drag(f32::from(e.position.x))))
+            .on_mouse_move(cx.listener(|s,e: &gpui::MouseMoveEvent,w,cx| {if e.pressed_button==Some(gpui::MouseButton::Left) {if let Some(old)=s.character.drag(f32::from(e.position.x)){let _=w.drop_image(old);cx.notify();}} else{s.character.end_drag();}}))
+            .on_mouse_up(gpui::MouseButton::Left,cx.listener(|s,_: &gpui::MouseUpEvent,_,_|s.character.end_drag()));
         let wardrobe=match self.studio_tab {
             2=>div().flex().flex_col().gap_3().child(div().font_weight(FontWeight::SEMIBOLD).child("Mis cuentas"))
                 .child(p.surface(p.panel,false).p_3().flex().items_center().gap_3().child(gpui::img(self.character.head.clone()).size(px(32.))).child(self.account_name().to_owned()))
