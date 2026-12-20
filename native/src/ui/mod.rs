@@ -1100,6 +1100,7 @@ impl Launcher {
         }
         if self.tx.try_send(command).is_err() {
             self.status = "El servicio nativo no está disponible".into();
+            self.push_notice(NoticeKind::Error, "Error", self.status.clone());
             self.error = true;
             return;
         }
@@ -1344,12 +1345,14 @@ impl Launcher {
         if self.auth_pending {
             self.page = Page::Settings;
             self.status = "Cancela o termina la autorización de Microsoft antes de cerrar.".into();
+            self.push_notice(NoticeKind::Info, "Microsoft", self.status.clone());
+            self.settings_tab = SettingsTab::Accounts;
             cx.notify();
             return false;
         }
         self.activity_drawer_open = true;
         self.unread_notices = 0;
-        self.status = "Espera a que termine la operación o detén Minecraft antes de cerrar.".into();
+        self.push_notice(NoticeKind::Info, "TFL Client", "Espera a que termine la operación o detén Minecraft antes de cerrar.");
         cx.notify();
         false
     }
@@ -1710,7 +1713,7 @@ impl gpui::Render for Launcher {
             Page::Settings => self.settings(cx, p),
         };
 
-        let mut content = div()
+        let content = div()
             .relative()
             .flex_1()
             .min_w_0()
@@ -1722,75 +1725,6 @@ impl gpui::Render for Launcher {
             .flex_col()
             .overflow_hidden()
             .child(div().flex_1().min_h_0().min_w_0().flex().flex_col().child(page));
-
-        if (self.busy || self.error) && !self.activity_drawer_open {
-            let mut status = div()
-                .bg(rgb(p.workspace))
-                .border_t_1()
-                .border_color(rgb(p.border))
-                .px_3()
-                .py_2()
-                .flex()
-                .flex_col()
-                .gap_1()
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap_2()
-                        .child(
-                            div()
-                                .size(px(7.))
-                                .rounded_full()
-                                .bg(rgb(if self.error { p.error } else { p.accent })),
-                        )
-                        .child(div().flex_1().text_size(px(12.)).child(self.status.clone()))
-                        .child(self.button(
-                            cx,
-                            "status-activity",
-                            self.t("Ver panel", "Open panel"),
-                            false,
-                            true,
-                            |s, _| {
-                                s.activity_drawer_open = true;
-                                s.unread_notices = 0;
-                            },
-                        )),
-                );
-            if self.preparing_game {
-                status = status.child(self.button(
-                    cx,
-                    "cancel-preparation",
-                    if self.cancel_requested {
-                        self.t("Cancelando…", "Cancelling…")
-                    } else {
-                        self.t("Cancelar preparación", "Cancel preparation")
-                    },
-                    false,
-                    !self.cancel_requested,
-                    |s, _| s.cancel_preparation(),
-                ));
-            }
-            if let Some((current, total)) = self.progress {
-                status = status.child(
-                    div()
-                        .h(px(4.))
-                        .w_full()
-                        .bg(rgb(p.border))
-                        .child(
-                            div()
-                                .h(px(4.))
-                                .bg(rgb(p.accent))
-                                .w(gpui::relative(if total == 0 {
-                                    0.
-                                } else {
-                                    (current as f32 / total as f32).clamp(0., 1.)
-                                })),
-                        ),
-                );
-            }
-            content = content.child(status);
-        }
 
         let font_family = match self.prefs.font_family.as_str() {
             "nunito" => "Nunito",

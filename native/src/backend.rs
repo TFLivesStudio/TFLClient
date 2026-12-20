@@ -298,7 +298,9 @@ async fn run(rx: &Receiver<Command>, tx: &Sender<Event>, cancel: &AtomicBool) ->
     }
     let _ = tx.try_send(Event::AddonsCatalog(crate::addons::list_addons(&store)));
     while let Ok(cmd) = rx.recv().await {
-        let result = match cmd {
+        // Keep command-local errors (including early returns and ?) from
+        // terminating the command receiver and abandoning subsequent requests.
+        let result: Result<()> = async { match cmd {
             Command::FetchVersions => {
                 if let Some(list) = &cached_versions {
                     let _ = tx.send(Event::Versions(list.clone())).await;
@@ -1041,7 +1043,7 @@ async fn run(rx: &Receiver<Command>, tx: &Sender<Event>, cancel: &AtomicBool) ->
                 result
             }
             Command::Stop => Ok(()),
-        };
+        } }.await;
         if let Err(e) = result {
             let _ = tx.send(Event::Error(e)).await;
         }
