@@ -105,7 +105,14 @@ jobs:
             do {
               Start-Sleep -Milliseconds 250
               $process.Refresh()
-              if ($process.HasExited) { throw "GPUI exited with $($process.ExitCode)" }
+              if ($process.HasExited) {
+                $panicLog = Join-Path $env:LOCALAPPDATA 'TFLClient-GPUI-Preview\panic.log'
+                if (Test-Path $panicLog) {
+                  Write-Host '=== panic.log ==='
+                  Get-Content $panicLog | Write-Host
+                }
+                throw "GPUI exited with $($process.ExitCode)"
+              }
               if ($process.MainWindowHandle -ne 0 -and $process.Responding -and $process.MainWindowTitle -like '*GPUI Preview*') {
                 $sw.Stop()
                 Start-Sleep -Seconds 2

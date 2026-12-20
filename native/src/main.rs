@@ -23,6 +23,16 @@ use gpui::{
 use gpui_component::Root;
 
 fn main() {
+    std::panic::set_hook(Box::new(|info| {
+        let base = std::env::var_os("LOCALAPPDATA")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(std::env::temp_dir);
+        let dir = base.join("TFLClient-GPUI-Preview");
+        let _ = std::fs::create_dir_all(&dir);
+        let msg = format!("{info}\n{}", std::backtrace::Backtrace::force_capture());
+        let _ = std::fs::write(dir.join("panic.log"), &msg);
+        eprintln!("{msg}");
+    }));
     Application::new().with_assets(visual::Assets).run(|cx: &mut App| {
         gpui_component::init(cx);
         let _ = cx.text_system().add_fonts(vec![std::borrow::Cow::Borrowed(include_bytes!(
