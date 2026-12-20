@@ -15,6 +15,7 @@ mod servers;
 mod theme;
 mod ui;
 mod visual;
+mod window_controls;
 mod worlds;
 
 use gpui::{
@@ -63,9 +64,14 @@ fn main() {
                 }),
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 window_min_size: Some(size(px(800.), px(600.))),
+                is_movable: true,
+                is_resizable: true,
+                is_minimizable: true,
                 ..Default::default()
             },
             |window, cx| {
+                #[cfg(windows)]
+                window_controls::install(window);
                 let view = cx.new(|cx| ui::Launcher::new(window, cx));
                 let weak = view.downgrade();
                 window.on_window_should_close(cx, move |_, cx| {

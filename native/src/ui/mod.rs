@@ -16,7 +16,7 @@ use crate::theme::Palette;
 use crate::visual::{self, icon};
 use gpui::{
     AnyElement, Context, Entity, FontWeight, RenderImage, SharedString, StyledImage, Window,
-    WindowControlArea, div, px, rgb, prelude::*,
+    div, px, rgb, prelude::*,
 };
 use gpui_component::InteractiveElementExt;
 use gpui_component::input::InputState;
@@ -1511,13 +1511,10 @@ impl gpui::Render for Launcher {
                     .flex()
                     .items_center()
                     .gap_1()
-                    .window_control_area(WindowControlArea::Drag)
                     .text_size(px(20.))
                     .child(div().font_weight(FontWeight::BOLD).child("TFL"))
                     .child("Client")
-                    .when(cfg!(not(target_os = "windows")), |d| {
-                        d.on_double_click(|_, w, _| w.zoom_window())
-                    }),
+                    .on_mouse_down(gpui::MouseButton::Left, crate::window_controls::drag),
             );
         if matches!(self.page, Page::Manage | Page::Content) {
             titlebar = titlebar
@@ -1624,10 +1621,7 @@ impl gpui::Render for Launcher {
                     .id("titlebar-spacer-drag")
                     .flex_1()
                     .h_full()
-                    .window_control_area(WindowControlArea::Drag)
-                    .when(cfg!(not(target_os = "windows")), |d| {
-                        d.on_double_click(|_, w, _| w.zoom_window())
-                    }),
+                    .on_mouse_down(gpui::MouseButton::Left, crate::window_controls::drag),
             )
             .child(self.control(
                 cx,
@@ -1665,14 +1659,10 @@ impl gpui::Render for Launcher {
             .child(account_pill);
 
         let is_max = window.is_maximized();
-        for (id, glyph, area) in [
-            ("minimize", "minus", WindowControlArea::Min),
-            (
-                "maximize",
-                if is_max { "copy" } else { "square" },
-                WindowControlArea::Max,
-            ),
-            ("close", "x", WindowControlArea::Close),
+        for (id, glyph) in [
+            ("minimize", "minus"),
+            ("maximize", if is_max { "copy" } else { "square" }),
+            ("close", "x"),
         ] {
             let key = p
                 .surface(p.elevated, true)
@@ -1692,18 +1682,15 @@ impl gpui::Render for Launcher {
                     }
                 })
                 .child(icon(glyph, 14., p.text))
-                .when(cfg!(target_os = "windows"), |d| d.window_control_area(area))
-                .when(cfg!(not(target_os = "windows")), |d| {
-                    d.on_click(cx.listener(move |s, _, w, cx| match id {
-                        "minimize" => w.minimize_window(),
-                        "maximize" => w.zoom_window(),
-                        _ => {
-                            if s.can_close(cx) {
-                                w.remove_window();
-                            }
+                .on_click(cx.listener(move |s, _, w, cx| match id {
+                    "minimize" => w.minimize_window(),
+                    "maximize" => crate::window_controls::toggle_maximize(w),
+                    _ => {
+                        if s.can_close(cx) {
+                            w.remove_window();
                         }
-                    }))
-                });
+                    }
+                }));
             titlebar = titlebar.child(key);
         }
 
