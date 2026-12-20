@@ -24,6 +24,7 @@ impl AssetSource for Assets {
             "right" => r#"<path d="m9 6 6 6-6 6"/>"#,
             "arrow" => r#"<path d="M7 17 17 7M7 7h10v10"/>"#,
             "back" => r#"<path d="m12 5-7 7 7 7M5 12h14"/>"#,
+            "switch" => r#"<path d="M4 8h16m-4-4 4 4-4 4M20 16H4m4-4-4 4 4 4"/>"#,
             "play" => r#"<path d="m8 5 12 7-12 7Z" fill="currentColor"/>"#,
             "cpu" => r#"<rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v4m6-4v4M9 18v4m6-4v4M2 9h4m-4 6h4m12-6h4m-4 6h4"/>"#,
             "history" => r#"<path d="M3 12a9 9 0 1 0 3-7L3 8m0-5v5h5m4-1v5l3 2"/>"#,

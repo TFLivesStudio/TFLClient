@@ -20,19 +20,23 @@ try {
     await page.waitForTimeout(1300);
     await page.screenshot({path:out+'/home-'+style+'-'+theme+'.png'});
     await page.locator('.deck-rail button').nth(1).click();
-    await page.locator('.compact-library').waitFor();
+    await page.locator('.compact-library .instance-open').first().waitFor();
+    await page.waitForTimeout(400);
     await page.screenshot({path:out+'/library-'+style+'-'+theme+'.png'});
     await page.locator('.compact-library .instance-open').first().click();
     await page.locator('.reference-instance').waitFor();
+    await page.waitForTimeout(400);
     await page.screenshot({path:out+'/detail-'+style+'-'+theme+'.png'});
     await page.locator('.deck-rail button').nth(3).click();
     await page.locator('.studio-refresh').waitFor();
+    await page.waitForTimeout(400);
     await page.screenshot({path:out+'/studio-'+style+'-'+theme+'.png'});
     await page.locator('.deck-rail button').nth(4).click();
     await page.locator('.settings-refresh').waitFor();
     const appearance=page.locator('.panel-tabs .ptab').filter({hasText:/apariencia|appearance/i});
     await appearance.first().click();
     await page.locator('.style-option').first().waitFor();
+    await page.waitForTimeout(400);
     await page.screenshot({path:out+'/settings-'+style+'-'+theme+'.png'});
     await page.close();
   }

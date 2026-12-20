@@ -86,7 +86,9 @@ cycle, reflections, waves, cloud shapes, flags and wind. The build-time
 generator extracts indexed layers from the original owned asset; the launcher
 itself has no JS, browser, or canvas runtime. Frame production is bounded to
 Home and releases old GPU textures. A native textured cuboid renderer replaces
-the flat Steve approximation, with mouse rotation in Studio. The original
+the flat Steve approximation, with mouse rotation in Studio. RC8’s original
+name-derived offline skin atlas is generated natively rather than using Steve
+as a generic substitution. The original
 Inter and Nunito fonts and the original engine icon assets are packaged.
 
 These ports still require Windows screenshot review and real-user testing.

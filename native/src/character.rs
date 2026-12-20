@@ -1,5 +1,5 @@
 //! Native, texture-mapped orthographic Minecraft character renderer.
-//! The source is the same 64x64 fallback atlas as RC8; a z-buffer resolves
+//! RC8’s original name-derived 64x64 outfit atlas; a z-buffer resolves
 //! overlapping limbs. It renders only when the selected rotation changes.
 use gpui::RenderImage;
 use image::{Frame, Rgba, RgbaImage};
@@ -88,18 +88,72 @@ fn render(skin:&RgbaImage, yaw:f32)->Arc<RenderImage> {
     let frames: smallvec::SmallVec<[Frame;1]> = smallvec::smallvec![Frame::new(r.buf)];
     Arc::new(RenderImage::new(frames))
 }
+// Port of src/lib/visual/offlineSkin.ts, including transparent overlay regions.
+fn fallback_skin(username: &str) -> RgbaImage {
+    let id=username.to_lowercase().encode_utf16().fold(0u32,|h,c|h.wrapping_mul(31).wrapping_add(c as u32)) as usize%4;
+    let palettes=[
+        [0xf1bb92,0x4c302a,0x794738,0x244860,0x74c8c6,0xeff6ed],
+        [0xbe805a,0x281d26,0x513546,0x492e56,0xc77376,0xffe4c3],
+        [0xf3c29e,0x853b21,0xcc7034,0x254941,0x82ad72,0xffeeca],
+        [0x92583e,0x251a16,0x472f27,0x253353,0x6781cb,0xf5c66e],
+    ];
+    let [skin,hair,fringe,coat,trim,light]=palettes[id];
+    let mut atlas=RgbaImage::new(64,64);
+    let mut rect=|x:u32,y:u32,w:u32,h:u32,c:u32| {
+        let color=Rgba([(c>>16) as u8,(c>>8) as u8,c as u8,255]);
+        for v in y..y+h { for u in x..x+w {atlas.put_pixel(u,v,color);}}
+    };
+    rect(0,0,32,16,hair);rect(0,12,24,4,skin);rect(8,10,8,6,skin);
+    rect(8,10,2,2,fringe);rect(14,10,2,1,hair);
+    for x in [9,13] {rect(x,12,2,1,0xfff8f3);rect(if x==9{10}else{13},12,1,1,0x203444);}
+    rect(11,14,2,1,0x7f4339);rect(32,8,32,2,hair);
+    rect(40,9,4,1,fringe);rect(40,10,1,2,hair);rect(43,10,2,1,hair);rect(46,9,2,2,fringe);
+    rect(16,16,24,16,coat);rect(16,23,24,3,trim);rect(16,26,24,1,light);
+    rect(22,20,4,1,skin);rect(23,21,2,1,skin);
+    rect(21,36,1,4,light);rect(26,36,1,5,light);rect(32,36,8,4,coat);rect(33,40,6,1,trim);
+    for (x,y) in [(40,16),(32,48)]{
+        rect(x,y,16,16,coat);rect(x,y+7,16,3,trim);rect(x,y+10,16,1,light);rect(x,y+14,16,2,skin);rect(x+8,y,4,4,skin);
+    }
+    for (x,y) in [(0,16),(16,48)]{
+        rect(x,y,16,16,0x273044);rect(x+4,y+4,1,10,0x343f54);rect(x,y+13,16,2,coat);
+        rect(x,y+15,16,1,light);rect(x+8,y,4,4,light);
+    }
+    atlas
+}
+fn face_head(skin:&RgbaImage)->Arc<RenderImage>{
+    let mut out=RgbaImage::new(64,64);
+    for y in 0..64{for x in 0..64{
+        let overlay=skin.get_pixel(40+x/8,8+y/8);
+        let p=if overlay[3]>0{overlay}else{skin.get_pixel(8+x/8,8+y/8)};
+        out.put_pixel(x,y,Rgba([p[2],p[1],p[0],p[3]]));
+    }}
+    let frames:smallvec::SmallVec<[Frame;1]>=smallvec::smallvec![Frame::new(out)];
+    Arc::new(RenderImage::new(frames))
+}
 pub struct Character {
     skin: RgbaImage,
+    username:String,
+    pub head: Arc<RenderImage>,
     pub image: Arc<RenderImage>,
     angle:f32,
     drag:Option<f32>,
 }
 impl Character {
     pub fn new()->Self {
-        let skin=image::load_from_memory(include_bytes!("../../static/skins/steve.png")).expect("valid checked-in fallback skin").to_rgba8();
-        let angle=0.12;
+        let username=String::from("Player");
+        let skin=fallback_skin(&username);
+        let head=face_head(&skin);
+        let angle=-0.22;
         let view=render(&skin,angle);
-        Self{skin,image:view,angle,drag:None}
+        Self{skin,username,head,image:view,angle,drag:None}
+    }
+    pub fn set_username(&mut self, username:&str)->Option<[Arc<RenderImage>;2]> {
+        if self.username==username{return None;}
+        self.username=username.to_owned();self.skin=fallback_skin(username);
+        self.angle=-0.22;
+        let old_head=std::mem::replace(&mut self.head,face_head(&self.skin));
+        let old_model=std::mem::replace(&mut self.image,render(&self.skin,self.angle));
+        Some([old_head,old_model])
     }
     pub fn start_drag(&mut self,x:f32){self.drag=Some(x);}
     pub fn end_drag(&mut self){self.drag=None;}
@@ -112,13 +166,20 @@ impl Character {
         Some(std::mem::replace(&mut self.image,render(&self.skin,self.angle)))
     }
     pub fn reset(&mut self)->Arc<RenderImage> {
-        self.angle=0.12;self.drag=None;
+        self.angle=-0.22;self.drag=None;
         std::mem::replace(&mut self.image,render(&self.skin,self.angle))
     }
 }
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[test]fn palette_matches_rc8_alex(){
+        let a=fallback_skin("Alex");
+        assert_eq!(a.get_pixel(8,8).0,[0x85,0x3b,0x21,255]);
+        assert_eq!(a.get_pixel(18,25).0,[0x82,0xad,0x72,255]);
+        assert_eq!(a.get_pixel(63,63).0,[0,0,0,0]);
+        assert_eq!(a,fallback_skin("aLeX"));
+    }
     #[test]fn native_character_is_visible(){
         let c=Character::new();
         let data=c.image.as_bytes(0).unwrap();

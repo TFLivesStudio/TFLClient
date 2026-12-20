@@ -76,6 +76,7 @@ pub struct Launcher {
     settings_tab: SettingsTab,
     detail_management: bool,
     visual_fixture: bool,
+    component_theme: Option<bool>,
     character: crate::character::Character,
     studio_tab: u8,
     eldervale: crate::scene::Scene,
@@ -130,18 +131,18 @@ impl Launcher {
             cancel, preparing_game: false, cancel_requested: false,
             edit_name: cx.new(|cx| InputState::new(window, cx).placeholder("Dejar vacío para conservar el nombre")),
             edit_memory: None, confirm_archive: false,
-            search, sort_by: 0, picker: false, settings_tab: SettingsTab::General, detail_management: false, visual_fixture: false, character: crate::character::Character::new(), studio_tab: 0, eldervale: crate::scene::Scene::new(),
+            search, sort_by: 0, picker: false, settings_tab: SettingsTab::General, detail_management: false, visual_fixture: false, component_theme: None, character: crate::character::Character::new(), studio_tab: 0, eldervale: crate::scene::Scene::new(),
         };
         if let Ok(mode) = std::env::var("TFL_GPUI_VISUAL_FIXTURE") { view.setup_fixture(&mode); }
         view
     }
     fn setup_fixture(&mut self, mode:&str) {
-        self.visual_fixture=true; self.ready=true; self.prefs.username="Alex".into(); self.prefs.dusk=true;
+        self.visual_fixture=true; self.ready=true; self.prefs.username="Alex".into(); self.prefs.dusk=!mode.contains("animated");
         self.prefs.theme=if mode.contains("oled") {Theme::Oled} else if mode.contains("light") {Theme::Light} else {Theme::Dark};
         self.prefs.pixel=!mode.contains("modern");
         self.prefs.accent=0x3b82f6;
         for (name,uuid,loader,version) in [("Horizontes","horizons",Loader::Fabric,"1.21.1"),("Create · New beginnings","create",Loader::Forge,"1.21.1"),("Vanilla stories","vanilla",Loader::Vanilla,"1.21.1"),("TFL Client 1.8.9","tfl-selection",Loader::OrnitheGen2,"1.8.9")] {
-            self.instances.push(Instance {name:name.into(),uuid:uuid.into(),loader,mc_version:version.into(),loader_version:None,launch_version_id:version.into(),last_played:1729000000,last_activity:1729000000,play_time_secs:12600,min_memory:None,max_memory:None,extra:Default::default()});
+            self.instances.push(Instance {name:name.into(),uuid:uuid.into(),loader,mc_version:version.into(),loader_version:None,launch_version_id:version.into(),last_played:1729000000,last_activity:1729000000,play_time_secs:3600,min_memory:None,max_memory:None,extra:Default::default()});
         }
         self.selected=Some("Horizontes".into());
         if mode.contains("library") {self.page=Page::Library;} else if mode.contains("settings") {self.page=Page::Settings;self.settings_tab=SettingsTab::Appearance;} else if mode.contains("detail") {self.page=Page::Manage;} else if mode.contains("studio") {self.page=Page::Studio;}
@@ -279,7 +280,7 @@ impl Launcher {
             let key = if can_play {key.cursor_pointer().hover(|s|s.opacity(0.86)).on_click(cx.listener(|s,_,_,cx| {s.launch_selected();cx.notify();})).into_any_element()} else {key.into_any_element()};
             play = play.child(detail).child(div().flex().w_full().h(px((height*0.10).clamp(58.,78.))).child(key)
                 .child(visual::surface(p.pixel,0xd9dce1,launch_frame,true,4.).id("home-picker").w(px(76.)).h_full().flex().items_center().justify_center().gap_1().cursor_pointer()
-                    .child(icon("boxes",20.,0x1c3455)).child(icon("chevron",17.,0x1c3455))
+                    .child(icon("switch",19.,0x0c1019))
                     .on_click(cx.listener(|s,_,_,cx| {s.picker=!s.picker;cx.notify();}))));
         } else {
             play = play.child(visual::surface(p.pixel,0xe7e9ee,Frame {edge:0x080b12,high:0xffffff,low:0xa2a8b5},true,4.)
@@ -301,7 +302,8 @@ impl Launcher {
                     // Keep the RC8 curated addresses; server launch is still unavailable.
                     let mut quick = visual::surface(p.pixel,0x080c15,Frame {edge:0x050810,high:0x526484,low:0x080c15},false,4.).flex().items_center().justify_center().gap_2().h(px(44.)).px_3().max_w(px(hero_w-20.));
                     quick = quick.child(div().text_size(px(11.)).text_color(rgb(p.accent)).child("Acceso rápido"));
-                    for (idx, address) in ["mc.hypixel.net","jogar.mush.com.br","mc.universocraft.com","mc.hycraft.us"].iter().enumerate() {
+                    let addresses=if self.visual_fixture {["play.example.test","mc.hypixel.net","jogar.mush.com.br","mc.universocraft.com"]}else{["mc.hypixel.net","jogar.mush.com.br","mc.universocraft.com","mc.hycraft.us"]};
+                    for (idx, address) in addresses.iter().enumerate() {
                         if hero_w < 650. && idx > 1 {break;}
                         let address = address.to_string();
                         quick = quick.child(div().id(SharedString::from(format!("quick-{idx}"))).flex().items_center().gap_1().cursor_pointer()
@@ -323,8 +325,12 @@ impl Launcher {
         if show_feed {
             let mut feed = div().id("home-feed").w(px(feed_w)).flex_shrink_0().h_full().flex().flex_col().gap_3().overflow_y_scroll();
             if self.prefs.home_servers {
-                feed=feed.child(Self::feed_panel(p,"Mis servidores","globe").flex_1().min_h(px(110.))
-                    .child(div().flex_1().flex().items_center().justify_center().child(self.button(cx,"feed-server","Añadir un servidor",false,true,|s,_|s.choose(Page::Servers)))));
+                let contents=if self.visual_fixture {
+                    div().p_3().flex().items_center().child(div().flex_1().flex().flex_col().child(div().font_weight(FontWeight::BOLD).child("Nuestra comunidad")).child(p.muted("play.example.test"))).child(icon("right",15.,p.text)).into_any_element()
+                } else {
+                    div().flex_1().flex().items_center().justify_center().child(self.button(cx,"feed-server","Añadir un servidor",false,true,|s,_|s.choose(Page::Servers))).into_any_element()
+                };
+                feed=feed.child(Self::feed_panel(p,"Mis servidores","globe").flex_1().min_h(px(110.)).child(contents));
             }
             if self.prefs.home_activity {
                 let mut activity=Self::feed_panel(p,"Actividad reciente","history");
@@ -335,11 +341,16 @@ impl Launcher {
                 feed=feed.child(activity);
             }
             if self.prefs.home_system {
-                feed=feed.child(Self::feed_panel(p,"Información del equipo","cpu")
-                    .child(div().p_3().flex().flex_col().gap_3()
-                        .child(div().flex().items_center().gap_2().child(icon("cpu",17.,p.muted)).child(div().flex().flex_col().child(p.muted("Minecraft y Java")).child(if self.ready {"Perfil disponible"} else {"Cargando…"})))
-                        .child(div().flex().items_center().gap_2().child(icon("boxes",17.,p.muted)).child(div().flex().flex_col().child(p.muted("Memoria")).child(format!("{:.1} GB asignados",self.prefs.memory_mb as f32/1024.))))
-                        .child(div().flex().items_center().gap_2().child(icon("folder",17.,p.muted)).child(div().flex().flex_col().child(p.muted("Instancias")).child(format!("{} locales",self.instances.len()))))));
+                let mut specs=div().p_3().flex().flex_col().gap_2();
+                let data=if self.visual_fixture {
+                    vec![("cpu","CPU","Synthetic test CPU".to_owned()),("square","GPU","Synthetic test GPU".to_owned()),("boxes","Memoria","8.0 GiB / 16 GiB".to_owned()),("folder","Disco","120 GiB / 500 GiB".to_owned())]
+                } else {
+                    vec![("cpu","Minecraft y Java",if self.ready {"Perfil disponible".to_owned()}else{"Cargando…".to_owned()}),("boxes","Memoria",format!("{:.1} GB asignados",self.prefs.memory_mb as f32/1024.)),("folder","Instancias",format!("{} locales",self.instances.len()))]
+                };
+                for (glyph,label,value) in data {
+                    specs=specs.child(div().flex().items_center().gap_2().child(icon(glyph,17.,p.muted)).child(div().flex().flex_col().child(p.muted(label)).child(div().text_size(px(11.)).child(value))));
+                }
+                feed=feed.child(Self::feed_panel(p,"Información del equipo","cpu").child(specs));
             }
             feed=feed.child(self.button(cx,"home-config","Personalizar inicio",false,true,|s,_|{s.settings_tab=SettingsTab::Appearance;s.choose(Page::Settings);}));
             home=home.child(feed);
@@ -384,7 +395,7 @@ impl Launcher {
         let sort=["Última partida (descendente)","Última partida (ascendente)","Nombre (A–Z)","Nombre (Z–A)"][self.sort_by as usize];
         let toolbar=div().flex().items_center().gap_3().w_full()
             .child(p.surface(p.input,true).flex_1().min_w(px(125.)).h(px(34.)).px_2().flex().items_center().gap_1()
-                .child(icon("search",16.,p.text)).child(div().flex_1().child(Input::new(&self.search))))
+                .child(icon("search",16.,p.text)).child(div().flex_1().child(Input::new(&self.search).appearance(false))))
             .child(self.control(cx,"library-sort",div().flex().items_center().gap_2().child(icon("sort",15.,p.text)).child(div().text_size(px(11.)).child(sort)).child(icon("chevron",12.,p.text)).into_any_element(),false,true,|s,_|s.sort_by=(s.sort_by+1)%4))
             .child(self.control(cx,"library-import",div().flex().items_center().gap_2().child(icon(if servers {"globe"}else{"download"},15.,p.text)).child(if servers {"Conectarse"}else{"Importar"}).into_any_element(),false,false,|_,_|{}))
             .child(self.control(cx,"library-create",div().flex().items_center().gap_2().child(icon("plus",16.,0x071b35)).child(if servers {"Crear servidor"}else{"Crear instancia"}).into_any_element(),true,!servers&&self.ready&&!self.busy,|s,_|s.choose(Page::Create)));
@@ -657,7 +668,7 @@ impl Launcher {
             .on_mouse_up(gpui::MouseButton::Left,cx.listener(|s,_,_,_|s.character.end_drag()));
         let wardrobe=match self.studio_tab {
             2=>div().flex().flex_col().gap_3().child(div().font_weight(FontWeight::SEMIBOLD).child("Mis cuentas"))
-                .child(p.surface(p.panel,false).p_3().flex().items_center().gap_3().child(gpui::img(visual::asset("steve-head.png","assets/steve-head.png")).size(px(32.))).child(self.account_name().to_owned()))
+                .child(p.surface(p.panel,false).p_3().flex().items_center().gap_3().child(gpui::img(self.character.head.clone()).size(px(32.))).child(self.account_name().to_owned()))
                 .child(self.button(cx,"studio-sessions","Gestionar sesiones",false,true,|s,_|{s.settings_tab=SettingsTab::Accounts;s.choose(Page::Settings);})),
             1=>div().flex().flex_col().gap_3().child(div().font_weight(FontWeight::SEMIBOLD).child("Mis capas")).child(p.muted("Las capas de Minecraft aún no están migradas.")),
             _=>div().flex().flex_col().gap_3().child(div().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).child("Mis skins"))
@@ -714,6 +725,13 @@ impl Launcher {
 impl gpui::Render for Launcher {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p=Palette::new(&self.prefs);
+        let light=self.prefs.theme==Theme::Light;
+        if self.component_theme!=Some(light) {
+            self.component_theme=Some(light);
+            gpui_component::Theme::change(if light {gpui_component::ThemeMode::Light}else{gpui_component::ThemeMode::Dark},Some(window),cx);
+        }
+        let username=self.account_name().to_owned();
+        if let Some(old)=self.character.set_username(&username) {for texture in old {let _=window.drop_image(texture);}}
         if let Some(old)=self.eldervale.take_old(){let _=window.drop_image(old);}
         let size=window.viewport_size();
         let width=f32::from(size.width); let height=f32::from(size.height);
@@ -732,7 +750,7 @@ impl gpui::Render for Launcher {
             .child(self.control(cx,"command-search",div().flex().items_center().gap_2().child(icon("search",15.,p.text)).child("Ctrl K").into_any_element(),false,true,|s,_|s.choose(Page::Library)))
             .child(self.control(cx,"notices",icon("bell",16.,p.text).into_any_element(),false,true,|s,_|s.choose(Page::Activity)))
             .child(self.control(cx,"tasks",icon("activity",17.,p.text).into_any_element(),false,true,|s,_|s.choose(Page::Activity)))
-            .child(self.control(cx,"account-menu",div().flex().items_center().gap_2().child(gpui::img(visual::asset("steve-head.png","assets/steve-head.png")).size(px(23.))).child(self.account_name().to_owned()).child(icon("chevron",12.,p.text)).into_any_element(),false,true,|s,_|{s.settings_tab=SettingsTab::Accounts;s.choose(Page::Settings);}));
+            .child(self.control(cx,"account-menu",div().flex().items_center().gap_2().child(gpui::img(self.character.image.clone()).h(px(42.)).w(px(26.)).object_fit(gpui::ObjectFit::Contain)).child(self.account_name().to_owned()).child(icon("chevron",12.,p.text)).into_any_element(),false,true,|s,_|{s.settings_tab=SettingsTab::Accounts;s.choose(Page::Settings);}));
         for (id,glyph) in [("minimize","minus"),("maximize",if window.is_maximized(){"copy"}else{"square"}),("close","x")] {
             let key=p.surface(p.elevated,true).id(id).w(px(32.)).h(px(if p.pixel{29.}else{32.})).flex().items_center().justify_center().cursor_pointer().hover(move|s|if id=="close"{s.bg(rgb(0xa52540))}else{s.opacity(0.80)}).child(icon(glyph,14.,p.text))
                 .on_click(cx.listener(move|s,_,w,cx|match id {"minimize"=>w.minimize_window(),"maximize"=>w.zoom_window(),_=>{if s.can_close(cx){w.remove_window();}}}));
