@@ -8,6 +8,7 @@ mod visual;
 mod character;
 mod scene;
 mod scene_data;
+mod hardware;
 
 use gpui::{App, Application, Bounds, TitlebarOptions, WindowBounds, WindowOptions, px, size, prelude::*};
 use gpui_component::Root;

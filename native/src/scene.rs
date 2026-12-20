@@ -210,6 +210,14 @@ fn texture(out:RgbaImage)->Arc<RenderImage>{
     let frames:smallvec::SmallVec<[Frame;1]>=smallvec::smallvec![Frame::new(out)];
     Arc::new(RenderImage::new(frames))
 }
+// Retain the original Dusk artwork, with a one-time nearest-neighbour upscale
+// so Direct3D's linear texture sampling does not blur the original pixel grid.
+pub fn dusk_texture()->Arc<RenderImage>{
+    let source=image::load_from_memory(include_bytes!("../../static/scenes/lobby-dusk.png")).expect("checked-in dusk PNG").to_rgba8();
+    let mut out=image::imageops::resize(&source,source.width()*4,source.height()*4,image::imageops::FilterType::Nearest);
+    for p in out.pixels_mut(){p.0.swap(0,2);}
+    texture(out)
+}
 pub struct Scene{world:Option<World>,pub image:Arc<RenderImage>,old:Option<Arc<RenderImage>>,start:std::time::Instant}
 impl Scene{
     pub fn new()->Self{let mut world=World::new();let image=texture(world.render_pixels(0.));Self{world:Some(world),image,old:None,start:std::time::Instant::now()}}

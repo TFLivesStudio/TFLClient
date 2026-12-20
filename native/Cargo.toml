@@ -13,6 +13,7 @@ resolver = "2"
 anyhow = "1"
 image = { version = "0.25", default-features = false, features = ["png"] }
 smallvec = "1"
+sysinfo = "0.30"
 gpui = "=0.2.2"
 gpui-component = { version = "=0.4.2", default-features = false }
 aqua = { path = "../crates/aqua" }

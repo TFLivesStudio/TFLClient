@@ -91,6 +91,8 @@ the flat Steve approximation, with mouse rotation in Studio. RC8’s original
 name-derived offline skin atlas is generated natively rather than using Steve
 as a generic substitution. The original
 Inter and Nunito fonts and the original engine icon assets are packaged.
+The RC8 hardware inventory provider is reused, outside the render path, with
+its existing bounded GPU lookup and cache; the widget queries only while visible.
 
 These ports still require Windows screenshot review and real-user testing.
 Some visual features are incomplete, including skin/cape fetching, exact pose

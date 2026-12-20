@@ -81,6 +81,9 @@ pub struct Launcher {
     character: crate::character::Character,
     studio_tab: u8,
     eldervale: crate::scene::Scene,
+    hardware: Option<crate::hardware::SystemStatus>,
+    dusk_image: Option<std::sync::Arc<gpui::RenderImage>>,
+    hardware_loaded: bool,
     microsoft: Option<String>,
     auth_device: Option<(String, String)>,
     auth_pending: bool,
@@ -125,6 +128,24 @@ impl Launcher {
                 executor.timer(std::time::Duration::from_millis(if visible{42}else{250})).await;
             }
         }).detach();
+        // RC8's hardware provider is reused without Tauri/IPC. Inventory is
+        // collected only while the Home widget is visible, never in render().
+        let executor = cx.background_executor().clone();
+        cx.spawn(async move |weak,cx| {
+            loop {
+                let Ok(request)=weak.update(cx,|s,_| {
+                    if s.ready && s.page==Page::Home && s.prefs.home_system && !s.visual_fixture {
+                        Some((std::path::PathBuf::from(&s.path).join("instances"),s.prefs.memory_mb))
+                    } else {None}
+                })else{break;};
+                let visible=request.is_some();
+                if let Some((path,mem))=request {
+                    let value=executor.spawn(async move{crate::hardware::get_system_status(&path,mem).ok()}).await;
+                    if weak.update(cx,|s,cx|{s.hardware=value;s.hardware_loaded=true;cx.notify();}).is_err(){break;}
+                }
+                executor.timer(std::time::Duration::from_secs(if visible{30}else{1})).await;
+            }
+        }).detach();
         let search = cx.new(|cx| InputState::new(window, cx).placeholder("Buscar instancias…"));
         cx.observe(&search, |_, _, cx| cx.notify()).detach();
         let settings_search=cx.new(|cx|InputState::new(window,cx).placeholder("Buscar…"));
@@ -143,7 +164,7 @@ impl Launcher {
             cancel, preparing_game: false, cancel_requested: false,
             edit_name: cx.new(|cx| InputState::new(window, cx).placeholder("Dejar vacío para conservar el nombre")),
             edit_memory: None, confirm_archive: false,
-            search, settings_search, sort_by: 0, picker: false, settings_tab: SettingsTab::General, detail_management: false, visual_fixture: false, component_theme: None, character: crate::character::Character::new(), studio_tab: 0, eldervale: crate::scene::Scene::new(),
+            search, settings_search, sort_by: 0, picker: false, settings_tab: SettingsTab::General, detail_management: false, visual_fixture: false, component_theme: None, character: crate::character::Character::new(), studio_tab: 0, eldervale: crate::scene::Scene::new(), hardware:None, hardware_loaded:false, dusk_image:None,
         };
         if let Ok(mode) = std::env::var("TFL_GPUI_VISUAL_FIXTURE") { view.setup_fixture(&mode); }
         view
@@ -271,7 +292,7 @@ impl Launcher {
         let show_feed = self.prefs.home_servers || self.prefs.home_activity || self.prefs.home_system;
         let feed_w = if width <= 930. {210.} else {(width*0.24).clamp(216.,346.)};
         let hero_w = width - 86. - 14. - if show_feed {feed_w+14.} else {0.};
-        let backdrop: gpui::ImageSource = if self.prefs.dusk { visual::asset("lobby-dusk.png","../static/scenes/lobby-dusk.png").into() } else { self.eldervale.image.clone().into() };
+        let backdrop: gpui::ImageSource = if self.prefs.dusk { self.dusk_image.as_ref().expect("dusk prepared before Home render").clone().into() } else { self.eldervale.image.clone().into() };
         let character_h = ((height - 56. - if self.prefs.home_quick {215.} else {165.}) * 0.88).clamp(140.,550.);
         let mut play = div().relative().w(px((hero_w*0.89).clamp(200.,386.))).flex().flex_col().items_end().gap_0();
         if let Some(i) = selected {
@@ -357,7 +378,17 @@ impl Launcher {
                 let data=if self.visual_fixture {
                     vec![("cpu","CPU","Synthetic test CPU".to_owned()),("square","GPU","Synthetic test GPU".to_owned()),("boxes","Memoria","8.0 GiB / 16 GiB".to_owned()),("folder","Disco","120 GiB / 500 GiB".to_owned())]
                 } else {
-                    vec![("cpu","Minecraft y Java",if self.ready {"Perfil disponible".to_owned()}else{"Cargando…".to_owned()}),("boxes","Memoria",format!("{:.1} GB asignados",self.prefs.memory_mb as f32/1024.)),("folder","Instancias",format!("{} locales",self.instances.len()))]
+                    let gib=|v:f32|if v<10.{format!("{v:.1} GiB")}else{format!("{v:.0} GiB")};
+                    let unknown=||"No disponible".to_owned();
+                    if let Some(status)=&self.hardware{
+                        let gpu=status.gpu_adapters.iter().take(2).map(|g|g.name.as_str()).collect::<Vec<_>>().join(" / ");
+                        let memory=if status.ram_total_mb>0{format!("{} / {}",gib(status.ram_available_mb as f32/1024.),gib(status.ram_total_mb as f32/1024.))}else{unknown()};
+                        let disk=match(status.disk_free_gb,status.disk_total_gb){(Some(a),Some(b))=>format!("{} / {}",gib(a),gib(b)),_=>unknown()};
+                        vec![("cpu","CPU",status.cpu_model.clone().unwrap_or_else(unknown)),("square","GPU",if gpu.is_empty(){unknown()}else{gpu}),("boxes","Memoria",memory),("folder","Disco",disk)]
+                    }else{
+                        let value=if self.hardware_loaded{"No disponible"}else{"Cargando…"};
+                        vec![("cpu","CPU",value.into()),("square","GPU",value.into()),("boxes","Memoria",value.into()),("folder","Disco",value.into())]
+                    }
                 };
                 for (glyph,label,value) in data {
                     specs=specs.child(div().flex().items_center().gap_2().child(icon(glyph,17.,p.muted)).child(div().flex().flex_col().child(p.muted(label)).child(div().text_size(px(11.)).child(value))));
@@ -784,6 +815,7 @@ impl Launcher {
 impl gpui::Render for Launcher {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p=Palette::new(&self.prefs);
+        if self.page==Page::Home&&self.prefs.dusk&&self.dusk_image.is_none(){self.dusk_image=Some(crate::scene::dusk_texture());}
         let light=self.prefs.theme==Theme::Light;
         if self.component_theme!=Some(light) {
             self.component_theme=Some(light);
