@@ -102,17 +102,26 @@ impl Launcher {
                 }).is_err() { break; }
             }
         }).detach();
-        // One bounded timer drives the native scene. It never paints outside Home,
-        // never while the Windows renderer is stalled, and does not accumulate frames.
+        // One bounded worker drives the scene without blocking the GPUI thread.
+        // It never accumulates frames and slows down when the stage is absent.
         let executor = cx.background_executor().clone();
         cx.spawn(async move |weak,cx| {
             loop {
-                executor.timer(std::time::Duration::from_millis(42)).await;
-                if weak.update(cx, |s,cx| {
-                    if s.page==Page::Home && !s.prefs.dusk && !s.visual_fixture {
-                        if s.eldervale.tick() { cx.notify(); }
-                    }
-                }).is_err(){break;}
+                let Ok((visible,work))=weak.update(cx, |s,_| {
+                    let visible=s.page==Page::Home && !s.prefs.dusk && !s.visual_fixture;
+                    (visible,if visible{s.eldervale.begin()}else{None})
+                }) else {break;};
+                if let Some((mut world,t))=work {
+                    let (world,pixels)=executor.spawn(async move{
+                        let pixels=world.render_pixels(t);(world,pixels)
+                    }).await;
+                    if weak.update(cx, |s,cx| {
+                        let visible=s.page==Page::Home && !s.prefs.dusk && !s.visual_fixture;
+                        s.eldervale.finish(world,pixels,visible);
+                        if visible {cx.notify();}
+                    }).is_err(){break;}
+                }
+                executor.timer(std::time::Duration::from_millis(if visible{42}else{250})).await;
             }
         }).detach();
         let search = cx.new(|cx| InputState::new(window, cx).placeholder("Buscar instancias…"));

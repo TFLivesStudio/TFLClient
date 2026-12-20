@@ -85,7 +85,8 @@ are reused. Eldervale is animated in Rust with the original 80-second day/night
 cycle, reflections, waves, cloud shapes, flags and wind. The build-time
 generator extracts indexed layers from the original owned asset; the launcher
 itself has no JS, browser, or canvas runtime. Frame production is bounded to
-Home and releases old GPU textures. A native textured cuboid renderer replaces
+Home, runs away from the UI thread with at most one frame in flight, and
+releases old GPU textures. A native textured cuboid renderer replaces
 the flat Steve approximation, with mouse rotation in Studio. RC8’s original
 name-derived offline skin atlas is generated natively rather than using Steve
 as a generic substitution. The original

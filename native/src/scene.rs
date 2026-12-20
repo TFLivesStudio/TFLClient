@@ -100,7 +100,7 @@ impl Canvas{
         }
     }
 }
-struct World{masks:Vec<Vec<u8>>,layers:Vec<Canvas>,table:Vec<Color>,upper:Canvas,island:Canvas,frame:Canvas}
+pub(crate) struct World{masks:Vec<Vec<u8>>,layers:Vec<Canvas>,table:Vec<Color>,upper:Canvas,island:Canvas,frame:Canvas}
 impl World{
     fn new()->Self{
         let bytes=include_bytes!("../assets/eldervale-layers.rle");
@@ -165,7 +165,7 @@ impl World{
         // Canvas clipping in the original sky excludes everything below SHORE.
         g.data[SHORE as usize*W..].fill([0;4]);
     }
-    fn render(&mut self,t:f32)->Arc<RenderImage>{
+    pub(crate) fn render_pixels(&mut self,t:f32)->RgbaImage{
         let phase=t.rem_euclid(80.)/80.;self.lighting(phase);self.flags(t);self.sky(t,phase);
         self.upper.overlay(&self.layers[0]);self.frame.clear();self.frame.overlay(&self.upper);
         let water:Vec<_>=WATER.iter().map(|tr|sample(tr,phase)).collect();
@@ -201,14 +201,28 @@ impl World{
             let c=Rgba([p[2],p[1],p[0],255]);let x=(x*2) as u32;let y=(y*2) as u32;
             out.put_pixel(x,y,c);out.put_pixel(x+1,y,c);out.put_pixel(x,y+1,c);out.put_pixel(x+1,y+1,c);
         }}
-        let frames: smallvec::SmallVec<[Frame;1]> = smallvec::smallvec![Frame::new(out)];
-        Arc::new(RenderImage::new(frames))
+        out
     }
+    #[cfg(test)]
+    fn render(&mut self,t:f32)->Arc<RenderImage>{texture(self.render_pixels(t))}
 }
-pub struct Scene{world:World,pub image:Arc<RenderImage>,old:Option<Arc<RenderImage>>,start:std::time::Instant}
+fn texture(out:RgbaImage)->Arc<RenderImage>{
+    let frames:smallvec::SmallVec<[Frame;1]>=smallvec::smallvec![Frame::new(out)];
+    Arc::new(RenderImage::new(frames))
+}
+pub struct Scene{world:Option<World>,pub image:Arc<RenderImage>,old:Option<Arc<RenderImage>>,start:std::time::Instant}
 impl Scene{
-    pub fn new()->Self{let mut world=World::new();let image=world.render(0.);Self{world,image,old:None,start:std::time::Instant::now()}}
-    pub fn tick(&mut self)->bool{if self.old.is_some(){return false;}let next=self.world.render(self.start.elapsed().as_secs_f32());self.old=Some(std::mem::replace(&mut self.image,next));true}
+    pub fn new()->Self{let mut world=World::new();let image=texture(world.render_pixels(0.));Self{world:Some(world),image,old:None,start:std::time::Instant::now()}}
+    // Exactly one in-flight CPU frame. World moves to a worker then comes back;
+    // the UI only owns and uploads the finished image.
+    pub(crate) fn begin(&mut self)->Option<(World,f32)>{
+        if self.old.is_some(){return None;}
+        Some((self.world.take()?,self.start.elapsed().as_secs_f32()))
+    }
+    pub(crate) fn finish(&mut self,world:World,pixels:RgbaImage,visible:bool){
+        self.world=Some(world);
+        if visible{self.old=Some(std::mem::replace(&mut self.image,texture(pixels)));}
+    }
     pub fn take_old(&mut self)->Option<Arc<RenderImage>>{self.old.take()}
 }
 #[cfg(test)]
