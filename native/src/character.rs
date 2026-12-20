@@ -2,7 +2,7 @@
 //! - Independent **Home** character (always fixed front-3/4 view, breathing/glance only)
 //! - Independent **Studio** character (smooth drag-rotate, wave, flip, cape view)
 //! - Tight flush shoulder/hip/neck joints matching real Minecraft geometry
-//! - Fast 1× drag rendering off the UI thread (~60 FPS) + crisp 2× supersampled idle frames
+//! - Native-resolution Home, half-resolution Studio drag and 2× supersampled Studio idle
 //! - Zero WebGL/WebView dependencies.
 use gpui::RenderImage;
 use image::{Frame, Rgba, RgbaImage};
@@ -284,7 +284,7 @@ impl Scratch {
     fn to_bgra(&self, out_w: u32, out_h: u32) -> RgbaImage {
         let mut out = RgbaImage::new(out_w, out_h);
         if self.width == out_w && self.height == out_h {
-            // Fast 1x BGRA conversion used during interactive Studio drag (~60 FPS).
+            // Direct BGRA conversion for Home and Studio drag.
             for oy in 0..out_h {
                 let row = oy as usize * out_w as usize;
                 for ox in 0..out_w {
@@ -549,14 +549,21 @@ fn draw_box(scratch: &mut Scratch, cam: &Camera, bp: BoxPart<'_>) {
     ];
 
     for (corners, uv_rect, ln) in faces {
+        let [fu, fv, fw, fh] = uv_rect;
+        // Most overlay faces are empty. A scan of at most 96 atlas texels
+        // avoids projecting and shading thousands of transparent fragments.
+        if bp.outer && bp.tex.width() == 64 {
+            let painted = (fv as u32..(fv + fh) as u32).any(|y| {
+                (fu as u32..(fu + fw) as u32).any(|x| bp.tex.get_pixel(x, y)[3] >= 21)
+            });
+            if !painted {
+                continue;
+            }
+        }
         let wn = ln
             .rot_xyz(bp.rot.0, bp.rot.1, bp.rot.2)
             .rot_y(cam.yaw)
             .rot_x(cam.pitch);
-        if !bp.outer && wn.2 < -0.05 {
-            continue;
-        }
-        let [fu, fv, fw, fh] = uv_rect;
         let (u0, u1) = if bp.mirror_u { (fu + fw, fu) } else { (fu, fu + fw) };
         let uvs = [(u0, fv), (u1, fv), (u1, fv + fh), (u0, fv + fh)];
         let mut verts = [None; 4];
@@ -570,6 +577,15 @@ fn draw_box(scratch: &mut Scratch, cam: &Camera, bp: BoxPart<'_>) {
             verts[i] = cam.project(world, uvs[i].0, uvs[i].1, *c);
         }
         if let [Some(v0), Some(v1), Some(v2), Some(v3)] = verts {
+            // All six faces wind clockwise on screen. In perspective, the camera
+            // can see under the chin even when its normal points away from the
+            // view axis. Test the projected winding, not the normal's Z component.
+            // Overlays remain double-sided so transparent clothing still works.
+            let area = (v1.sx - v0.sx) * (v2.sy - v0.sy)
+                - (v1.sy - v0.sy) * (v2.sx - v0.sx);
+            if !bp.outer && area <= 0.0 {
+                continue;
+            }
             let uv_bounds = (fu, fv, fu + fw, fv + fh);
             draw_tri(scratch, bp.tex, v0, v1, v2, wn, ln, bp.part_id, bp.arm_w, bp.outer, uv_bounds);
             draw_tri(scratch, bp.tex, v0, v2, v3, wn, ln, bp.part_id, bp.arm_w, bp.outer, uv_bounds);
@@ -581,38 +597,28 @@ fn draw_cape(scratch: &mut Scratch, cam: &Camera, cape: &RgbaImage, p: &Pose) {
     let top_x = -12.0 * p.body_z;
     let top_z = 12.0 * p.body_x;
     let pivot = Vec3(top_x, 7.92 + p.chest, -2.0 + top_z);
-    let rot = (0.14 + p.body_x, p.body_y, p.body_z);
-    let (hw, hh, hd) = (5.0, 8.0, 0.5);
-    let box_offset = Vec3(0.0, -8.0, -0.5);
-    let faces = [
-        (
-            [Vec3(hw, hh, -hd), Vec3(-hw, hh, -hd), Vec3(-hw, -hh, -hd), Vec3(hw, -hh, -hd)],
-            [1.0_f32, 1.0, 10.0, 16.0],
-            Vec3(0.0, 0.0, -1.0),
-        ),
-        (
-            [Vec3(-hw, hh, hd), Vec3(hw, hh, hd), Vec3(hw, -hh, hd), Vec3(-hw, -hh, hd)],
-            [12.0, 1.0, 10.0, 16.0],
-            Vec3(0.0, 0.0, 1.0),
-        ),
-    ];
-    for (corners, [fu, fv, fw, fh], ln) in faces {
-        let wn = ln.rot_xyz(rot.0, rot.1, rot.2).rot_y(cam.yaw).rot_x(cam.pitch);
-        if wn.2 < -0.05 {
-            continue;
-        }
-        let uvs = [(fu, fv), (fu + fw, fv), (fu + fw, fv + fh), (fu, fv + fh)];
-        let mut verts = [None; 4];
-        for (i, c) in corners.iter().enumerate() {
-            let world = c.add(box_offset).rot_xyz(rot.0, rot.1, rot.2).add(pivot);
-            verts[i] = cam.project(world, uvs[i].0, uvs[i].1, *c);
-        }
-        if let [Some(v0), Some(v1), Some(v2), Some(v3)] = verts {
-            let uv_bounds = (fu, fv, fu + fw, fv + fh);
-            draw_tri(scratch, cape, v0, v1, v2, wn, ln, 6, 4.0, false, uv_bounds);
-            draw_tri(scratch, cape, v0, v2, v3, wn, ln, 6, 4.0, false, uv_bounds);
-        }
-    }
+    // The standard 10×16×1 block net places the exterior at (1,1), the
+    // lining at (12,1), the sides at x=0/11 and the hems on row 0. Turn the
+    // block around its local Y axis before applying the torso rotation so the
+    // exterior faces the back without mirroring the art or moving the hinge.
+    draw_box(
+        scratch,
+        cam,
+        BoxPart {
+            dims: Vec3(10.0, 16.0, 1.0),
+            box_offset: Vec3(0.0, -8.0, 0.5),
+            pivot,
+            rot: (0.14 + p.body_x, p.body_y + std::f32::consts::PI, -p.body_z),
+            scale: Vec3(1.0, 1.0, 1.0),
+            uv: (0.0, 0.0),
+            inflate: 0.0,
+            part_id: 6,
+            arm_w: 4.0,
+            mirror_u: false,
+            outer: false,
+            tex: cape,
+        },
+    );
 }
 
 pub fn render_model_pixels(
@@ -945,11 +951,21 @@ pub fn decode_skin_png(bytes: &[u8]) -> Result<RgbaImage, String> {
     if bytes.len() > 1024 * 1024 {
         return Err("La skin supera 1 MB".into());
     }
-    let img = image::load_from_memory_with_format(bytes, image::ImageFormat::Png)
+    let mut img = image::load_from_memory_with_format(bytes, image::ImageFormat::Png)
         .map_err(|_| "El archivo no es un PNG válido".to_string())?
         .to_rgba8();
     if img.width() != 64 || (img.height() != 64 && img.height() != 32) {
         return Err("Elige una skin PNG de 64 × 64 o 64 × 32.".into());
+    }
+    // Some skins omit the underside entirely. Continue the lowest face
+    // texels there, preserving any individually painted chin pixels.
+    for x in 0..8 {
+        let edge = *img.get_pixel(8 + x, 15);
+        for y in 0..8 {
+            if img.get_pixel(16 + x, y)[3] == 0 {
+                img.put_pixel(16 + x, y, edge);
+            }
+        }
     }
     Ok(img)
 }
@@ -958,28 +974,58 @@ pub fn decode_cape_png(bytes: &[u8]) -> Result<RgbaImage, String> {
     if bytes.len() > 1024 * 1024 {
         return Err("La capa supera 1 MB".into());
     }
-    let img = image::load_from_memory_with_format(bytes, image::ImageFormat::Png)
+    let mut img = image::load_from_memory_with_format(bytes, image::ImageFormat::Png)
         .map_err(|_| "La capa no es un PNG válido".to_string())?
         .to_rgba8();
     if img.width() < 64 || img.height() < 32 {
         return Err("Dimensiones de capa inválidas".into());
     }
+    fill_cape_seams(&mut img);
     Ok(img)
+}
+
+// Capes with only the two large panels painted should still have thickness.
+// Use neighbouring exterior texels for missing strips, respecting HD atlas scale.
+fn fill_cape_seams(img: &mut RgbaImage) {
+    let sx = img.width() / 64;
+    let sy = if img.width() == 2 * img.height() {
+        img.height() / 32
+    } else {
+        (img.height() / 64).max(1)
+    };
+    let mut extend = |x: u32, y: u32, from_x: u32, from_y: u32| {
+        if img.get_pixel(x, y)[3] == 0 {
+            let source = *img.get_pixel(from_x, from_y);
+            img.put_pixel(x, y, source);
+        }
+    };
+    for y in sy..17 * sy {
+        for offset in 0..sx {
+            extend(offset, y, sx, y);
+            extend(11 * sx + offset, y, 11 * sx - 1, y);
+        }
+    }
+    for y in 0..sy {
+        for x in sx..11 * sx {
+            extend(x, y, x, sy);
+            extend(x + 10 * sx, y, x, 17 * sy - 1);
+        }
+    }
 }
 
 pub struct FrameJob {
     pub is_studio: bool,
     pub scratch: Scratch,
-    pub skin: RgbaImage,
-    pub cape: Option<RgbaImage>,
+    pub skin: Arc<RgbaImage>,
+    pub cape: Option<Arc<RgbaImage>>,
     pub slim: bool,
     pub yaw: f32,
     pub pose: Pose,
 }
 
 pub struct Character {
-    skin: RgbaImage,
-    cape: Option<RgbaImage>,
+    skin: Arc<RgbaImage>,
+    cape: Option<Arc<RgbaImage>>,
     custom_skin: bool,
     username: String,
     pub slim: bool,
@@ -1010,11 +1056,14 @@ pub struct Character {
 impl Character {
     pub fn new() -> Self {
         let username = String::from("Player");
-        let skin = fallback_skin(&username);
+        let skin = Arc::new(fallback_skin(&username));
         let head = face_head(&skin);
         let portrait = render_portrait(&skin, false);
         let pose = sample_home_idle(0.0, None);
-        let mut home_scratch = Scratch::new(SW, SH);
+        // Home is continuously animated. Rasterize directly into the final
+        // resolution, avoiding four samples per output pixel and a resolve
+        // on every frame. Studio keeps its 2× inspection path.
+        let mut home_scratch = Scratch::new(CHAR_W, CHAR_H);
         let home_image = to_render_image(render_model_pixels(&mut home_scratch, &skin, None, false, 0.0, &pose));
         let mut studio_scratch_2x = Scratch::new(SW, SH);
         let studio_image = to_render_image(render_model_pixels(&mut studio_scratch_2x, &skin, None, false, 0.0, &pose));
@@ -1056,7 +1105,7 @@ impl Character {
         if self.custom_skin {
             return None;
         }
-        self.skin = fallback_skin(username);
+        self.skin = Arc::new(fallback_skin(username));
         self.cape = None;
         self.rebuild_all()
     }
@@ -1068,15 +1117,15 @@ impl Character {
         slim: bool,
     ) -> Option<Vec<Arc<RenderImage>>> {
         self.custom_skin = true;
-        self.skin = skin;
-        self.cape = cape;
+        self.skin = Arc::new(skin);
+        self.cape = cape.map(Arc::new);
         self.slim = slim;
         self.rebuild_all()
     }
 
     pub fn set_custom_skin(&mut self, skin: RgbaImage) -> Option<Vec<Arc<RenderImage>>> {
         self.custom_skin = true;
-        self.skin = skin;
+        self.skin = Arc::new(skin);
         self.rebuild_all()
     }
 
@@ -1091,7 +1140,7 @@ impl Character {
     pub fn clear_custom_skin(&mut self) -> Option<Vec<Arc<RenderImage>>> {
         self.custom_skin = false;
         self.cape = None;
-        self.skin = fallback_skin(&self.username);
+        self.skin = Arc::new(fallback_skin(&self.username));
         self.rebuild_all()
     }
 
@@ -1099,16 +1148,17 @@ impl Character {
         let old_head = std::mem::replace(&mut self.head, face_head(&self.skin));
         let old_portrait = std::mem::replace(&mut self.portrait, render_portrait(&self.skin, self.slim));
         let home_pose = self.home_pose();
-        let mut hs = self.home_scratch.take().unwrap_or_else(|| Scratch::new(SW, SH));
-        let home_img = to_render_image(render_model_pixels(&mut hs, &self.skin, self.cape.as_ref(), self.slim, 0.0, &home_pose));
+        let mut hs = self.home_scratch.take().unwrap_or_else(|| Scratch::new(CHAR_W, CHAR_H));
+        let home_img = to_render_image(render_model_pixels(&mut hs, &self.skin, self.cape.as_deref(), self.slim, 0.0, &home_pose));
         self.home_scratch = Some(hs);
         let old_home = std::mem::replace(&mut self.home_image, home_img);
 
         let studio_pose = self.studio_pose();
         let yaw = self.studio_yaw();
         let mut ss = self.studio_scratch_2x.take().unwrap_or_else(|| Scratch::new(SW, SH));
-        let studio_img = to_render_image(render_model_pixels(&mut ss, &self.skin, self.cape.as_ref(), self.slim, yaw, &studio_pose));
+        let studio_img = to_render_image(render_model_pixels(&mut ss, &self.skin, self.cape.as_deref(), self.slim, yaw, &studio_pose));
         self.studio_scratch_2x = Some(ss);
+        self.studio_scratch_1x.get_or_insert_with(|| Scratch::new(CHAR_W / 2, CHAR_H / 2));
         let old_studio = std::mem::replace(&mut self.studio_image, studio_img);
         self.studio_dirty = false;
 
@@ -1176,15 +1226,26 @@ impl Character {
 
     pub fn finish_frame(&mut self, is_studio: bool, scratch: Scratch, pixels: RgbaImage, visible: bool) {
         if is_studio {
+            // A profile change can rebuild both views while the worker is rendering.
+            // In that case the old frame must not replace the new skin.
             if scratch.width == CHAR_W / 2 {
+                if self.studio_scratch_1x.is_some() {
+                    return;
+                }
                 self.studio_scratch_1x = Some(scratch);
             } else {
+                if self.studio_scratch_2x.is_some() {
+                    return;
+                }
                 self.studio_scratch_2x = Some(scratch);
             }
             if visible {
                 self.studio_old = Some(std::mem::replace(&mut self.studio_image, to_render_image(pixels)));
             }
         } else {
+            if self.home_scratch.is_some() {
+                return;
+            }
             self.home_scratch = Some(scratch);
             if visible {
                 self.home_old = Some(std::mem::replace(&mut self.home_image, to_render_image(pixels)));
@@ -1213,7 +1274,7 @@ impl Character {
         self.studio_dragged = false;
     }
 
-    /// Zero-blocking UI-thread drag: only updates angle + dirty flag; background worker renders at ~60 FPS.
+    /// Drag updates angle and dirty flag only. Rendering stays on the worker.
     pub fn studio_drag(&mut self, x: f32) -> bool {
         let Some(prev) = self.studio_drag else {
             return false;
@@ -1258,6 +1319,84 @@ impl Character {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn perspective_keeps_the_chin_visible_above_the_camera() {
+        // Only the head underside has colour. The old orthographic normal
+        // test culled it entirely even though it faces the perspective camera.
+        let mut skin = RgbaImage::new(64, 64);
+        for y in 0..8 {
+            for x in 16..24 {
+                skin.put_pixel(x, y, Rgba([200, 140, 80, 255]));
+            }
+        }
+        let mut scratch = Scratch::new(CHAR_W, CHAR_H);
+        let pixels = render_model_pixels(
+            &mut scratch, &skin, None, false, 0.0, &sample_home_idle(0.0, None),
+        );
+        assert!(pixels.pixels().filter(|p| p[3] > 0).count() > 20);
+    }
+
+    #[test]
+    fn cape_uses_all_six_atlas_faces() {
+        use std::f32::consts::{FRAC_PI_2, PI};
+        let mut scratch = Scratch::new(160, 160);
+        let pose = Pose { body_x: -0.14, ..Pose::default() };
+        for (x, y, width, height, yaw, pitch) in [
+            (1, 1, 10, 16, PI, 0.0),
+            (12, 1, 10, 16, 0.0, 0.0),
+            (0, 1, 1, 16, -FRAC_PI_2, 0.0),
+            (11, 1, 1, 16, FRAC_PI_2, 0.0),
+            (1, 0, 10, 1, 0.0, FRAC_PI_2),
+            (11, 0, 10, 1, 0.0, -FRAC_PI_2),
+        ] {
+            scratch.clear();
+            let mut atlas = RgbaImage::new(64, 32);
+            for v in y..y + height {
+                for u in x..x + width {
+                    atlas.put_pixel(u, v, Rgba([255, 255, 255, 255]));
+                }
+            }
+            let cam = Camera { yaw, pitch, cam_z: 62.0, focal: 420.0, cx: 80.0, cy: 80.0 };
+            draw_cape(&mut scratch, &cam, &atlas, &pose);
+            let coverage = scratch.rgba.chunks_exact(4).filter(|p| p[3] > 0.0).count();
+            assert!(coverage > 100, "invisible cape face at ({x},{y})");
+        }
+    }
+
+    #[test]
+    fn cape_seams_preserve_authored_texels_and_extend_missing_hd_strips() {
+        for k in [1, 2, 4] {
+            let mut cape = RgbaImage::new(64 * k, 32 * k);
+            let art = Rgba([34, 56, 78, 255]);
+            let trim = Rgba([255, 160, 0, 255]);
+            for y in k..17 * k {
+                for x in k..11 * k {
+                    cape.put_pixel(x, y, art);
+                }
+            }
+            cape.put_pixel(0, k, trim);
+            fill_cape_seams(&mut cape);
+            assert_eq!(*cape.get_pixel(0, k), trim);
+            for (x, y) in [(0, 2 * k), (11 * k, k), (k, 0), (11 * k, 0)] {
+                assert_eq!(*cape.get_pixel(x, y), art);
+            }
+            assert_eq!(cape.get_pixel(22 * k, 0)[3], 0);
+        }
+    }
+
+    #[test]
+    fn home_worker_shares_atlas_and_ignores_stale_profile_frames() {
+        let mut c = Character::new();
+        let job = c.begin_frame(false).unwrap();
+        assert_eq!((job.scratch.width, job.scratch.height), (CHAR_W, CHAR_H));
+        assert!(Arc::ptr_eq(&job.skin, &c.skin));
+        assert!(c.begin_frame(false).is_none());
+        c.set_username("Alex").unwrap();
+        let current = c.home_image.clone();
+        c.finish_frame(false, job.scratch, RgbaImage::new(1, 1), true);
+        assert!(Arc::ptr_eq(&current, &c.home_image));
+    }
 
     #[test]
     fn palette_matches_rc8_alex() {

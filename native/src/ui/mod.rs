@@ -322,10 +322,11 @@ impl Launcher {
         // - Studio runs fast 1x frames (~60 FPS) while dragging, crisp 2x on idle/release.
         let executor = cx.background_executor().clone();
         cx.spawn(async move |weak, cx| loop {
+            let frame_started = std::time::Instant::now();
             let Ok((visible, fast, job)) = weak.update(cx, |s, _| {
                 let is_studio = s.page == Page::Studio;
                 let visible = matches!(s.page, Page::Home | Page::Studio) && !s.visual_fixture;
-                let fast = is_studio && (s.character.studio_dragging || s.character.studio_dirty);
+                let fast = !is_studio || s.character.studio_dragging || s.character.studio_dirty;
                 (
                     visible,
                     fast,
@@ -345,7 +346,7 @@ impl Launcher {
                         let pixels = crate::character::render_model_pixels(
                             &mut job.scratch,
                             &job.skin,
-                            job.cape.as_ref(),
+                            job.cape.as_deref(),
                             job.slim,
                             job.yaw,
                             &job.pose,
@@ -355,8 +356,8 @@ impl Launcher {
                     .await;
                 if weak
                     .update(cx, |s, cx| {
-                        let visible =
-                            matches!(s.page, Page::Home | Page::Studio) && !s.visual_fixture;
+                        let visible = s.page == (if job_is_studio { Page::Studio } else { Page::Home })
+                            && !s.visual_fixture;
                         s.character.finish_frame(job_is_studio, scratch, pixels, visible);
                         if visible {
                             cx.notify();
@@ -367,15 +368,15 @@ impl Launcher {
                     break;
                 }
             }
-            let delay_ms = if fast {
-                16
-            } else if visible {
-                50
-            } else {
+            let budget = std::time::Duration::from_millis(if !visible {
                 250
-            };
+            } else if fast {
+                17
+            } else {
+                33
+            });
             executor
-                .timer(std::time::Duration::from_millis(delay_ms))
+                .timer(budget.saturating_sub(frame_started.elapsed()).max(std::time::Duration::from_millis(1)))
                 .await;
         })
         .detach();
