@@ -111,6 +111,15 @@ pub struct ManifestLoader {
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReleaseDownload {
+    kind: String,
+    repository: String,
+    tag: String,
+    asset: String,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ManifestFile {
     pub id: String,
@@ -119,12 +128,12 @@ pub struct ManifestFile {
     pub bytes: u64,
     #[serde(default, alias = "installPolicy")]
     pub mode: String,
-    pub url: Option<String>,
+    pub download: Option<ReleaseDownload>,
     #[serde(default, alias = "assetName")]
     pub asset: Option<String>,
     #[serde(default)]
     pub platforms: Option<Vec<String>>,
-    #[serde(default)]
+    #[serde(default, alias = "architectures")]
     pub arches: Option<Vec<String>>,
 }
 
@@ -272,12 +281,15 @@ fn sha256_file(path: &Path) -> Result<(String, u64), std::io::Error> {
 }
 
 fn safe_rel_path(path: &str) -> bool {
-    if path.is_empty() || path.starts_with('/') || path.starts_with('\\') || path.contains('\0') {
-        return false;
-    }
-    Path::new(path).components().all(|c| {
-        matches!(c, std::path::Component::Normal(_))
-    })
+    path.len() <= 300
+        && (path.starts_with("mods/") || path.starts_with("config/"))
+        && path.split('/').all(|s| {
+            !s.starts_with('.')
+                && !s.is_empty()
+                && !s.ends_with('.')
+                && s.trim() == s
+                && s.chars().all(|c| c.is_ascii_alphanumeric() || ".-_+()@ ".contains(c))
+        })
 }
 
 fn file_applies(f: &ManifestFile) -> bool {
@@ -300,7 +312,26 @@ fn is_managed_mode(mode: &str) -> bool {
 
 fn http_client() -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
-        .timeout(Duration::from_secs(30))
+        // Large jars can take minutes on slow links. Bound connection and idle
+        // time independently, as in the RC8 Selection transport.
+        .connect_timeout(Duration::from_secs(15))
+        .read_timeout(Duration::from_secs(30))
+        .redirect(reqwest::redirect::Policy::custom(|attempt| {
+            let url = attempt.url();
+            if attempt.previous().len() < 5
+                && url.scheme() == "https"
+                && url.port().is_none()
+                && url.username().is_empty()
+                && url.password().is_none()
+                && matches!(url.host_str(), Some("raw.githubusercontent.com" | "github.com"
+                    | "objects.githubusercontent.com" | "release-assets.githubusercontent.com"
+                    | "github-releases.githubusercontent.com"))
+            {
+                attempt.follow()
+            } else {
+                attempt.error("Redirección de TFL Selection no permitida")
+            }
+        }))
         .user_agent("TFLClient-GPUI/0.16.0")
         .build()
         .map_err(|e| e.to_string())
@@ -374,6 +405,8 @@ pub async fn fetch_catalog(store: &Store, force: bool) -> Result<Vec<SelectionTa
         && verify_ed25519(&raw, &sig).is_ok()
         && let Ok(cat) = serde_json::from_slice::<Catalog>(&raw)
         && cat.pack_id == PACK_ID
+        && cat.schema_version == 2
+        && cat.distribution_repository == DISTRIBUTION_REPOSITORY
     {
         return Ok(catalog_to_views(&cat));
     }
@@ -428,15 +461,19 @@ async fn fetch_manifest(
     tag: &str,
     expected_sha256: &str,
 ) -> Result<SelectionManifest, String> {
+    if !valid_digest(expected_sha256) || !valid_release_segment(tag, 240) {
+        return Err("Identificador de publicación de TFL Selection inválido".into());
+    }
     let cache = selection_cache_dir(store);
     fs::create_dir_all(&cache).map_err(|e| e.to_string())?;
     let m_path = cache.join(format!("manifest-{expected_sha256}.json"));
     let s_path = cache.join(format!("manifest-{expected_sha256}.sig"));
-    let (raw, sig) = if m_path.is_file() && s_path.is_file() {
-        (
-            fs::read(&m_path).map_err(|e| e.to_string())?,
-            fs::read(&s_path).map_err(|e| e.to_string())?,
-        )
+    let (raw, sig) = if let (Ok(bytes), Ok(signature)) = (fs::read(&m_path), fs::read(&s_path))
+        && bytes.len() <= MAX_MANIFEST_BYTES
+        && sha256_hex(&bytes) == expected_sha256
+        && verify_ed25519(&bytes, &signature).is_ok()
+    {
+        (bytes, signature)
     } else {
         let client = http_client()?;
         let base = format!("https://github.com/{DISTRIBUTION_REPOSITORY}/releases/download/{tag}");
@@ -479,20 +516,75 @@ async fn fetch_manifest(
     }
     let m: SelectionManifest =
         serde_json::from_slice(&raw).map_err(|e| format!("Manifest inválido: {e}"))?;
-    if semver::Version::parse(&m.release).is_err() {
-        return Err("Versión semver del manifest inválida".into());
-    }
+    validate_manifest(&m, tag)?;
     Ok(m)
 }
 
-fn manifest_file_url(m: &SelectionManifest, f: &ManifestFile) -> Result<String, String> {
-    if let Some(u) = &f.url
-        && u.starts_with("https://")
+fn valid_digest(hash: &str) -> bool {
+    hash.len() == 64 && hash.bytes().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
+}
+
+fn valid_release_segment(s: &str, max_len: usize) -> bool {
+    s.len() <= max_len
+        && s.as_bytes().first().is_some_and(u8::is_ascii_alphanumeric)
+        && s.bytes().all(|c| c.is_ascii_alphanumeric() || b".-_+".contains(&c))
+}
+
+fn validate_manifest(m: &SelectionManifest, tag: &str) -> Result<(), String> {
+    if m.schema_version != 2 || m.pack_id != PACK_ID
+        || m.effective_repo() != DISTRIBUTION_REPOSITORY
+        || m.effective_tag() != tag
+        || tag != format!("selection-{}-v{}", m.target_id, m.release)
+        || semver::Version::parse(&m.release).is_err()
+        || !SUPPORTED_LOADERS.contains(&m.effective_loader().0)
+        || m.files.is_empty() || m.files.len() > 5000
     {
-        return Ok(u.clone());
+        return Err("El manifiesto no coincide con la publicación de TFL Selection".into());
+    }
+    crate::model::validate_version(&m.minecraft.version)?;
+    crate::model::validate_version(m.effective_loader().1)?;
+    let mut paths = HashSet::new();
+    let mut total = 0_u64;
+    for f in &m.files {
+        total = total.saturating_add(f.bytes);
+        if !safe_rel_path(&f.path)
+            || !paths.insert(f.path.to_ascii_lowercase())
+            || !(1..=2_147_483_647).contains(&f.bytes)
+            || total > 4 * 1024 * 1024 * 1024
+            || !matches!(f.mode.as_str(), "managed" | "seed-if-absent")
+            || (f.path.starts_with("mods/") && (!is_managed_mode(&f.mode)
+                || f.path.split('/').count() != 2 || !f.path.to_ascii_lowercase().ends_with(".jar")))
+        {
+            return Err(format!("Archivo de TFL Selection inválido: {}", f.id));
+        }
+        manifest_file_url(m, f)?;
+    }
+    Ok(())
+}
+
+fn manifest_file_url(m: &SelectionManifest, f: &ManifestFile) -> Result<String, String> {
+    let asset = format!("sha256-{}.bin", f.sha256);
+    if !valid_digest(&f.sha256) || f.asset.as_deref() != Some(asset.as_str()) {
+        return Err(format!("Identidad de archivo inválida: {}", f.id));
+    }
+    // Upstream-direct entries are not redistributed by TFLClientSelection.
+    // Their assetName still identifies the content but is not a download URL.
+    if let Some(d) = &f.download {
+        let mut parts = d.repository.split('/');
+        let valid_repo = matches!((parts.next(), parts.next(), parts.next()), (Some(owner), Some(repo), None)
+            if [owner, repo].iter().all(|s| !s.is_empty() && *s != "." && *s != ".."
+                && s.bytes().all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c))));
+        if d.kind != "github-release" || !valid_repo
+            || !valid_release_segment(&d.tag, 120) || !valid_release_segment(&d.asset, 200)
+        {
+            return Err(format!("Origen de descarga inválido: {}", f.id));
+        }
+        return Ok(format!("https://github.com/{}/releases/download/{}/{}", d.repository, d.tag, d.asset));
     }
     let tag = m.effective_tag();
-    let asset = f.asset.as_deref().unwrap_or(f.id.as_str());
+    if m.effective_repo() != DISTRIBUTION_REPOSITORY || !valid_release_segment(&tag, 240) {
+        return Err("Publicación de TFL Selection no permitida".into());
+    }
     Ok(format!(
         "https://github.com/{}/releases/download/{tag}/{asset}",
         m.effective_repo()
@@ -505,6 +597,9 @@ async fn download_blob(
     m: &SelectionManifest,
     f: &ManifestFile,
 ) -> Result<PathBuf, String> {
+    use tokio::io::AsyncWriteExt;
+
+    let url = manifest_file_url(m, f)?;
     let blobs = selection_cache_dir(store).join("blobs");
     fs::create_dir_all(&blobs).map_err(|e| e.to_string())?;
     let dest = blobs.join(&f.sha256);
@@ -515,25 +610,89 @@ async fn download_blob(
     {
         return Ok(dest);
     }
-    let url = manifest_file_url(m, f)?;
-    let bytes = client
+    let mut response = client
         .get(&url)
         .send()
         .await
-        .map_err(|e| format!("Error descargando {}: {e}", f.id))?
+        .map_err(|e| format!("Error descargando {}: {}", f.id, e.without_url()))?
         .error_for_status()
-        .map_err(|e| format!("Error HTTP en {}: {e}", f.id))?
-        .bytes()
-        .await
-        .map_err(|e| e.to_string())?;
-    if bytes.len() as u64 != f.bytes {
+        .map_err(|e| format!("Error HTTP en {}: {}", f.id, e.without_url()))?;
+    if response.content_length().is_some_and(|n| n != f.bytes) {
         return Err(format!("Tamaño inválido para {}", f.id));
     }
-    if sha256_hex(&bytes) != f.sha256 {
-        return Err(format!("SHA-256 corrupto para {}", f.id));
+    let tmp = blobs.join(format!("{}.part", uuid::Uuid::new_v4()));
+    let result = async {
+        let mut out = tokio::fs::OpenOptions::new().create_new(true).write(true)
+            .open(&tmp).await.map_err(|e| e.to_string())?;
+        let mut hash = Sha256::new();
+        let mut size = 0_u64;
+        while let Some(chunk) = response.chunk().await
+            .map_err(|e| format!("Error descargando {}: {}", f.id, e.without_url()))?
+        {
+            size = size.saturating_add(chunk.len() as u64);
+            if size > f.bytes {
+                return Err(format!("Descarga demasiado grande para {}", f.id));
+            }
+            hash.update(&chunk);
+            out.write_all(&chunk).await.map_err(|e| e.to_string())?;
+        }
+        if size != f.bytes || format!("{:x}", hash.finalize()) != f.sha256 {
+            return Err(format!("No se pudo verificar la descarga de {}", f.id));
+        }
+        out.flush().await.map_err(|e| e.to_string())?;
+        drop(out);
+        tokio::fs::rename(&tmp, &dest).await.map_err(|e| e.to_string())
+    }.await;
+    if let Err(e) = result {
+        let _ = tokio::fs::remove_file(tmp).await;
+        return Err(e);
     }
-    fs::write(&dest, &bytes).map_err(|e| e.to_string())?;
     Ok(dest)
+}
+
+/// Only retry a previous partial download or repair the same Selection target.
+/// Never replace a different instance sharing the requested folder name.
+fn existing_selection(store: &Store, name: &str, target_id: &str, channel: &str) -> Result<Option<Instance>, String> {
+    let dir = store.path(name)?;
+    if !dir.join("instance.tfl.json").try_exists().map_err(|e| e.to_string())? {
+        return Ok(None);
+    }
+    let old = store.get(name)?;
+    if let Some(selection) = old.extra.get("selection")
+        && selection["target_id"].as_str() == Some(target_id)
+        && selection["channel"].as_str() == Some(channel)
+    {
+        Ok(Some(old))
+    } else {
+        Err("Ya existe otra instancia con este nombre".into())
+    }
+}
+
+fn install_file(dir: &Path, f: &ManifestFile, blob: &Path) -> Result<(), String> {
+    let mut parent = dir.to_owned();
+    crate::model::require_plain_dir(&parent)?;
+    let mut parts = f.path.split('/').peekable();
+    while let Some(segment) = parts.next() {
+        if parts.peek().is_none() { break; }
+        parent.push(segment);
+        match fs::create_dir(&parent) {
+            Ok(()) => (),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => (),
+            Err(e) => return Err(e.to_string()),
+        }
+        crate::model::require_plain_dir(&parent)?;
+    }
+    let dest = dir.join(&f.path);
+    if !is_managed_mode(&f.mode) && dest.try_exists().map_err(|e| e.to_string())? {
+        return Ok(());
+    }
+    let tmp = parent.join(format!("{}.part", uuid::Uuid::new_v4()));
+    let result = fs::copy(blob, &tmp).and_then(|_| fs::rename(&tmp, &dest));
+    if let Err(e) = result {
+        let _ = fs::remove_file(tmp);
+        return Err(format!("No se pudo instalar {}: {e}", f.id));
+    }
+    Ok(())
 }
 
 pub async fn install_target(
@@ -544,6 +703,7 @@ pub async fn install_target(
     on_progress: impl Fn(String, u64, u64) + Send + Sync,
 ) -> Result<Instance, String> {
     crate::model::validate_name(instance_name)?;
+    existing_selection(store, instance_name, target_id, channel)?;
     let targets = fetch_catalog(store, false).await?;
     let target = targets
         .into_iter()
@@ -556,38 +716,40 @@ pub async fn install_target(
         .channels
         .iter()
         .find(|c| c.channel == channel)
-        .or_else(|| target.channels.first())
         .ok_or("Canal no disponible para este cliente")?;
     let manifest = fetch_manifest(store, &ptr.tag, &ptr.manifest_sha256).await?;
-    let inst_dir = store.path(instance_name)?;
-    fs::create_dir_all(&inst_dir).map_err(|e| e.to_string())?;
+    if manifest.target_id != target_id || manifest.release != ptr.release
+        || manifest.minecraft.version != target.minecraft_version
+        || manifest.effective_loader().0 != target.loader
+    {
+        return Err("El manifiesto no coincide con el cliente seleccionado".into());
+    }
 
     let files: Vec<&ManifestFile> = manifest.files.iter().filter(|f| file_applies(f)).collect();
     let total = files.len() as u64;
     let client = http_client()?;
     let mut managed = Vec::new();
     let mut seeded = Vec::new();
+    let mut blobs = Vec::with_capacity(files.len());
     for (idx, f) in files.iter().enumerate() {
-        if !safe_rel_path(&f.path) {
-            return Err(format!("Ruta insegura en manifest: {}", f.path));
-        }
         on_progress(
             format!("Descargando {} ({}/{total})", f.id, idx + 1),
             idx as u64,
             total,
         );
-        let blob = download_blob(&client, store, &manifest, f).await?;
-        let target_path = inst_dir.join(&f.path);
-        if let Some(parent) = target_path.parent() {
-            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-        }
+        blobs.push(download_blob(&client, store, &manifest, f).await?);
+    }
+
+    // A network failure must leave the instance untouched. Verified blobs
+    // already in the cache will be reused on the next attempt.
+    let old = existing_selection(store, instance_name, target_id, channel)?;
+    let inst_dir = store.path(instance_name)?;
+    fs::create_dir_all(&inst_dir).map_err(|e| e.to_string())?;
+    for (f, blob) in files.iter().zip(&blobs) {
+        install_file(&inst_dir, f, blob)?;
         if is_managed_mode(&f.mode) {
-            fs::copy(&blob, &target_path).map_err(|e| e.to_string())?;
             managed.push(f.path.clone());
         } else {
-            if !target_path.exists() {
-                fs::copy(&blob, &target_path).map_err(|e| e.to_string())?;
-            }
             seeded.push(f.path.clone());
         }
     }
@@ -604,11 +766,7 @@ pub async fn install_target(
         managed_files: managed,
         seeded_files: seeded,
     };
-    fs::write(
-        inst_dir.join(LOCKFILE_NAME),
-        serde_json::to_vec_pretty(&lock).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| e.to_string())?;
+    crate::model::atomic_json(&inst_dir.join(LOCKFILE_NAME), &lock)?;
 
     let (loader_kind, loader_ver) = {
         let (k, v) = manifest.effective_loader();
@@ -625,7 +783,7 @@ pub async fn install_target(
         ),
         _ => format!("fabric-loader-{}-{}", loader_ver, manifest.minecraft.version),
     };
-    let mut extra = serde_json::Map::new();
+    let mut extra = old.as_ref().map(|i| i.extra.clone()).unwrap_or_default();
     extra.insert(
         "selection".into(),
         serde_json::json!({
@@ -638,17 +796,17 @@ pub async fn install_target(
         }),
     );
     let instance = Instance {
-        uuid: uuid::Uuid::new_v4().to_string(),
+        uuid: old.as_ref().map(|i| i.uuid.clone()).unwrap_or_else(|| uuid::Uuid::new_v4().to_string()),
         name: instance_name.to_owned(),
         mc_version: manifest.minecraft.version,
         loader,
         loader_version: Some(loader_ver),
         launch_version_id,
-        last_played: 0,
+        last_played: old.as_ref().map_or(0, |i| i.last_played),
         last_activity: crate::model::now(),
-        play_time_secs: 0,
-        min_memory: None,
-        max_memory: None,
+        play_time_secs: old.as_ref().map_or(0, |i| i.play_time_secs),
+        min_memory: old.as_ref().and_then(|i| i.min_memory),
+        max_memory: old.as_ref().and_then(|i| i.max_memory),
         extra,
     };
     store.save_instance(&instance)?;
@@ -780,6 +938,66 @@ mod tests {
         assert!(!catalog_to_views(&cat).is_empty());
         let man: SelectionManifest = serde_json::from_slice(MANIFEST).expect("parse manifest");
         assert_eq!(man.minecraft.version, "1.8.9");
+        let beta = cat.targets[0].channels.beta.as_ref().unwrap();
+        assert_eq!(sha256_hex(MANIFEST), beta.manifest_sha256);
+        validate_manifest(&man, &beta.tag).unwrap();
+    }
+
+    #[test]
+    fn published_release_uses_both_upstream_and_selection_assets() {
+        let m: SelectionManifest = serde_json::from_slice(MANIFEST).unwrap();
+        let url = |id: &str| {
+            let file = m.files.iter().find(|f| f.id == id).unwrap();
+            manifest_file_url(&m, file).unwrap()
+        };
+        assert_eq!(url("argentum"), "https://github.com/QuicksilverMC/Argentum/releases/download/v1.0.2/argentum-1.0.2.jar");
+        assert_eq!(url("osl"), "https://github.com/OrnitheMC/ornithe-standard-libraries/releases/download/v0.22.2/ornithe-standard-libraries-0.22.2.jar");
+        assert_eq!(url("sarcio"), "https://github.com/QuicksilverMC/Sarcio/releases/download/v1.1.1/Sarcio-1.1.1.jar");
+        assert_eq!(m.files.iter().filter(|f| f.download.is_some()).count(), 5);
+        let amplio = m.files.iter().find(|f| f.id == "amplio").unwrap();
+        assert_eq!(url("amplio"), format!("https://github.com/{DISTRIBUTION_REPOSITORY}/releases/download/{}/sha256-{}.bin", m.effective_tag(), amplio.sha256));
+    }
+
+    #[test]
+    fn reject_malformed_origins_paths_and_digest_before_network_io() {
+        let m: SelectionManifest = serde_json::from_slice(MANIFEST).unwrap();
+        let mut f = m.files.iter().find(|f| f.download.is_some()).unwrap().clone();
+        for bad in ["../owner", "owner/../repo", "owner/repo?url=", "owner%2Frepo/name"] {
+            f.download.as_mut().unwrap().repository = bad.into();
+            assert!(manifest_file_url(&m, &f).is_err());
+        }
+        f.download = None;
+        f.sha256 = "../../path".into();
+        assert!(manifest_file_url(&m, &f).is_err());
+        assert!(!safe_rel_path("config/../instance.tfl.json"));
+        assert!(!safe_rel_path("mods/f.jar:stream"));
+        assert!(!safe_rel_path("mods/dir\\bad.jar"));
+        assert!(validate_manifest(&m, "other-release").is_err());
+    }
+
+    #[test]
+    fn repair_preserves_seeded_config_and_replaces_managed_mods() {
+        let m: SelectionManifest = serde_json::from_slice(MANIFEST).unwrap();
+        let tmp = tempfile::tempdir().unwrap();
+        let blob = tmp.path().join("blob");
+        let config = m.files.iter().find(|f| f.mode == "seed-if-absent").unwrap();
+        let managed = m.files.iter().find(|f| f.mode == "managed").unwrap();
+        for bytes in [b"initial", b"updated"] {
+            fs::write(&blob, bytes).unwrap();
+            install_file(tmp.path(), config, &blob).unwrap();
+            install_file(tmp.path(), managed, &blob).unwrap();
+        }
+        assert_eq!(fs::read(tmp.path().join(&config.path)).unwrap(), b"initial");
+        assert_eq!(fs::read(tmp.path().join(&managed.path)).unwrap(), b"updated");
+    }
+
+    #[test]
+    fn unrelated_instance_cannot_be_replaced_by_selection() {
+        let tmp = tempfile::tempdir().unwrap();
+        let store = Store::new(tmp.path().to_path_buf()).unwrap();
+        let old = store.create("Local".into(), "1.8.9".into(), Loader::Vanilla, None, "1.8.9".into()).unwrap();
+        assert!(existing_selection(&store, "Local", "mc-1.8.9-ornithe", "beta").is_err());
+        assert_eq!(store.get("Local").unwrap().uuid, old.uuid);
     }
 
     #[test]
