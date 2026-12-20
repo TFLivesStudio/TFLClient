@@ -648,6 +648,11 @@ impl Launcher {
 
     fn detail_content(&self, cx: &Context<Self>, p: Palette, instance: &Instance) -> AnyElement {
         let name = instance.name.clone();
+        let managed = self.content_kind.managed(instance);
+        let managed_hint = self.t(
+            "TFL Selection gestiona los mods de este cliente. Para añadir otros, crea una instancia personalizada.",
+            "TFL Selection manages this client’s mods. Create a custom instance to install other mods.",
+        );
         let mode_strip = p
             .surface(p.input, false)
             .p_1()
@@ -727,6 +732,8 @@ impl Launcher {
                     let pending = self.modrinth_installs.contains_key(&key);
                     let label = if installed {
                         self.t("Instalado", "Installed")
+                    } else if managed {
+                        self.t("Solo lectura", "Read only")
                     } else if pending {
                         self.t("Descargando…", "Downloading…")
                     } else {
@@ -770,8 +777,8 @@ impl Launcher {
                                 cx,
                                 format!("mr-install-{}", hit.slug),
                                 label,
-                                !installed && !pending,
-                                !self.busy && !installed && !pending,
+                                !managed && !installed && !pending,
+                                !self.busy && !managed && !installed && !pending,
                                 move |s, _| s.start_download(key.clone(), title.clone()),
                             )),
                     );
@@ -782,6 +789,7 @@ impl Launcher {
                 .flex_col()
                 .gap_3()
                 .child(search_bar)
+                .when(managed, |d| d.child(p.muted(managed_hint.clone())))
                 .child(p.muted(format!(
                     "{} · Minecraft {} · Descargas verificadas por SHA-512",
                     self.content_kind.label(), instance.mc_version,
@@ -797,9 +805,9 @@ impl Launcher {
             .gap_2()
             .child(mode_strip)
             .child(div().flex_1())
-            .child(self.button(cx, "pick-content", "Añadir archivo", true, !self.busy, |s, cx| {
-                s.pick_content(cx)
-            }))
+            .when(!managed, |d| d.child(self.button(
+                cx, "pick-content", "Añadir archivo", true, !self.busy, |s, cx| s.pick_content(cx),
+            )))
             .child(self.button(
                 cx,
                 "open-content-folder",
@@ -880,8 +888,7 @@ impl Launcher {
                                 item.bytes as f64 / 1_048_576.
                             ))),
                     )
-                    .child(toggle_switch)
-                    .child(self.button(
+                    .when(!managed, |d| d.child(toggle_switch).child(self.button(
                         cx,
                         format!("archive-content-{index}"),
                         if confirmed { "Confirmar" } else { "Archivar" },
@@ -900,10 +907,12 @@ impl Launcher {
                                 s.content_archive = Some(archive.clone());
                             }
                         },
-                    )),
+                    ))),
             );
         }
-        div().flex().flex_col().gap_3().child(top_bar).child(list).into_any_element()
+        div().flex().flex_col().gap_3().child(top_bar)
+            .when(managed, |d| d.child(p.muted(managed_hint)))
+            .child(list).into_any_element()
     }
 
     fn detail_worlds(&self, cx: &Context<Self>, p: Palette, i: &Instance) -> AnyElement {

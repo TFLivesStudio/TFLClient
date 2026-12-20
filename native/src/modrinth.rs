@@ -249,7 +249,7 @@ pub async fn install_project(
         return Err("ID de proyecto inválido".into());
     }
     let inst = store.get(instance_name)?;
-    let target_dir = crate::content::folder(store, instance_name, kind)?;
+    let target_dir = crate::content::writable_folder(store, instance_name, kind)?;
     let mut endpoint =
         url::Url::parse(&format!("{MODRINTH_API}/project/{project_id}/version"))
             .map_err(|e| e.to_string())?;

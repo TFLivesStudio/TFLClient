@@ -6,6 +6,12 @@ use uuid::Uuid;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
 pub enum Kind { #[default] Mods, Resources, Shaders }
 impl Kind {
+    // Selection verifies its signed mods at launch and quarantines foreign JARs.
+    // Other types of content are user-owned, even in a managed instance.
+    pub fn managed(self, instance: &crate::model::Instance) -> bool {
+        self == Self::Mods && instance.extra.get("selection").is_some_and(|v| v.is_object())
+    }
+
     pub fn label(self) -> &'static str { match self { Self::Mods => "Mods", Self::Resources => "Resource packs", Self::Shaders => "Shaders" } }
     fn folder(self) -> &'static str { match self { Self::Mods => "mods", Self::Resources => "resourcepacks", Self::Shaders => "shaderpacks" } }
     fn extension(self) -> &'static str { if self == Self::Mods { ".jar" } else { ".zip" } }
@@ -57,9 +63,16 @@ pub fn list(store: &Store, instance: &str, kind: Kind) -> Result<Vec<Item>> {
     output.sort_by_key(|i| i.name.to_ascii_lowercase());
     Ok(output)
 }
+pub fn writable_folder(store: &Store, instance: &str, kind: Kind) -> Result<PathBuf> {
+    if kind.managed(&store.get(instance)?) {
+        return Err("TFL Selection gestiona sus mods. Usa una instancia personalizada para añadir otros.".into());
+    }
+    dir(store, instance, kind)
+}
+
 pub fn add(store: &Store, instance: &str, kind: Kind, paths: Vec<PathBuf>) -> Result<usize> {
     if paths.len() > 100 { return Err("Selecciona hasta 100 archivos por operación".into()); }
-    let target = dir(store, instance, kind)?;
+    let target = writable_folder(store, instance, kind)?;
     let mut plan = Vec::new();
     let mut names = std::collections::HashSet::new();
     for source in paths {
@@ -101,7 +114,7 @@ pub fn add(store: &Store, instance: &str, kind: Kind, paths: Vec<PathBuf>) -> Re
 }
 pub fn toggle(store: &Store, instance: &str, kind: Kind, name: &str) -> Result<()> {
     valid_name(name, kind)?;
-    let target = dir(store, instance, kind)?;
+    let target = writable_folder(store, instance, kind)?;
     let source = target.join(name);
     let _ = safe_file(&source)?;
     let new_name = if name.to_ascii_lowercase().ends_with(".disabled") { name[..name.len()-9].into() } else { format!("{name}.disabled") };
@@ -111,7 +124,7 @@ pub fn toggle(store: &Store, instance: &str, kind: Kind, name: &str) -> Result<(
 }
 pub fn archive(store: &Store, instance: &str, kind: Kind, name: &str) -> Result<()> {
     valid_name(name, kind)?;
-    let source = dir(store, instance, kind)?.join(name);
+    let source = writable_folder(store, instance, kind)?.join(name);
     let _ = safe_file(&source)?;
     let target = store.path(instance)?.join("archived-content");
     fs::create_dir_all(&target).map_err(err)?;
@@ -123,6 +136,24 @@ pub fn folder(store: &Store, instance: &str, kind: Kind) -> Result<PathBuf> { di
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn selection_mods_are_inspectable_but_only_custom_instances_accept_changes() {
+        let tmp = tempfile::tempdir().unwrap();
+        let store = Store::new(tmp.path().join("profile")).unwrap();
+        let mut instance = store.create("Client".into(), "1.21.1".into(),
+            crate::model::Loader::Fabric, Some("0.16.0".into()), "fabric-test".into()).unwrap();
+        let path = writable_folder(&store, "Client", Kind::Mods).unwrap();
+        fs::write(path.join("managed.jar"), b"managed").unwrap();
+        instance.extra.insert("selection".into(), serde_json::json!({"target_id":"test"}));
+        store.save_instance(&instance).unwrap();
+        assert_eq!(list(&store, "Client", Kind::Mods).unwrap().len(), 1);
+        assert!(writable_folder(&store, "Client", Kind::Mods).is_err());
+        assert!(toggle(&store, "Client", Kind::Mods, "managed.jar").is_err());
+        assert!(archive(&store, "Client", Kind::Mods, "managed.jar").is_err());
+        assert!(writable_folder(&store, "Client", Kind::Resources).is_ok());
+        assert!(writable_folder(&store, "Client", Kind::Shaders).is_ok());
+    }
+
     #[test]
     fn local_mod_toggle_and_archive_without_data_loss() {
         let tmp = tempfile::tempdir().unwrap();
