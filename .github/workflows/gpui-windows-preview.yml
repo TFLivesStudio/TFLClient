@@ -85,9 +85,9 @@ jobs:
           Extrae el ZIP y ejecuta tflclient-gpui.exe.
           Windows x64 con Direct3D 11 y drivers actualizados.
           - Persistencia de sesión Microsoft en el llavero del sistema operativo con renovación inteligente (solo cerca de caducar y reintento ante fallos temporales).
-          - Perfil aislado: %LOCALAPPDATA%\TFLClient-GPUI-Preview
+          - Directorio de datos: %LOCALAPPDATA%\TFLClient-GPUI
           - Sin Tauri, WebView2, Bun o Node en la cadena de ejecución.
-          - Artefactos multiplataforma (Windows x64, Linux x64, macOS arm64) listos para empaquetarse con TFLSetup / Velopack.
+          - Artefactos multiplataforma (Windows x64, Linux x64, macOS arm64) empaquetados con Velopack y listos para TFLSetup.
           '@ | Set-Content (Join-Path $out 'LEEME.txt') -Encoding utf8
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -101,7 +101,7 @@ jobs:
         run: |
           dotnet tool install -g vpk
           $env:PATH += ";$HOME/.dotnet/tools"
-          vpk pack --packId TFLClient --packTitle "TFL Client" --packVersion 0.16.0-gpui.1 --packDir TFLClient-GPUI-Preview --mainExe tflclient-gpui.exe --channel win-beta --outputDir velopack-win
+          vpk pack --packId TFLClient --packTitle "TFL Client" --packVersion 0.16.0-gpui.1 --packDir TFLClient-GPUI-Preview --mainExe tflclient-gpui.exe --icon ../src-tauri/icons/icon.ico --shortcuts Desktop,StartMenuRoot --channel win-beta --outputDir velopack-win
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: TFLClient-Velopack-Windows-x64
@@ -120,14 +120,14 @@ jobs:
               Start-Sleep -Milliseconds 250
               $process.Refresh()
               if ($process.HasExited) {
-                $panicLog = Join-Path $env:LOCALAPPDATA 'TFLClient-GPUI-Preview\panic.log'
+                $panicLog = Join-Path $env:LOCALAPPDATA 'TFLClient-GPUI\panic.log'
                 if (Test-Path $panicLog) {
                   Write-Host '=== panic.log ==='
                   Get-Content $panicLog | Write-Host
                 }
                 throw "GPUI exited with $($process.ExitCode)"
               }
-              if ($process.MainWindowHandle -ne 0 -and $process.Responding -and $process.MainWindowTitle -like '*GPUI Preview*') {
+              if ($process.MainWindowHandle -ne 0 -and $process.Responding -and $process.MainWindowTitle -like '*TFL Client*') {
                 $sw.Stop()
                 Start-Sleep -Seconds 2
                 $process.Refresh()
@@ -233,7 +233,7 @@ jobs:
           set -euo pipefail
           dotnet tool install -g vpk
           export PATH="$PATH:$HOME/.dotnet/tools"
-          vpk "[linux]" pack --packId TFLClient --packTitle "TFL Client" --packVersion 0.16.0-gpui.1 --packDir TFLClient-GPUI-Linux-x64 --mainExe tflclient-gpui --channel linux-beta --outputDir velopack-linux
+          vpk "[linux]" pack --packId TFLClient --packTitle "TFL Client" --packVersion 0.16.0-gpui.1 --packDir TFLClient-GPUI-Linux-x64 --mainExe tflclient-gpui --icon ../src-tauri/icons/icon.png --channel linux-beta --outputDir velopack-linux
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: TFLClient-Velopack-Linux-x64
@@ -310,7 +310,7 @@ jobs:
           export DOTNET_ROLL_FORWARD=Major
           dotnet tool install -g vpk
           export PATH="$PATH:$HOME/.dotnet/tools"
-          vpk "[osx]" pack --packId TFLClient --packTitle "TFL Client" --packVersion 0.16.0-gpui.1 --packDir TFLClient-GPUI-macOS-arm64 --mainExe tflclient-gpui --channel osx-beta --outputDir velopack-osx
+          vpk "[osx]" pack --packId TFLClient --packTitle "TFL Client" --packVersion 0.16.0-gpui.1 --packDir TFLClient-GPUI-macOS-arm64 --mainExe tflclient-gpui --icon ../src-tauri/icons/icon.icns --channel osx-beta --outputDir velopack-osx
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: TFLClient-Velopack-macOS-arm64

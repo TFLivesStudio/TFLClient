@@ -41,7 +41,6 @@ fn build_manager(beta: bool) -> Result<UpdateManager, String> {
 
 /// Checks if a newer Velopack release is available for the active channel.
 /// Returns `Ok(Some(version))` when an update is found, `Ok(None)` when up to date.
-#[allow(dead_code)]
 pub fn check_for_updates(beta: bool) -> Result<Option<String>, String> {
     let um = build_manager(beta)?;
     match um.check_for_updates().map_err(|e| e.to_string())? {
@@ -51,7 +50,6 @@ pub fn check_for_updates(beta: bool) -> Result<Option<String>, String> {
 }
 
 /// Downloads and applies the latest update on the active channel, restarting the app.
-#[allow(dead_code)]
 pub fn download_and_apply(beta: bool) -> Result<(), String> {
     let um = build_manager(beta)?;
     let info = match um.check_for_updates().map_err(|e| e.to_string())? {

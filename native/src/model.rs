@@ -323,7 +323,7 @@ impl Store {
         let dirs = directories::BaseDirs::new()
             .ok_or("No se encontró el directorio de datos de usuario")?;
         // Do not read TFL_DATA_DIR: a preview must not touch any live profile.
-        Self::new(dirs.data_local_dir().join("TFLClient-GPUI-Preview"))
+        Self::new(dirs.data_local_dir().join("TFLClient-GPUI"))
     }
     pub fn new(root: PathBuf) -> Result<Self, String> {
         let store = Self { root };

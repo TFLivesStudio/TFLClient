@@ -131,6 +131,8 @@ pub enum Command {
     LoginMicrosoft,
     CancelLogin,
     LogoutMicrosoft,
+    CheckLauncherUpdate,
+    ApplyLauncherUpdate,
     OpenFolder(Option<String>),
 }
 
@@ -246,6 +248,11 @@ pub enum Event {
     },
     AddonsCatalog(Vec<crate::addons::InstalledAddon>),
     AddonInspected(crate::addons::AddonInspection),
+    LauncherUpdate {
+        checking: bool,
+        available: Option<String>,
+        message: Option<String>,
+    },
 }
 
 type Result<T> = std::result::Result<T, String>;
@@ -1061,6 +1068,74 @@ async fn run(rx: &Receiver<Command>, tx: &Sender<Event>, cancel: &AtomicBool) ->
                 Some(name) => store.path(&name).and_then(open_folder),
                 None => open_folder(store.root.clone()),
             },
+            Command::CheckLauncherUpdate => {
+                let beta = prefs.beta_updates;
+                let tx_u = tx.clone();
+                let _ = tx_u
+                    .send(Event::LauncherUpdate {
+                        checking: true,
+                        available: None,
+                        message: None,
+                    })
+                    .await;
+                tokio::spawn(async move {
+                    let res = tokio::task::spawn_blocking(move || {
+                        crate::updater::check_for_updates(beta)
+                    })
+                    .await;
+                    let ev = match res {
+                        Ok(Ok(Some(ver))) => Event::LauncherUpdate {
+                            checking: false,
+                            available: Some(ver.clone()),
+                            message: Some(format!("v{ver}")),
+                        },
+                        Ok(Ok(None)) => Event::LauncherUpdate {
+                            checking: false,
+                            available: None,
+                            message: Some("Ya estás en la última versión.".into()),
+                        },
+                        Ok(Err(msg)) => Event::LauncherUpdate {
+                            checking: false,
+                            available: None,
+                            message: Some(msg),
+                        },
+                        Err(_) => Event::LauncherUpdate {
+                            checking: false,
+                            available: None,
+                            message: Some("No se pudo comprobar actualizaciones.".into()),
+                        },
+                    };
+                    let _ = tx_u.send(ev).await;
+                });
+                Ok(())
+            }
+            Command::ApplyLauncherUpdate => {
+                let beta = prefs.beta_updates;
+                let tx_u = tx.clone();
+                let _ = tx_u
+                    .send(Event::LauncherUpdate {
+                        checking: true,
+                        available: None,
+                        message: Some("Descargando actualización…".into()),
+                    })
+                    .await;
+                tokio::spawn(async move {
+                    let res = tokio::task::spawn_blocking(move || {
+                        crate::updater::download_and_apply(beta)
+                    })
+                    .await;
+                    if let Ok(Err(msg)) = res {
+                        let _ = tx_u
+                            .send(Event::LauncherUpdate {
+                                checking: false,
+                                available: None,
+                                message: Some(msg),
+                            })
+                            .await;
+                    }
+                });
+                Ok(())
+            }
             Command::LoginMicrosoft => {
                 let _ = tx.send(Event::Busy("Conectando con Microsoft".into())).await;
                 match crate::auth::login(&store.root, rx, tx).await {

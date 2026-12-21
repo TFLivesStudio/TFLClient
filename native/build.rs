@@ -6,7 +6,7 @@ fn main() {
         winresource::WindowsResource::new()
             .set_icon("../src-tauri/icons/icon.ico")
             .set("ProductName", "TFL Client")
-            .set("FileDescription", "TFL Client · GPUI Preview")
+            .set("FileDescription", "TFL Client")
             .compile()
             .expect("could not embed the official TFL Client Windows icon");
     }

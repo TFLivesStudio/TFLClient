@@ -233,6 +233,9 @@ pub struct Launcher {
     addons_list: Vec<crate::addons::InstalledAddon>,
     addon_inspection: Option<crate::addons::AddonInspection>,
     addon_consent: bool,
+    update_checking: bool,
+    update_available: Option<String>,
+    update_status: Option<String>,
     modpack_hits: Vec<crate::modrinth::SearchHit>,
     visual_fixture: bool,
     component_theme: Option<bool>,
@@ -639,6 +642,9 @@ impl Launcher {
             addons_list: Vec::new(),
             addon_inspection: None,
             addon_consent: false,
+            update_checking: false,
+            update_available: None,
+            update_status: None,
             modpack_hits: Vec::new(),
             visual_fixture: false,
             component_theme: None,
@@ -745,7 +751,7 @@ impl Launcher {
             });
         }
         self.selected = Some("Horizontes".into());
-        self.path = r"C:\Users\Alex\AppData\Local\TFLClient-GPUI-Preview".into();
+        self.path = r"C:\Users\Alex\AppData\Local\TFLClient-GPUI".into();
         if mode.starts_with("wizard-") || mode.starts_with("instance-") || mode.starts_with("options-") {
             self.prefs.accent = 0xb77b56;
         }
@@ -1116,6 +1122,15 @@ impl Launcher {
                 self.addon_inspection = Some(insp);
                 self.addon_consent = false;
                 self.busy = false;
+            }
+            Event::LauncherUpdate {
+                checking,
+                available,
+                message,
+            } => {
+                self.update_checking = checking;
+                self.update_available = available;
+                self.update_status = message;
             }
             Event::Cosmetics {
                 username,

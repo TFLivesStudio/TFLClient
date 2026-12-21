@@ -30,7 +30,7 @@ fn main() {
         let base = std::env::var_os("LOCALAPPDATA")
             .map(std::path::PathBuf::from)
             .unwrap_or_else(std::env::temp_dir);
-        let dir = base.join("TFLClient-GPUI-Preview");
+        let dir = base.join("TFLClient-GPUI");
         let _ = std::fs::create_dir_all(&dir);
         let msg = format!("{info}\n{}", std::backtrace::Backtrace::force_capture());
         let _ = std::fs::write(dir.join("panic.log"), &msg);
@@ -63,7 +63,7 @@ fn main() {
         cx.open_window(
             WindowOptions {
                 titlebar: Some(TitlebarOptions {
-                    title: Some("TFL Client · GPUI Preview".into()),
+                    title: Some("TFL Client".into()),
                     appears_transparent: true,
                     ..Default::default()
                 }),

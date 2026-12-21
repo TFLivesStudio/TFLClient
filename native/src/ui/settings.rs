@@ -712,6 +712,48 @@ impl Launcher {
                            "Download available updates in the background."),
                     toggle("toggle-auto-updates", self.prefs.auto_updates,
                         |v| v.auto_updates = !v.auto_updates))))
+            .child(Self::preference_row(
+                p,
+                "refresh",
+                format!(
+                    "{} · v{} ({})",
+                    self.t("Actualizaciones", "Updates"),
+                    env!("CARGO_PKG_VERSION"),
+                    crate::updater::current_channel(self.prefs.beta_updates)
+                ),
+                self.update_status.clone().unwrap_or_else(|| {
+                    self.t(
+                        "Comprueba si hay una nueva versión disponible en el canal seleccionado.",
+                        "Check whether a newer version is available on the selected channel.",
+                    )
+                }),
+                div()
+                    .flex()
+                    .gap(px(6.))
+                    .flex_shrink_0()
+                    .when_some(self.update_available.clone(), |d, ver| {
+                        d.child(self.button(
+                            cx,
+                            "launcher-update-apply",
+                            format!("{} v{ver}", self.t("Instalar", "Install")),
+                            true,
+                            !self.update_checking,
+                            |s, _| s.send(Command::ApplyLauncherUpdate, false),
+                        ))
+                    })
+                    .child(self.button(
+                        cx,
+                        "launcher-update-check",
+                        if self.update_checking {
+                            self.t("Comprobando…", "Checking…")
+                        } else {
+                            self.t("Buscar actualizaciones", "Check for updates")
+                        },
+                        false,
+                        !self.update_checking,
+                        |s, _| s.send(Command::CheckLauncherUpdate, false),
+                    )),
+            ))
             .when(!self.archived.is_empty(), |d| d.child(archived_card))
             .into_any_element()
     }
