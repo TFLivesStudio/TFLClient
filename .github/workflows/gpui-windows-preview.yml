@@ -301,12 +301,13 @@ jobs:
         working-directory: native
         run: |
           set -euo pipefail
-          dotnet_bin="$(command -v dotnet)"
-          export DOTNET_ROOT="$(dirname "$dotnet_bin")"
-          if [ ! -d "$DOTNET_ROOT/shared" ] && [ -d /usr/local/share/dotnet/shared ]; then
-            export DOTNET_ROOT=/usr/local/share/dotnet
+          dotnet_root="$(python3 -c 'import os,shutil; print(os.path.dirname(os.path.realpath(shutil.which("dotnet"))))')"
+          if [ ! -d "$dotnet_root/shared" ]; then
+            dotnet_root="$(dotnet --list-runtimes | awk -F'[][]' '/Microsoft\.NETCore\.App/ {sub(/\/shared\/Microsoft\.NETCore\.App$/, "", $2); print $2; exit}')"
           fi
-          export DOTNET_ROOT_ARM64="$DOTNET_ROOT"
+          export DOTNET_ROOT="$dotnet_root"
+          export DOTNET_ROOT_ARM64="$dotnet_root"
+          export DOTNET_ROLL_FORWARD=Major
           dotnet tool install -g vpk
           export PATH="$PATH:$HOME/.dotnet/tools"
           vpk "[osx]" pack --packId TFLClient --packTitle "TFL Client" --packVersion 0.16.0-gpui.1 --packDir TFLClient-GPUI-macOS-arm64 --mainExe tflclient-gpui --channel osx-beta --outputDir velopack-osx
