@@ -479,13 +479,16 @@ impl Store {
         name: &str,
         new_name: String,
         memory: Option<u32>,
+        min_memory: Option<u32>,
     ) -> Result<Instance, String> {
         validate_name(&new_name)?;
-        if memory.is_some_and(|v| !(1024..=host_memory_mb()).contains(&v)) {
+        if memory.is_some_and(|v| !(512..=host_memory_mb()).contains(&v))
+            || min_memory.is_some_and(|v| !(512..=memory.unwrap_or_else(host_memory_mb)).contains(&v))
+        {
             return Err("RAM fuera de rango".into());
         }
         let mut value = self.get(name)?;
-        if !value.is_supported() {
+        if value.extra.get("preparation").is_some_and(|v| !v.is_null()) {
             return Err("Esta instancia no está migrada".into());
         }
         let old = self.path(name)?;
@@ -497,7 +500,7 @@ impl Store {
             fs::rename(&old, &new).map_err(err)?;
         }
         value.name = new_name;
-        value.min_memory = None;
+        value.min_memory = min_memory;
         value.max_memory = memory;
         if let Err(e) = self.save_instance(&value) {
             if old != new {
@@ -539,7 +542,7 @@ impl Store {
     /// Reversible archival rather than a recursive destructive delete.
     pub fn archive_instance(&self, name: &str) -> Result<PathBuf, String> {
         let value = self.get(name)?;
-        if !value.is_supported() {
+        if value.extra.get("preparation").is_some_and(|v| !v.is_null()) {
             return Err("Esta instancia no está migrada".into());
         }
         let archived = self.archived_dir();
@@ -794,7 +797,7 @@ mod tests {
         let mut instance = store
             .create("Test".into(), "1.21.1".into(), Loader::Vanilla, None, "1.21.1".into())
             .unwrap();
-        assert!(store.update_instance("Test", "Test".into(), Some(overflow)).is_err());
+        assert!(store.update_instance("Test", "Test".into(), Some(overflow), None).is_err());
         instance.min_memory = Some(overflow);
         instance.max_memory = Some(overflow);
         assert_eq!(instance.launch_memory(&prefs), (limit, limit));
@@ -834,7 +837,9 @@ mod tests {
             "keep"
         );
         let heap = 4096.min(host_memory_mb());
-        store.update_instance("Origin", "Renamed".into(), Some(heap)).unwrap();
+        store.update_instance("Origin", "Renamed".into(), Some(heap), Some(512)).unwrap();
+        assert_eq!(store.get("Renamed").unwrap().min_memory, Some(512));
+        assert!(store.update_instance("Renamed", "Invalid".into(), Some(1024), Some(2048)).is_err());
         assert!(store.get("Origin").is_err());
         assert_eq!(store.get("Renamed").unwrap().max_memory, Some(heap));
         let archived = store.archive_instance("Renamed").unwrap();

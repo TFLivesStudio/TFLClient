@@ -19,7 +19,6 @@ use gpui::{
     AnyElement, Context, Entity, FontWeight, RenderImage, SharedString, StyledImage, Window,
     div, px, rgb, prelude::*,
 };
-use gpui_component::InteractiveElementExt;
 use gpui_component::input::InputState;
 use gpui_component::slider::{SliderEvent, SliderState, SliderValue};
 use std::collections::{HashMap, VecDeque};
@@ -176,7 +175,16 @@ pub struct Launcher {
     prefs_inputs_pending: bool,
     loader: Loader,
     edit_name: Entity<InputState>,
-    edit_memory: Option<u32>,
+    instance_min: Entity<InputState>,
+    instance_max: Entity<InputState>,
+    instance_group: Entity<InputState>,
+    instance_search: Entity<InputState>,
+    instance_scroll: gpui::ScrollHandle,
+    instance_section: usize,
+    instance_pending: bool,
+    create_clear_fields: bool,
+    create_clear_loader: bool,
+    create_default_name: Option<String>,
     confirm_archive: bool,
     search: Entity<InputState>,
     settings_search: Entity<InputState>,
@@ -185,7 +193,7 @@ pub struct Launcher {
     account_menu_open: bool,
     command_palette_open: bool,
     activity_drawer_open: bool,
-    drawer_show_console: bool,
+    log_owner: Option<String>,
     notifications: VecDeque<NoticeItem>,
     unread_notices: usize,
     settings_tab: SettingsTab,
@@ -437,8 +445,10 @@ impl Launcher {
         let server_search =
             cx.new(|cx| InputState::new(window, cx).placeholder("Buscar servidor o IP…"));
         cx.observe(&server_search, |_, _, cx| cx.notify()).detach();
+        let instance_search = cx.new(|cx| InputState::new(window, cx).placeholder("Buscar ajustes..."));
+        cx.observe(&instance_search, |_, _, cx| cx.notify()).detach();
         let version =
-            cx.new(|cx| InputState::new(window, cx).placeholder("Buscar versión (ej. 1.21.4)"));
+            cx.new(|cx| InputState::new(window, cx).placeholder("Buscar versión..."));
         cx.observe(&version, |_, _, cx| cx.notify()).detach();
 
         let default_prefs = Preferences::default();
@@ -497,7 +507,7 @@ impl Launcher {
             instances: Vec::new(),
             archived: Vec::new(),
             catalog_versions: Vec::new(),
-            chosen_version: "1.21.4".into(),
+            chosen_version: String::new(),
             selected: None,
             ready: false,
             busy: false,
@@ -569,7 +579,16 @@ impl Launcher {
             edit_name: cx.new(|cx| {
                 InputState::new(window, cx).placeholder("Dejar vacío para conservar el nombre")
             }),
-            edit_memory: None,
+            instance_min: cx.new(|cx| InputState::new(window, cx).placeholder("Global")),
+            instance_max: cx.new(|cx| InputState::new(window, cx).placeholder("Global")),
+            instance_group: cx.new(|cx| InputState::new(window, cx).placeholder("Sin grupo")),
+            instance_search,
+            instance_scroll: gpui::ScrollHandle::new(),
+            instance_section: 0,
+            instance_pending: false,
+            create_clear_fields: false,
+            create_clear_loader: false,
+            create_default_name: None,
             confirm_archive: false,
             search,
             settings_search,
@@ -578,7 +597,7 @@ impl Launcher {
             account_menu_open: false,
             command_palette_open: false,
             activity_drawer_open: false,
-            drawer_show_console: false,
+            log_owner: None,
             notifications: VecDeque::new(),
             unread_notices: 0,
             settings_tab: SettingsTab::General,
@@ -771,6 +790,18 @@ impl Launcher {
                 self.path = path;
                 self.set_instances(instances);
                 self.status = "Todo listo".into();
+                let mut args = std::env::args_os().skip(1);
+                if args.next().as_deref() == Some(std::ffi::OsStr::new("--instance"))
+                    && let Some(name) = args.next().and_then(|n| n.into_string().ok())
+                {
+                    if self.instances.iter().any(|i| i.name == name && i.is_supported()) {
+                        self.selected = Some(name);
+                        self.launch_selected();
+                    } else {
+                        self.push_notice(NoticeKind::Error, "Acceso directo",
+                            format!("No se encontró la instancia {name}."));
+                    }
+                }
                 // Ping quick-access / favorite servers so Home displays real favicons.
                 let mut addrs: Vec<String> = self
                     .prefs
@@ -790,7 +821,13 @@ impl Launcher {
                 let _ = self.tx.try_send(Command::PingServers(addrs));
             }
             Event::Instances(instances) => self.set_instances(instances),
-            Event::Versions(versions) => self.catalog_versions = versions,
+            Event::Versions(versions) => {
+                if !versions.iter().any(|v| v.id == self.chosen_version) {
+                    self.chosen_version = versions.iter().find(|v| v.is_release)
+                        .map(|v| v.id.clone()).unwrap_or_default();
+                }
+                self.catalog_versions = versions;
+            }
             Event::LoaderVersions {
                 mc_version,
                 loader,
@@ -1110,7 +1147,7 @@ impl Launcher {
                 self.push_notice(NoticeKind::Success, "Instancia iniciada", format!("{s} está en ejecución."));
             }
             Event::Log(s) => {
-                if self.logs.len() >= 150 {
+                if self.logs.len() >= 500 {
                     self.logs.pop_front();
                 }
                 self.logs.push_back(s);
@@ -1147,6 +1184,14 @@ impl Launcher {
     }
 
     fn set_instances(&mut self, instances: Vec<Instance>) {
+        if let Some(old) = self.selected_instance()
+            && let Some(current) = instances.iter().find(|i| i.uuid == old.uuid)
+            && current.name != old.name
+        {
+            if self.log_owner.as_ref() == Some(&old.name) { self.log_owner = Some(current.name.clone()); }
+            self.selected = Some(current.name.clone());
+            self.instance_pending = true;
+        }
         self.instances = instances;
         if self
             .selected
@@ -1182,7 +1227,8 @@ impl Launcher {
         let changing = match &command {
             Command::UpdateInstance { name, .. } | Command::ArchiveInstance(name)
             | Command::DuplicateInstance(name) | Command::Launch(name)
-            | Command::RepairSelection(name) => Some(name),
+            | Command::ExportInstance(name) | Command::VerifyInstance(name)
+            | Command::SetInstanceGroup(name, _) | Command::RepairSelection(name) => Some(name),
             Command::InstallSelectionTarget { instance_name, .. } => Some(instance_name),
             _ => None,
         };
@@ -1226,6 +1272,9 @@ impl Launcher {
             self.servers_pinged = true;
             self.ping_all_directory();
         }
+        if page == Page::Settings && self.settings_tab == SettingsTab::General && !self.busy {
+            self.send(Command::ListArchived, false);
+        }
         if page == Page::Settings && self.settings_tab == SettingsTab::Game && !self.visual_fixture {
             self.send(Command::CheckJavaStatus, false);
         }
@@ -1236,7 +1285,9 @@ impl Launcher {
             return;
         }
         if let Some(name) = self.selected.clone() {
+            self.log_owner = Some(name.clone());
             self.logs.clear();
+            self.instance_log.clear();
             self.preparing_game = true;
             self.cancel_requested = false;
             self.cancel.store(false, std::sync::atomic::Ordering::Release);
@@ -1396,7 +1447,15 @@ impl Launcher {
     }
 
     pub(super) fn open_manage(&mut self) {
-        self.edit_memory = self.selected_instance().and_then(|i| i.max_memory);
+        self.instance_pending = true;
+        self.instance_section = 0;
+        self.instance_scroll = gpui::ScrollHandle::new();
+        self.instance_log.clear();
+        self.worlds.clear();
+        self.backups.clear();
+        self.screenshots.clear();
+        self.selection_integrity = None;
+        self.selection_update = None;
         self.confirm_archive = false;
         self.detail_tab = DetailTab::Overview;
         self.reset_explorer();
@@ -1479,6 +1538,28 @@ impl gpui::Render for Launcher {
         if let Some(content) = self.server_props_pending.take() {
             self.server_props_input
                 .update(cx, |inp, cx| inp.set_value(content, window, cx));
+        }
+        if std::mem::take(&mut self.instance_pending) && let Some(i) = self.selected_instance().cloned() {
+            let group = i.extra.get("group").and_then(|v| v.as_str()).unwrap_or_default().to_owned();
+            for (input, value) in [
+                (&self.edit_name, i.name),
+                (&self.instance_min, i.min_memory.map(|m| m.to_string()).unwrap_or_default()),
+                (&self.instance_max, i.max_memory.map(|m| m.to_string()).unwrap_or_default()),
+                (&self.instance_group, group),
+                (&self.instance_search, String::new()),
+            ] {
+                input.update(cx, |inp, cx| inp.set_value(value, window, cx));
+            }
+        }
+        if std::mem::take(&mut self.create_clear_fields) {
+            self.version.update(cx, |inp,cx| inp.set_value("",window,cx));
+            self.name.update(cx, |inp,cx| inp.set_value("",window,cx));
+        }
+        if std::mem::take(&mut self.create_clear_loader) {
+            self.loader_version.update(cx, |inp,cx| inp.set_value("",window,cx));
+        }
+        if let Some(name) = self.create_default_name.take() {
+            self.name.update(cx, |inp,cx| inp.set_value(name,window,cx));
         }
         if self.modrinth_clear_query {
             self.modrinth_clear_query = false;
@@ -1875,7 +1956,7 @@ impl gpui::Render for Launcher {
             root = root.child(self.activity_drawer_overlay(cx, p, titlebar_h));
         }
         if self.create_modal != 0 {
-            root = root.child(self.creation_overlay(cx, p, height));
+            root = root.child(self.creation_overlay(cx, p, width, height));
         }
         if self.command_palette_open {
             root = root.child(self.command_palette_overlay(cx, p));

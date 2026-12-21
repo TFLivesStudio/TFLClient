@@ -8,6 +8,7 @@ mod hardware;
 mod i18n;
 mod model;
 mod modrinth;
+mod operations;
 mod scene;
 mod scene_data;
 mod selection;

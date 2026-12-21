@@ -473,47 +473,16 @@ impl Launcher {
                         },
                     ));
                 }
-                actions = actions.child(self.button(
-                    cx,
-                    "drawer-toggle-console",
-                    if self.drawer_show_console {
-                        self.t("Ocultar consola", "Hide console")
-                    } else {
-                        self.t("Ver consola", "Show console")
-                    },
-                    false,
-                    true,
-                    |s, _| s.drawer_show_console = !s.drawer_show_console,
-                ));
-                card = card.child(actions);
-                if self.drawer_show_console {
-                    let mut log = div()
-                        .id("drawer-console-scroll")
-                        .max_h(px(150.))
-                        .overflow_y_scroll()
-                        .bg(rgb(p.input))
-                        .p_2()
-                        .rounded(px(4.))
-                        .flex()
-                        .flex_col()
-                        .gap(px(2.));
-                    if self.logs.is_empty() {
-                        log = log.child(p.muted(self.t(
-                            "Sin salida de consola todavía.",
-                            "No console output yet.",
-                        )));
-                    } else {
-                        for line in self.logs.iter().rev().take(40).rev() {
-                            log = log.child(
-                                div()
-                                    .text_size(px(10.5))
-                                    .text_color(rgb(p.secondary))
-                                    .child(line.clone()),
-                            );
-                        }
-                    }
-                    card = card.child(log);
+                if let Some(name) = self.running.clone() {
+                    actions = actions.child(self.button(cx, "drawer-open-log",
+                        self.t("Abrir registro", "Open log"), false, true, move |s, _| {
+                            s.selected = Some(name.clone());
+                            s.open_manage();
+                            s.open_detail_tab(super::DetailTab::Logs);
+                            s.activity_drawer_open = false;
+                        }));
                 }
+                card = card.child(actions);
                 active_sec = active_sec.child(card);
             }
 

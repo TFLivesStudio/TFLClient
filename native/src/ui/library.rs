@@ -134,7 +134,7 @@ impl Launcher {
             .iter()
             .filter(|i| i.extra.get("server_type").is_none_or(|v| v.is_null()))
             .filter(|i| {
-                format!("{} {} {}", i.name, i.mc_version, i.loader.label())
+                format!("{} {} {} {}", i.name, i.mc_version, i.loader.label(), i.extra.get("group").and_then(|v| v.as_str()).unwrap_or(""))
                     .to_lowercase()
                     .contains(&query)
             })
@@ -202,7 +202,10 @@ impl Launcher {
                                         .text_size(px(11.5))
                                         .text_color(rgb(p.muted))
                                         .whitespace_nowrap()
-                                        .child(format!("{} · {}", i.mc_version, i.loader.label())),
+                                        .child(match i.extra.get("group").and_then(|v| v.as_str()) {
+                                            Some(group) => format!("{} · {} · {group}", i.mc_version, i.loader.label()),
+                                            None => format!("{} · {}", i.mc_version, i.loader.label()),
+                                        }),
                                 ),
                         )
                         .on_click(cx.listener(move |s, _, _, cx| {

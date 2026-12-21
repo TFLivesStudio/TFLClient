@@ -1,6 +1,6 @@
 //! Public Servers Directory (24 servers, live TCP ping, spotlights, saved sidebar)
 //! and self-hosted local server instances management.
-use super::{DetailTab, Launcher, Page};
+use super::Launcher;
 use crate::backend::Command;
 use crate::model::{SavedServer, validate_server_address};
 use crate::servers::{PUBLIC_DIRECTORY, SPOTLIGHT_COVERS};
@@ -992,8 +992,7 @@ impl Launcher {
                     ))
                     .on_click(cx.listener(move |s, _, _, cx| {
                         s.selected = Some(name_open.clone());
-                        s.detail_tab = DetailTab::Overview;
-                        s.choose(Page::Manage);
+                        s.open_manage();
                         s.send(Command::ReadServerProperties(name_open.clone()), false);
                         cx.notify();
                     })),

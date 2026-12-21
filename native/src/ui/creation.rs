@@ -16,16 +16,24 @@ use gpui::{
 };
 use gpui_component::input::Input;
 use gpui_component::slider::Slider;
-use std::collections::BTreeMap;
+
 
 impl Launcher {
     pub(super) fn open_create_chooser(&mut self) {
         self.create_modal = 1;
+        self.create_clear_fields = true;
         self.create_step = 0;
     }
 
     pub(super) fn open_create_custom(&mut self) {
         self.create_modal = 2;
+        self.create_clear_fields = true;
+        self.create_clear_loader = true;
+        self.create_experimental = false;
+        self.create_grid = true;
+        self.loader = Loader::Vanilla;
+        self.chosen_version = self.catalog_versions.iter().find(|v| v.is_release)
+            .map(|v| v.id.clone()).unwrap_or_default();
         self.create_step = 0;
         if self.catalog_versions.is_empty() {
             self.send(Command::FetchVersions, false);
@@ -59,11 +67,12 @@ impl Launcher {
         &self,
         cx: &Context<Self>,
         p: Palette,
+        width: f32,
         height: f32,
     ) -> AnyElement {
         let content: AnyElement = match self.create_modal {
             1 => self.create_chooser_body(cx, p),
-            2 => self.create_custom_body(cx, p, height),
+            2 => self.create_custom_body(cx, p, width),
             3 => self.create_server_body(cx, p, height),
             4 => self.create_modpack_body(cx, p, height),
             5 => self.create_selection_body(cx, p, height),
@@ -71,10 +80,11 @@ impl Launcher {
         };
 
         let card_w = match self.create_modal {
-            1 => px(660.),
-            2 | 3 | 5 => px(820.),
-            _ => px(720.),
-        };
+            1 => 630_f32,
+            2 => 960.,
+            3 | 5 => 820.,
+            _ => 720.,
+        }.min(width - 38.);
 
         // Sibling backdrop + card: clicking ANY button inside the modal NEVER closes it!
         div()
@@ -108,9 +118,10 @@ impl Launcher {
                     .child(
                         p.surface(p.workspace, false)
                             .id("creation-card")
-                            .w(card_w)
-                            .max_h(px((height - 56.).max(400.)))
-                            .p_5()
+                            .w(px(card_w))
+                            .max_h(px(height - 38.))
+                            .when(self.create_modal == 2, |d| d.h(px((height - 38.).min(630.))))
+                            .p(px(20.))
                             .flex()
                             .flex_col()
                             .gap_4()
@@ -612,509 +623,272 @@ impl Launcher {
         div().flex().flex_col().gap_4().child(header).child(body).into_any_element()
     }
 
-    fn create_custom_body(&self, cx: &Context<Self>, p: Palette, height: f32) -> AnyElement {
-        let header = self.modal_header(
-            cx,
-            p,
-            self.t("Crear instancia", "Create instance"),
-            if self.create_step == 0 {
-                self.t(
-                    "Paso 1 de 2 · Selecciona versión y loader",
-                    "Step 1 of 2 · Pick version and loader",
-                )
-            } else {
-                self.t(
-                    "Paso 2 de 2 · Nombre y versión del loader",
-                    "Step 2 of 2 · Name and loader version",
-                )
-            },
-        );
+    fn create_custom_body(&self, cx: &Context<Self>, p: Palette, width: f32) -> AnyElement {
+        let current = if self.create_step == 0 { 1 } else { 2 };
+        let mut steps = div().flex().flex_1().items_center().gap(px(7.)).text_size(px(12.));
+        for (i, label) in [
+            self.t("Tipo", "Type"), self.t("Versión", "Version"), self.t("Configuración", "Setup"),
+        ].into_iter().enumerate() {
+            if i > 0 {
+                steps = steps.child(div().flex_1().h(px(2.)).bg(rgb(if i < current || i == 1 {
+                    p.accent
+                } else {
+                    p.border
+                })));
+            }
+            steps = steps.child(
+                div().flex().items_center().justify_center().size(px(24.)).rounded(px(2.))
+                    .bg(rgb(if i == current { p.accent } else { p.input }))
+                    .text_color(rgb(if i == current { p.accent_fg } else { p.secondary }))
+                    .font_weight(FontWeight::BOLD)
+                    .when(i < current, |d| d.border_2().border_color(rgb(p.accent))
+                        .child(icon("check", 14., p.secondary)))
+                    .when(i >= current, |d| d.child((i + 1).to_string())),
+            ).child(div().whitespace_nowrap().text_color(rgb(p.secondary))
+                .when(i == current, |d| d.font_weight(FontWeight::BOLD).text_color(rgb(p.text)))
+                .child(label));
+        }
+        let header = div().flex().items_center().flex_shrink_0().gap(px(21.))
+            .h(px(55.)).pb(px(15.)).border_b_1().border_color(rgb(p.border_subtle))
+            .child(div().text_size(px(23.)).font_weight(FontWeight::BOLD)
+                .child(self.t("Nueva instancia", "New instance")))
+            .child(steps)
+            .child(self.control(cx, "create-close-btn", icon("x", 16., p.text).into_any_element(),
+                false, !self.busy, |s, _| s.create_modal = 0));
 
-        let body: AnyElement = if self.create_step == 0 {
-            let q = self.version.read(cx).value().trim().to_lowercase();
-            let list: Vec<(String, bool)> = if self.catalog_versions.is_empty() {
-                [
-                    "1.21.5", "1.21.4", "1.21.3", "1.21.1", "1.20.6", "1.20.4", "1.20.1", "1.19.4",
-                    "1.18.2", "1.17.1", "1.16.5", "1.12.2", "1.8.9",
-                ]
-                .into_iter()
-                .map(|v| (v.to_owned(), true))
-                .collect()
-            } else {
-                self.catalog_versions
-                    .iter()
-                    .map(|v| (v.id.clone(), v.is_release))
-                    .collect()
-            };
-
-            let allow_exp = self.loader == Loader::Vanilla && self.create_experimental;
-            let filtered: Vec<(String, bool)> = list
-                .into_iter()
-                .filter(|(v, rel)| {
-                    (allow_exp || *rel) && (q.is_empty() || v.to_lowercase().contains(&q))
-                })
-                .take(120)
+        let mut footer = div().flex().items_center().justify_between().gap_2().flex_shrink_0()
+            .pt(px(14.)).border_t_1().border_color(rgb(p.border_subtle))
+            .child(self.control(cx, "create-back", div().flex().items_center().gap_2()
+                .child(icon("back", 15., p.text)).child(self.t("Volver", "Back")).into_any_element(),
+                false, !self.busy, |s, _| {
+                    if s.create_step == 0 { s.open_create_chooser(); } else { s.create_step = 0; }
+                }));
+        let mut body = div().flex().flex_col().flex_1().min_h_0().gap(px(14.));
+        if self.create_step == 0 {
+            let query = self.version.read(cx).value().trim().to_lowercase();
+            let experimental = self.loader == Loader::Vanilla && self.create_experimental;
+            let filtered: Vec<_> = self.catalog_versions.iter()
+                .filter(|v| (experimental || v.is_release) && v.id.to_lowercase().contains(&query))
                 .collect();
-
-            let toolbar = div()
-                .flex()
-                .items_center()
-                .gap_2()
-                .flex_wrap()
-                .child(
-                    p.surface(p.input, false)
-                        .flex_1()
-                        .min_w(px(180.))
-                        .h(px(34.))
-                        .px_2()
-                        .flex()
-                        .items_center()
-                        .gap_2()
-                        .child(icon("search", 14., p.muted))
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .child(Input::new(&self.version).appearance(false)),
-                        ),
-                )
-                .when(self.loader == Loader::Vanilla, |d| {
-                    d.child(self.button(
-                        cx,
-                        "ver-exp-toggle",
-                        if self.create_experimental {
-                            "Experimentales: Sí"
-                        } else {
-                            "Experimentales: No"
-                        },
-                        self.create_experimental,
-                        true,
-                        |s, _| s.create_experimental = !s.create_experimental,
-                    ))
-                })
-                .child(self.control(
-                    cx,
-                    "ver-view-grid",
-                    icon("grid", 14., if self.create_grid { p.accent_fg } else { p.text })
-                        .into_any_element(),
-                    self.create_grid,
-                    true,
-                    |s, _| s.create_grid = true,
-                ))
-                .child(self.control(
-                    cx,
-                    "ver-view-list",
-                    icon("list", 14., if !self.create_grid { p.accent_fg } else { p.text })
-                        .into_any_element(),
-                    !self.create_grid,
-                    true,
-                    |s, _| s.create_grid = false,
-                ));
-
-            let scroll_max = (height - 320.).max(180.);
-            let picker_area: AnyElement = if self.create_grid {
-                let mut groups: BTreeMap<String, Vec<String>> = BTreeMap::new();
-                for (ver, _) in &filtered {
-                    let key = visual::minecraft_family(ver).unwrap_or_else(|| "Otras".into());
-                    groups.entry(key).or_default().push(ver.clone());
-                }
-                let mut ordered: Vec<(String, Vec<String>)> = groups.into_iter().collect();
-                ordered.reverse();
-
-                let mut grid = div()
-                    .id("ver-grid-scroll")
-                    .max_h(px(scroll_max))
-                    .overflow_y_scroll()
-                    .grid()
-                    .grid_cols(3)
-                    .gap_2();
-                for (gi, (family, patches)) in ordered.into_iter().enumerate() {
-                    let cover_ver = patches.first().cloned().unwrap_or_else(|| family.clone());
-                    let is_fam_selected = patches.iter().any(|v| v == &self.chosen_version);
-                    let banner: AnyElement = if let Some(path) = visual::banner_asset(&cover_ver) {
-                        gpui::img(path)
-                            .absolute()
-                            .top_0()
-                            .left_0()
-                            .size_full()
-                            .object_fit(ObjectFit::Cover)
-                            .into_any_element()
-                    } else {
-                        div()
-                            .absolute()
-                            .top_0()
-                            .left_0()
-                            .size_full()
-                            .bg(rgb(p.elevated))
-                            .into_any_element()
-                    };
-                    let mut patch_row = div().flex().flex_wrap().gap_1();
-                    for (pi, ver) in patches.into_iter().take(5).enumerate() {
-                        let sel = ver == self.chosen_version;
-                        let ver_c = ver.clone();
-                        patch_row = patch_row.child(
-                            div()
-                                .id(SharedString::from(format!("vp-{gi}-{pi}")))
-                                .px(px(6.))
-                                .py(px(2.))
-                                .rounded(px(3.))
-                                .bg(rgb(if sel { p.accent } else { p.elevated }))
-                                .text_size(px(10.5))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(rgb(if sel { p.accent_fg } else { p.text }))
-                                .cursor_pointer()
-                                .child(ver)
-                                .on_click(cx.listener(move |s, _, _, cx| {
-                                    s.chosen_version = ver_c.clone();
-                                    cx.notify();
-                                })),
-                        );
-                    }
-                    grid = grid.child(
-                        p.surface_outlined(
-                            p.panel,
-                            if is_fam_selected { p.accent } else { p.border },
-                            false,
-                            if p.pixel { 0. } else { 6. },
-                        )
-                        .overflow_hidden()
-                        .flex()
-                        .flex_col()
-                        .child(
-                            div()
-                                .relative()
-                                .h(px(68.))
-                                .w_full()
-                                .overflow_hidden()
-                                .child(banner)
-                                .child(
-                                    div()
-                                        .absolute()
-                                        .top_0()
-                                        .left_0()
-                                        .size_full()
-                                        .bg(rgba(0x05081088))
-                                        .p_2()
-                                        .flex()
-                                        .items_end()
-                                        .child(
-                                            div()
-                                                .text_size(px(14.))
-                                                .font_weight(FontWeight::BOLD)
-                                                .text_color(rgb(0xffffff))
-                                                .child(family),
-                                        ),
-                                ),
-                        )
-                        .child(div().p_2().child(patch_row)),
-                    );
-                }
-                grid.into_any_element()
-            } else {
-                let mut list_el = div()
-                    .id("ver-list-scroll")
-                    .max_h(px(scroll_max))
-                    .overflow_y_scroll()
-                    .flex()
-                    .flex_col()
-                    .gap_1();
-                for (i, (ver, is_rel)) in filtered.into_iter().enumerate() {
-                    let sel = ver == self.chosen_version;
-                    let ver_c = ver.clone();
-                    list_el = list_el.child(
-                        p.surface_outlined(
-                            if sel { p.elevated } else { p.panel },
-                            if sel { p.accent } else { p.border_subtle },
-                            false,
-                            if p.pixel { 0. } else { 4. },
-                        )
-                        .id(SharedString::from(format!("vl-{i}")))
-                        .px_3()
-                        .py_2()
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .cursor_pointer()
-                        .child(div().font_weight(FontWeight::SEMIBOLD).child(ver))
-                        .child(p.muted(if is_rel { "Estable" } else { "Snapshot" }))
+            let chosen = filtered.iter().find(|v| v.id == self.chosen_version)
+                .or_else(|| filtered.first()).map(|v| v.id.clone()).unwrap_or_default();
+            let mut layout = div().flex().items_center().gap_1().p(px(4.)).bg(rgb(p.input));
+            for (grid, glyph) in [(true, "grid"), (false, "list")] {
+                let active = self.create_grid == grid;
+                layout = layout.child(
+                    div().id(glyph).w(px(38.)).h(px(32.)).rounded(px(3.))
+                        .flex().items_center().justify_center().cursor_pointer()
+                        .when(active, |d| d.bg(rgb(p.accent)))
+                        .child(icon(glyph, 16., if active { p.accent_fg } else { p.secondary }))
                         .on_click(cx.listener(move |s, _, _, cx| {
-                            s.chosen_version = ver_c.clone();
+                            s.create_grid = grid;
                             cx.notify();
                         })),
+                );
+            }
+            let toolbar = div().flex().items_center().gap_3().flex_shrink_0()
+                .child(div().flex().items_center().gap_2().flex_1().min_w_0().px(px(10.))
+                    .h(px(36.)).rounded(px(4.)).bg(rgb(p.input))
+                    .child(icon("search", 16., p.text))
+                    .child(div().flex_1().min_w_0().child(Input::new(&self.version).appearance(false))))
+                .when(self.loader == Loader::Vanilla, |d| d.child(
+                    div().id("ver-exp-toggle").flex().items_center().gap_3().cursor_pointer()
+                        .text_size(px(13.))
+                        .child(div().size(px(16.)).rounded(px(2.)).border_1().border_color(rgb(p.muted))
+                            .bg(rgb(if experimental { p.accent } else { p.elevated }))
+                            .when(experimental, |d| d.child(icon("check", 14., p.accent_fg))))
+                        .child(self.t("Experimentales", "Experimental"))
+                        .on_click(cx.listener(|s, _, _, cx| {
+                            s.create_experimental = !s.create_experimental;
+                            cx.notify();
+                        })),
+                ))
+                .child(layout);
+            let mut picker = div().id(if self.create_grid { "ver-grid-scroll" } else { "ver-list-scroll" })
+                .flex_1().min_h_0().overflow_y_scroll().pl(px(3.)).pr(px(10.)).py(px(3.));
+            if filtered.is_empty() {
+                picker = picker.child(div().flex().h(px(120.)).items_center().justify_center().gap_2()
+                    .child(p.muted(if self.catalog_versions.is_empty() {
+                        self.t("Esperando el catálogo de Mojang…", "Waiting for the Mojang catalog…")
+                    } else {
+                        self.t("No hay versiones que coincidan.", "No matching versions.")
+                    }))
+                    .when(self.catalog_versions.is_empty(), |d| d.child(self.button(
+                        cx, "retry-version-catalog", self.t("Reintentar", "Retry"), false, !self.busy,
+                        |s, _| s.send(Command::FetchVersions, false),
+                    ))));
+            } else if self.create_grid {
+                let groups = version_groups(filtered.iter().map(|v| v.id.as_str()));
+                let card_width = (width - 38.).min(960.);
+                let columns = if card_width < 752. { 2 } else { 3 };
+                let tile_h = (card_width - 53. - (columns as f32 - 1.) * 12.) / columns as f32 / 1.92;
+                let mut grid = div().grid().grid_cols(columns).gap(px(12.));
+                for (gi, (family, patches)) in groups.into_iter().enumerate() {
+                    let first = patches[0].clone();
+                    let active = patches.contains(&chosen);
+                    let banner = visual::banner_asset(&first);
+                    let mut tile = div().relative().min_w_0().h(px(tile_h)).rounded(px(4.))
+                        .overflow_hidden().border_2().border_color(rgb(if active { p.accent } else { p.input }))
+                        .child(div().id(SharedString::from(format!("cover-{gi}")))
+                            .relative().size_full().flex().items_center().justify_center()
+                            .cursor_pointer().bg(rgb(p.elevated))
+                            .when_some(banner, |d, path| d.child(gpui::img(path).absolute().top_0()
+                                .left_0().size_full().object_fit(ObjectFit::Cover)))
+                            .child(div().absolute().top_0().left_0().size_full().bg(rgba(0x00000061)))
+                            .child(div().relative().font_weight(FontWeight::BOLD).text_color(rgb(0xffffff))
+                                .text_size(px((width * 0.024).clamp(22., 34.))).child(family.clone()))
+                            .on_click(cx.listener(move |s, _, _, cx| {
+                                s.chosen_version = first.clone();
+                                cx.notify();
+                            })));
+                    if patches.len() > 1 || patches[0] != family {
+                        let mut row = div().id(SharedString::from(format!("patches-{gi}")))
+                            .absolute().bottom(px(5.)).left(px(5.)).right(px(5.))
+                            .flex().gap_1().overflow_x_scroll();
+                        for (pi, version) in patches.into_iter().enumerate() {
+                            let selected = version == chosen;
+                            row = row.child(div().id(SharedString::from(format!("patch-{gi}-{pi}")))
+                                .flex_shrink_0().px(px(8.)).py(px(4.)).rounded(px(3.))
+                                .bg(rgba(if selected { (p.accent << 8) | 255 } else { 0x0b1121ed }))
+                                .text_size(px(11.)).font_weight(FontWeight::SEMIBOLD)
+                                .text_color(rgb(if selected { p.accent_fg } else { 0xffffff }))
+                                .cursor_pointer().child(version.clone())
+                                .on_click(cx.listener(move |s, _, _, cx| {
+                                    s.chosen_version = version.clone();
+                                    cx.notify();
+                                })));
+                        }
+                        tile = tile.child(row);
+                    }
+                    grid = grid.child(tile);
+                }
+                picker = picker.child(grid);
+            } else {
+                let mut list = div().flex().flex_col().gap(px(3.));
+                for row in filtered {
+                    let version = row.id.clone();
+                    let active = version == chosen;
+                    list = list.child(
+                        div().id(SharedString::from(format!("version-{version}")))
+                            .flex().flex_shrink_0().items_center().gap(px(7.)).h(px(38.))
+                            .rounded(px(3.)).border_1().border_color(rgba(0)).px(px(13.))
+                            .when(active, |d| d.border_color(rgb(p.accent))
+                                .bg(rgb(crate::theme::mix_rgb(p.input, p.accent, 0.15))))
+                            .hover(move |d| d.border_color(rgb(p.accent)))
+                            .cursor_pointer()
+                            .child(div().flex_1().text_size(px(13.)).font_weight(FontWeight::BOLD)
+                                .child(version.clone()))
+                            .child(p.muted(release_label(&row.release_date, &self.prefs.language)))
+                            .when(active, |d| d.child(icon("check", 16., p.text)))
+                            .on_click(cx.listener(move |s, _, _, cx| {
+                                s.chosen_version = version.clone();
+                                cx.notify();
+                            })),
                     );
                 }
-                list_el.into_any_element()
-            };
-
-            let mut engines = div().flex().items_center().gap_2().flex_wrap();
-            for loader in [
-                Loader::Vanilla,
-                Loader::Fabric,
-                Loader::Forge,
-                Loader::NeoForge,
-                Loader::Quilt,
-            ] {
+                picker = picker.child(list);
+            }
+            body = body.child(toolbar).child(picker);
+            let mut engines = div().id("wizard-engines").flex().items_center().gap_1()
+                .min_w_0().overflow_x_scroll().p(px(4.)).bg(rgb(p.input));
+            for loader in [Loader::Vanilla, Loader::Fabric, Loader::Forge, Loader::NeoForge, Loader::Quilt] {
                 let active = self.loader == loader;
-                let id_str = loader.label().to_ascii_lowercase();
-                let asset = visual::asset(
-                    &format!("engine-icons/{id_str}.png"),
-                    &format!("../static/engine-icons/{id_str}.png"),
-                );
-                let mark: AnyElement = if asset.is_file() {
-                    gpui::img(asset)
-                        .size(px(16.))
-                        .object_fit(ObjectFit::Contain)
-                        .into_any_element()
+                let id = loader.label().to_ascii_lowercase();
+                let asset = visual::asset(&format!("engine-icons/{id}.png"), &format!("../static/engine-icons/{id}.png"));
+                let mark = if asset.is_file() {
+                    gpui::img(asset).size(px(18.)).object_fit(ObjectFit::Contain).into_any_element()
                 } else {
-                    icon("boxes", 14., p.accent).into_any_element()
+                    icon("boxes", 16., p.secondary).into_any_element()
                 };
-                engines = engines.child(self.control(
-                    cx,
-                    SharedString::from(format!("eng-{id_str}")),
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap_2()
-                        .child(mark)
-                        .child(loader.label())
-                        .into_any_element(),
-                    active,
-                    true,
-                    move |s, _| {
+                engines = engines.child(div().id(SharedString::from(format!("eng-{id}")))
+                    .h(px(36.)).px(px(10.)).rounded(px(3.)).flex().items_center().gap(px(7.))
+                    .cursor_pointer().flex_shrink_0().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD)
+                    .text_color(rgb(if active { p.accent_fg } else { p.secondary }))
+                    .when(active, |d| d.bg(rgb(p.accent))).child(mark).child(loader.label())
+                    .on_click(cx.listener(move |s, _, _, cx| {
                         s.loader = loader;
-                        if loader != Loader::Vanilla {
-                            s.create_experimental = false;
-                        }
-                    },
-                ));
+                        if loader != Loader::Vanilla { s.create_experimental = false; }
+                        cx.notify();
+                    })));
             }
-
-            div()
-                .flex()
-                .flex_col()
-                .gap_3()
-                .child(toolbar)
-                .child(picker_area)
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .gap_2()
-                        .flex_wrap()
-                        .pt_2()
-                        .border_t_1()
-                        .border_color(rgb(p.border_subtle))
-                        .child(engines)
-                        .child(self.button(
-                            cx,
-                            "create-next-step",
-                            self.t("Siguiente →", "Next →"),
-                            true,
-                            !self.chosen_version.is_empty(),
-                            |s, _| {
-                                s.create_step = 1;
-                                s.create_loader_versions.clear();
-                                s.selected_loader_version.clear();
-                                if s.loader != Loader::Vanilla {
-                                    s.send(
-                                        Command::FetchLoaderVersions {
-                                            mc_version: s.chosen_version.clone(),
-                                            loader: s.loader,
-                                        },
-                                        false,
-                                    );
-                                }
-                            },
-                        )),
-                )
-                .into_any_element()
+            footer = footer.child(engines).child(self.button(
+                cx, "create-next-step", self.t("Siguiente  →", "Next  →"), false,
+                !self.busy && !chosen.is_empty(), move |s, cx| {
+                    if s.name.read(cx).value().trim().is_empty() {
+                        s.create_default_name = Some(format!("{} {}", chosen, s.loader.label()));
+                    }
+                    s.chosen_version = chosen.clone();
+                    s.create_step = 1;
+                    s.create_clear_loader = true;
+                    s.create_loader_versions.clear();
+                    s.selected_loader_version.clear();
+                    if s.loader != Loader::Vanilla {
+                        s.send(Command::FetchLoaderVersions {
+                            mc_version: chosen.clone(), loader: s.loader,
+                        }, false);
+                    }
+                },
+            ));
         } else {
-            let banner: AnyElement = if let Some(path) = visual::banner_asset(&self.chosen_version) {
-                gpui::img(path)
-                    .size_full()
-                    .object_fit(ObjectFit::Cover)
-                    .into_any_element()
-            } else {
-                div().size_full().bg(rgb(p.elevated)).into_any_element()
-            };
-            let mut loader_picker = div().flex().flex_wrap().gap_1();
-            if self.loader == Loader::Vanilla {
-                loader_picker = loader_picker.child(p.muted("Vanilla no requiere loader adicional."));
-            } else if self.create_loader_versions.is_empty() {
-                loader_picker = loader_picker.child(p.muted(
-                    "Obteniendo versiones del loader… (o escribe manualmente abajo)",
-                ));
-            } else {
-                for (i, lv) in self.create_loader_versions.iter().take(12).enumerate() {
-                    let sel = self.selected_loader_version == *lv
-                        || (self.selected_loader_version.is_empty() && i == 0);
-                    let lv_c = lv.clone();
-                    loader_picker = loader_picker.child(self.button(
-                        cx,
-                        SharedString::from(format!("lv-pick-{i}")),
-                        lv.clone(),
-                        sel,
-                        true,
-                        move |s, _| s.selected_loader_version = lv_c.clone(),
-                    ));
+            let mut form = div().flex().flex_col().w_full().max_w(px(580.)).gap(px(18.))
+                .child(div().flex().items_center().gap_3()
+                    .when_some(visual::banner_asset(&self.chosen_version), |d, path| {
+                        d.child(gpui::img(path).w(px(74.)).h(px(42.)).object_fit(ObjectFit::Cover))
+                    })
+                    .child(div().flex_1().font_weight(FontWeight::BOLD)
+                        .child(format!("{} · {}", self.loader.label(), self.chosen_version)))
+                    .child(self.button(cx, "create-change-ver", self.t("Cambiar", "Change"),
+                        false, !self.busy, |s, _| s.create_step = 0)))
+                .child(div().flex().flex_col().gap_2()
+                    .child(self.t("Nombre de la instancia", "Instance name"))
+                    .child(p.surface(p.input, false).h(px(36.)).px_2().flex().items_center()
+                        .child(Input::new(&self.name).appearance(false))));
+            let manual = self.loader_version.read(cx).value().trim().to_owned();
+            if self.loader != Loader::Vanilla {
+                let mut versions = div().id("wizard-loaders").max_h(px(155.)).overflow_y_scroll()
+                    .flex().flex_col().gap_1();
+                if self.create_loader_versions.is_empty() {
+                    versions = versions.child(self.button(cx, "reload-loaders",
+                        self.t("Consultar versiones del cargador", "Check loader versions"), false,
+                        !self.busy, |s, _| s.send(Command::FetchLoaderVersions {
+                            mc_version: s.chosen_version.clone(), loader: s.loader,
+                        }, false)));
                 }
+                for (index, lv) in self.create_loader_versions.iter().enumerate() {
+                    let version = lv.clone();
+                    versions = versions.child(div().flex_shrink_0().child(self.button(
+                        cx, format!("loader-version-{index}"), lv.clone(),
+                        manual.is_empty() && self.selected_loader_version == *lv, true,
+                        move |s, _| {
+                            s.create_clear_loader = true;
+                            s.selected_loader_version = version.clone();
+                        },
+                    )));
+                }
+                form = form.child(format!("{} {}", self.t("Versión de", "Version of"), self.loader.label()))
+                    .child(versions)
+                    .child(p.surface(p.input, false).h(px(36.)).px_2().flex().items_center()
+                        .child(Input::new(&self.loader_version).appearance(false)));
             }
-
-            div()
-                .flex()
-                .flex_col()
-                .gap_3()
-                .child(
-                    div()
-                        .relative()
-                        .h(px(92.))
-                        .w_full()
-                        .overflow_hidden()
-                        .rounded(px(if p.pixel { 0. } else { 6. }))
-                        .border_1()
-                        .border_color(rgb(p.border))
-                        .child(banner)
-                        .child(
-                            div()
-                                .absolute()
-                                .top_0()
-                                .left_0()
-                                .size_full()
-                                .bg(rgba(0x060a14b0))
-                                .px_4()
-                                .flex()
-                                .items_center()
-                                .justify_between()
-                                .child(
-                                    div()
-                                        .flex()
-                                        .flex_col()
-                                        .child(
-                                            div()
-                                                .text_size(px(16.))
-                                                .font_weight(FontWeight::BOLD)
-                                                .text_color(rgb(0xffffff))
-                                                .child(format!(
-                                                    "Minecraft {} · {}",
-                                                    self.chosen_version,
-                                                    self.loader.label()
-                                                )),
-                                        )
-                                        .child(
-                                            div()
-                                                .text_size(px(11.5))
-                                                .text_color(rgb(0xcbd5e1))
-                                                .child("Listo para crear la instancia aislada"),
-                                        ),
-                                )
-                                .child(self.button(
-                                    cx,
-                                    "create-change-ver",
-                                    "Cambiar",
-                                    false,
-                                    true,
-                                    |s, _| s.create_step = 0,
-                                )),
-                        ),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap_1()
-                        .child(div().font_weight(FontWeight::SEMIBOLD).child("Nombre de la instancia"))
-                        .child(
-                            p.surface(p.input, false)
-                                .h(px(36.))
-                                .px_2()
-                                .flex()
-                                .items_center()
-                                .child(Input::new(&self.name).appearance(false)),
-                        ),
-                )
-                .when(self.loader != Loader::Vanilla, |d| {
-                    d.child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap_2()
-                            .child(
-                                div()
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .child(format!("Versión de {}", self.loader.label())),
-                            )
-                            .child(loader_picker)
-                            .child(
-                                p.surface(p.input, false)
-                                    .h(px(34.))
-                                    .px_2()
-                                    .flex()
-                                    .items_center()
-                                    .child(Input::new(&self.loader_version).appearance(false)),
-                            ),
-                    )
-                })
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .pt_2()
-                        .border_t_1()
-                        .border_color(rgb(p.border_subtle))
-                        .child(self.button(
-                            cx,
-                            "create-back",
-                            self.t("← Atrás", "← Back"),
-                            false,
-                            true,
-                            |s, _| s.create_step = 0,
-                        ))
-                        .child(self.button(
-                            cx,
-                            "create-confirm",
-                            self.t("Crear instancia", "Create instance"),
-                            true,
-                            !self.busy,
-                            |s, cx| {
-                                let name = s.name.read(cx).value().trim().to_owned();
-                                let manual_lv =
-                                    s.loader_version.read(cx).value().trim().to_owned();
-                                let lv = if !manual_lv.is_empty() {
-                                    manual_lv
-                                } else if !s.selected_loader_version.is_empty() {
-                                    s.selected_loader_version.clone()
-                                } else {
-                                    s.create_loader_versions
-                                        .first()
-                                        .cloned()
-                                        .unwrap_or_default()
-                                };
-                                let final_name = if name.is_empty() {
-                                    format!("{} {}", s.loader.label(), s.chosen_version)
-                                } else {
-                                    name
-                                };
-                                let ver = s.chosen_version.clone();
-                                let loader = s.loader;
-                                s.create_modal = 0;
-                                s.send(
-                                    Command::Create {
-                                        name: final_name,
-                                        version: ver,
-                                        loader,
-                                        loader_version: lv,
-                                    },
-                                    true,
-                                );
-                            },
-                        )),
-                )
-                .into_any_element()
-        };
-
-        div().flex().flex_col().gap_4().child(header).child(body).into_any_element()
+            body = body.child(div().id("wizard-review").flex_1().min_h_0().overflow_y_scroll()
+                .flex().flex_col().items_center().child(form));
+            let lv = if self.loader == Loader::Vanilla { String::new() } else if manual.is_empty() {
+                self.selected_loader_version.clone()
+            } else { manual };
+            let name = self.name.read(cx).value().trim().to_owned();
+            footer = footer.child(self.button(cx, "create-confirm",
+                self.t("Crear instancia", "Create instance"), true,
+                !self.busy && !name.is_empty() && (self.loader == Loader::Vanilla || !lv.is_empty()),
+                move |s, _| {
+                    s.create_modal = 0;
+                    s.send(Command::Create {
+                        name: name.clone(), version: s.chosen_version.clone(),
+                        loader: s.loader, loader_version: lv.clone(),
+                    }, true);
+                },
+            ));
+        }
+        div().size_full().flex().flex_col().gap(px(14.)).child(header).child(body).child(footer).into_any_element()
     }
 
     fn create_server_body(&self, cx: &Context<Self>, p: Palette, height: f32) -> AnyElement {
@@ -1539,5 +1313,53 @@ impl Launcher {
             )
             .child(list)
             .into_any_element()
+    }
+}
+
+fn version_groups<'a>(ids: impl Iterator<Item = &'a str>) -> Vec<(String, Vec<String>)> {
+    // Keep Mojang release order. Lexicographic sorting puts 1.9 ahead of 1.21.
+    let mut groups = Vec::<(String, Vec<String>)>::new();
+    let mut index = std::collections::HashMap::<String, usize>::new();
+    for id in ids {
+        let family = visual::minecraft_family(id).unwrap_or_else(|| id.to_owned());
+        let pos = *index.entry(family.clone()).or_insert_with(|| {
+            groups.push((family, Vec::new()));
+            groups.len() - 1
+        });
+        groups[pos].1.push(id.to_owned());
+    }
+    groups
+}
+
+fn release_label(date: &str, language: &str) -> String {
+    let Some(year) = date.get(..4).filter(|y| y.bytes().all(|b| b.is_ascii_digit())) else { return String::new() };
+    let Some(month @ 1..=12) = date.get(5..7).and_then(|m| m.parse::<usize>().ok()) else { return String::new() };
+    let months = if language.starts_with("es") {
+        ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sept", "oct", "nov", "dic"]
+    } else {
+        ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    };
+    format!("{} {year}", months[month - 1])
+}
+
+#[cfg(test)]
+mod wizard_tests {
+    use super::*;
+
+    #[test]
+    fn gallery_preserves_manifest_order_and_every_patch() {
+        let groups = version_groups(["26.4.1", "26.4", "1.21.11", "1.21.10", "1.21.9", "1.21.8",
+            "1.21.7", "1.21.6", "1.21", "1.9", "24w12a"].into_iter());
+        assert_eq!(groups[0].0, "26.4");
+        assert_eq!(groups[1].1.len(), 7);
+        assert_eq!(groups[2].0, "1.9");
+        assert_eq!(groups[3].0, "24w12a");
+    }
+
+    #[test]
+    fn version_dates_accept_iso_and_ignore_invalid_input() {
+        assert_eq!(release_label("2026-09-10T00:00:00Z", "es"), "sept 2026");
+        assert_eq!(release_label("2026-00-01", "es"), "");
+        assert_eq!(release_label("", "en"), "");
     }
 }

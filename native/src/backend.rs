@@ -21,6 +21,7 @@ use std::{
 pub struct CatalogVersion {
     pub id: String,
     pub is_release: bool,
+    pub release_date: String,
 }
 
 #[derive(Clone, Debug)]
@@ -47,7 +48,12 @@ pub enum Command {
         name: String,
         new_name: String,
         memory: Option<u32>,
+        min_memory: Option<u32>,
     },
+    SetInstanceGroup(String, String),
+    ExportInstance(String),
+    VerifyInstance(String),
+    Shortcut(String),
     DuplicateInstance(String),
     ArchiveInstance(String),
     ListArchived,
@@ -312,7 +318,13 @@ async fn run(rx: &Receiver<Command>, tx: &Sender<Event>, cancel: &AtomicBool) ->
     while let Ok(cmd) = rx.recv().await {
         // Keep command-local errors (including early returns and ?) from
         // terminating the command receiver and abandoning subsequent requests.
-        let result: Result<()> = async { match cmd {
+        let result: Result<()> = async {
+            if let Command::UpdateInstance { name, .. } | Command::ArchiveInstance(name) = &cmd
+                && running_servers.lock().await.contains_key(name)
+            {
+                return Err("Detén el servidor antes de modificarlo".into());
+            }
+            match cmd {
             Command::FetchVersions => {
                 if let Some(list) = &cached_versions {
                     let _ = tx.send(Event::Versions(list.clone())).await;
@@ -384,7 +396,8 @@ async fn run(rx: &Receiver<Command>, tx: &Sender<Event>, cancel: &AtomicBool) ->
                 name,
                 new_name,
                 memory,
-            } => match store.update_instance(&name, new_name, memory) {
+                min_memory,
+            } => match store.update_instance(&name, new_name, memory, min_memory) {
                 Ok(instance) => {
                     let _ = tx
                         .send(Event::Idle(format!("Instancia guardada: {}", instance.name)))
@@ -393,6 +406,33 @@ async fn run(rx: &Receiver<Command>, tx: &Sender<Event>, cancel: &AtomicBool) ->
                 }
                 Err(e) => Err(e),
             },
+            Command::SetInstanceGroup(name, group) => {
+                let mut instance = store.get(&name)?;
+                let value = group.trim();
+                if value.chars().count() > 64 || value.chars().any(char::is_control) {
+                    return Err("Grupo inválido".into());
+                }
+                if value.is_empty() {
+                    instance.extra.remove("group");
+                } else {
+                    instance.extra.insert("group".into(), serde_json::json!(value));
+                }
+                store.save_instance(&instance)?;
+                refresh(&store, tx).await?;
+                let _ = tx.send(Event::Idle("Grupo guardado".into())).await;
+                Ok(())
+            }
+            op @ (Command::ExportInstance(_) | Command::VerifyInstance(_) | Command::Shortcut(_)) => {
+                let local = store.clone();
+                let message = tokio::task::spawn_blocking(move || match op {
+                    Command::ExportInstance(name) => crate::operations::export(&local, &name),
+                    Command::VerifyInstance(name) => crate::operations::verify(&local, &name),
+                    Command::Shortcut(name) => crate::operations::shortcut(&local, &name),
+                    _ => unreachable!(),
+                }).await.map_err(err)??;
+                let _ = tx.send(Event::Idle(message)).await;
+                Ok(())
+            }
             Command::DuplicateInstance(name) => match store.duplicate_instance(&name) {
                 Ok(dup) => {
                     let _ = tx
@@ -1338,6 +1378,8 @@ async fn launch_server(
     let (min, max) = instance.launch_memory(prefs);
 
     let mut cmd = tokio::process::Command::new(&java);
+    #[cfg(windows)]
+    cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     cmd.arg(format!("-Xms{min}M"))
         .arg(format!("-Xmx{max}M"))
         .arg("-jar")
@@ -1463,6 +1505,7 @@ async fn fetch_mojang_versions() -> Result<Vec<CatalogVersion>> {
             out.push(CatalogVersion {
                 id: id.to_owned(),
                 is_release,
+                release_date: entry["releaseTime"].as_str().unwrap_or_default().to_owned(),
             });
         }
     }
@@ -1858,6 +1901,12 @@ async fn launch(
         tokio::select! {
             code = &mut wait => break code,
             command = rx.recv(), if !stopping => match command {
+                Ok(Command::ReadLatestLog(instance)) => {
+                    match crate::worlds::read_latest_log(store, &instance) {
+                        Ok(lines) => { let _ = tx.send(Event::InstanceLog { instance, lines }).await; }
+                        Err(e) => { let _ = tx.send(Event::Notice(e)).await; }
+                    }
+                }
                 Ok(Command::Stop) | Err(_) => {
                     stopping = true;
                     let _ = tx.try_send(Event::Busy("Deteniendo Minecraft".into()));

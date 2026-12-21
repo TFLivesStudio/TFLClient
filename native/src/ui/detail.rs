@@ -101,7 +101,7 @@ impl Launcher {
                 Page::Manage
             }
             DetailTab::Logs => {
-                if let Some(name) = self.selected.clone() {
+                if let Some(name) = self.selected.clone() && self.running.as_ref() != Some(&name) {
                     self.send(Command::ReadLatestLog(name), false);
                 }
                 Page::Manage
@@ -150,9 +150,10 @@ impl Launcher {
             return self.server_detail(i, cx, p);
         }
 
+        let managed = Kind::Mods.managed(i);
         let header = p
-            .surface(p.library, false)
-            .min_h(px(86.))
+            .surface(p.library, true)
+            .min_h(px(96.))
             .flex_shrink_0()
             .px(px(18.))
             .py(px(12.))
@@ -169,7 +170,7 @@ impl Launcher {
                     .gap_2()
                     .child(
                         div()
-                            .text_size(px(22.))
+                            .text_size(px(24.))
                             .font_weight(FontWeight::BOLD)
                             .overflow_hidden()
                             .whitespace_nowrap()
@@ -185,6 +186,8 @@ impl Launcher {
                                     .py(px(2.))
                                     .text_size(px(11.))
                                     .font_weight(FontWeight::SEMIBOLD)
+                                    .flex().items_center().gap_1()
+                                    .child(icon("boxes", 12., p.text))
                                     .child(i.mc_version.clone()),
                             )
                             .child(
@@ -197,21 +200,20 @@ impl Launcher {
                             ),
                     ),
             )
-            .child(self.control(
+            .when(!managed, |d| d.child(self.control(
                 cx,
-                "detail-folder",
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .whitespace_nowrap()
-                    .child(icon("folder", 15., p.text))
-                    .child("Carpeta")
-                    .into_any_element(),
+                "detail-export",
+                div().flex().items_center().gap_2().whitespace_nowrap()
+                    .child(icon("file-output", 14., p.text))
+                    .child(self.t("Exportar", "Export")).into_any_element(),
                 false,
-                true,
-                |s, _| s.send(Command::OpenFolder(s.selected.clone()), false),
-            ))
+                i.is_supported() && !self.busy,
+                |s, _| {
+                    if let Some(name) = s.selected.clone() {
+                        s.send(Command::ExportInstance(name), true);
+                    }
+                },
+            )))
             .child(self.control(
                 cx,
                 "detail-play",
@@ -220,7 +222,7 @@ impl Launcher {
                     .items_center()
                     .gap_2()
                     .whitespace_nowrap()
-                    .child(icon("play", 14., p.accent_fg))
+                    .px_3().child(icon("play", 14., p.accent_fg))
                     .child("Jugar")
                     .into_any_element(),
                 true,
@@ -237,7 +239,7 @@ impl Launcher {
                 "Mods",
                 i.is_supported() && i.loader != Loader::Vanilla,
             ),
-            (DetailTab::Resources, "layers", "Packs", i.is_supported()),
+            (DetailTab::Resources, "layers", "Resource Packs", i.is_supported()),
             (DetailTab::Shaders, "sparkles", "Shaders", i.is_supported()),
             (DetailTab::Servers, "globe", "Servidores", true),
             (DetailTab::Worlds, "globe", "Mundos", true),
@@ -253,7 +255,7 @@ impl Launcher {
             .border_t_0()
             .border_color(rgb(if p.pixel { p.frame.edge } else { p.border }))
             .px(px(8.))
-            .py(px(6.))
+            .py(px(8.))
             .flex()
             .flex_wrap()
             .items_center()
@@ -276,14 +278,15 @@ impl Launcher {
                 div().rounded(px(4.))
             }
             .id(SharedString::from(format!("dtab-{label}")))
+            .flex_grow()
             .flex_shrink_0()
-            .h(px(29.))
-            .px(px(6.))
+            .h(px(27.))
+            .px(px(7.))
             .flex()
             .items_center()
             .justify_center()
             .gap(px(4.))
-            .text_size(px(11.))
+            .text_size(px(12.))
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(rgb(fg))
             .opacity(if enabled { 1. } else { 0.45 })
@@ -326,16 +329,17 @@ impl Launcher {
             .border_1()
             .border_color(rgb(if p.pixel { p.frame.edge } else { p.border }))
             .rounded(px(if p.pixel { 0. } else { 6. }))
-            .p(px(18.))
+            .p(px(20.))
             .child(header)
             .child(tabs)
             .child(
                 div()
-                    .id("detail-scroll")
+                    .id(SharedString::from(format!("detail-scroll-{}", self.detail_tab as usize)))
                     .flex_1()
                     .min_h_0()
-                    .overflow_y_scroll()
-                    .pt(px(14.))
+                    .when(self.detail_tab == DetailTab::Settings, |d| d.flex().flex_col().overflow_hidden())
+                    .when(self.detail_tab != DetailTab::Settings, |d| d.overflow_y_scroll())
+                    .pt(px(17.))
                     .pb(px(8.))
                     .child(body),
             )
@@ -1082,7 +1086,7 @@ impl Launcher {
 
     fn detail_logs(&self, cx: &Context<Self>, p: Palette, i: &Instance) -> AnyElement {
         let name = i.name.clone();
-        let copy_text = if !self.logs.is_empty() {
+        let copy_text = if self.log_owner.as_ref() == Some(&i.name) && !self.logs.is_empty() {
             self.logs.iter().cloned().collect::<Vec<_>>().join("\n")
         } else {
             self.instance_log.join("\n")
@@ -1096,7 +1100,7 @@ impl Launcher {
             .flex()
             .flex_col()
             .gap(px(2.));
-        let lines: Vec<&String> = if !self.logs.is_empty() {
+        let lines: Vec<&String> = if self.log_owner.as_ref() == Some(&i.name) && !self.logs.is_empty() {
             self.logs.iter().collect()
         } else {
             self.instance_log.iter().collect()
@@ -1121,8 +1125,9 @@ impl Launcher {
                 div()
                     .flex()
                     .gap_2()
-                    .child(self.button(cx, "log-refresh", "Cargar latest.log", false, true, |s, _| {
+                    .child(self.button(cx, "log-refresh", "Cargar latest.log", false, self.running.as_ref() != Some(&i.name), |s, _| {
                         if let Some(n) = s.selected.clone() {
+                            if s.log_owner.as_ref() == Some(&n) { s.logs.clear(); }
                             s.send(Command::ReadLatestLog(n), false);
                         }
                     }))
@@ -1163,118 +1168,169 @@ impl Launcher {
         div().flex().flex_col().gap_3().child(list).into_any_element()
     }
 
+    fn save_instance_edits(&mut self, cx: &Context<Self>) {
+        let Some(name) = self.selected.clone() else { return };
+        let new_name = self.edit_name.read(cx).value().trim().to_owned();
+        let min = self.instance_min.read(cx).value().to_string();
+        let max = self.instance_max.read(cx).value().to_string();
+        let parsed = parse_instance_memory(&min, &max, self.prefs.memory_mb, crate::model::host_memory_mb());
+        let (min_memory, memory) = match parsed {
+            Ok(pair) => pair,
+            Err(e) => {
+                self.push_notice(NoticeKind::Error, "Memoria", e);
+                self.activity_drawer_open = true;
+                return;
+            }
+        };
+        if let Err(e) = crate::model::validate_name(&new_name) {
+            self.push_notice(NoticeKind::Error, "Nombre de instancia", e);
+            self.activity_drawer_open = true;
+            return;
+        }
+        self.send(Command::UpdateInstance { name, new_name, memory, min_memory }, true);
+    }
+
     fn management_panel(&self, cx: &Context<Self>, p: Palette, instance: &Instance) -> AnyElement {
-        let mut ram = div().flex().gap_2().flex_wrap();
-        for memory in crate::model::memory_presets() {
-            let label = memory.map_or("Global".into(), |v| if v % 1024 == 0 { format!("{} GiB", v / 1024) } else { format!("{v} MiB") });
-            ram = ram.child(self.button(
-                cx,
-                format!("instance-ram-{label}"),
-                label,
-                self.edit_memory == memory,
-                !self.busy,
-                move |s, _| s.edit_memory = memory,
-            ));
+        let query = self.instance_search.read(cx).value().trim().to_lowercase();
+        let mut nav = div().id("instance-settings-nav").w(px(200.)).flex_shrink_0()
+            .overflow_y_scroll().flex().flex_col().gap_1()
+            .child(p.surface(p.input, false).h(px(32.)).px_2().flex_shrink_0()
+                .flex().items_center().child(Input::new(&self.instance_search).appearance(false)));
+        // Actual order in the scroll view follows the RC9 layout.
+        for (index, label, keywords) in [
+            (0, self.t("General", "General"), "nombre name"),
+            (1, self.t("Versiones", "Versions"), "minecraft loader cargador mods"),
+            (4, self.t("Lanzamiento", "Launch"), "ram memoria memory java xms xmx"),
+            (2, self.t("Almacenamiento", "Storage"), "carpeta folder archivos"),
+            (5, self.t("Organización", "Organization"), "grupo group"),
+            (3, self.t("Administrar", "Manage"), "duplicar exportar eliminar integridad acceso directo shortcut"),
+        ] {
+            if !label.to_lowercase().contains(&query) && !keywords.contains(&query) { continue; }
+            let active = self.instance_section == index;
+            nav = nav.child(div().id(SharedString::from(format!("instance-nav-{index}")))
+                .h(px(32.)).flex_shrink_0().px(px(10.)).rounded(px(4.)).flex().items_center()
+                .text_size(px(13.)).text_color(rgb(if active { p.text } else { p.secondary }))
+                .when(active, |d| d.bg(rgb(p.library_card)))
+                .cursor_pointer().hover(move |d| d.bg(rgb(p.elevated))).child(label)
+                .on_click(cx.listener(move |s, _, _, cx| {
+                    s.instance_section = index;
+                    s.instance_scroll.scroll_to_top_of_item(index);
+                    cx.notify();
+                })));
         }
-        let dup_name = instance.name.clone();
-        let mut archive = p
-            .panel()
-            .child(div().font_weight(FontWeight::BOLD).child("Archivar instancia"))
-            .child(p.muted(
-                "Mueve la instancia completa a archived/. Puedes restaurarla desde Configuración → General.",
-            ));
-        if self.confirm_archive {
-            archive = archive.child(
-                div()
-                    .flex()
-                    .gap_2()
-                    .child(self.button(
-                        cx,
-                        "archive-confirm",
-                        "Confirmar archivo",
-                        true,
-                        !self.busy,
-                        |s, _| {
-                            if let Some(name) = s.selected.clone() {
-                                s.send(Command::ArchiveInstance(name), true);
-                                s.page = Page::Library;
-                                s.confirm_archive = false;
-                            }
-                        },
-                    ))
-                    .child(self.button(cx, "archive-cancel", "Cancelar", false, true, |s, _| {
-                        s.confirm_archive = false
-                    })),
-            );
+        let heading = |title: String| div().flex_shrink_0().flex().flex_col().pt(px(5.)).gap(px(10.))
+            .child(div().text_color(rgb(p.secondary)).text_size(px(12.))
+                .font_weight(FontWeight::SEMIBOLD).child(title.to_uppercase()));
+        let row = |title: String, desc: String| p.surface(p.library_card, true)
+            .min_h(px(66.)).px(px(15.)).py_3().flex().items_center().gap_3().justify_between()
+            .child(div().min_w_0().flex().flex_col().gap(px(3.))
+                .child(div().text_size(px(14.)).font_weight(FontWeight::BOLD).child(title))
+                .child(p.muted(desc).text_color(rgb(p.secondary))));
+        let field = |input: &gpui::Entity<gpui_component::input::InputState>| {
+            p.surface(p.input, false).h(px(36.)).min_w_0().flex_1().px_2().flex().items_center()
+                .child(div().flex_1().min_w_0().child(Input::new(input).appearance(false)))
+        };
+        let code = |value: String| p.surface(p.input, false).px(px(10.)).py_2()
+            .text_size(px(13.)).font_family("Consolas").child(value);
+        let button_label = |glyph: &'static str, label: String, color: u32| div().flex().items_center().gap_2()
+            .child(icon(glyph, 14., color)).child(label).into_any_element();
+        let server = instance.is_server();
+        let managed = Kind::Mods.managed(instance);
+        let available = !self.busy && !self.server_status.get(&instance.name).is_some_and(|v| v.0);
+        let save = |id: &'static str| self.button(cx, id, self.t("Guardar", "Save"), false,
+            available, |s, cx| s.save_instance_edits(cx));
+        let general = heading("General".into()).child(
+            row(self.t("Nombre de instancia", "Instance name"), self.t("Nombre visible de esta instancia", "Display name of this instance"))
+                .child(div().w(px(318.)).min_w_0().flex().gap(px(6.)).items_center()
+                    .child(field(&self.edit_name)).child(save("save-management"))));
+        let loader = if server {
+            instance.extra.get("server_type").and_then(|v| v.as_str()).unwrap_or("Vanilla").to_owned()
         } else {
-            archive = archive.child(
-                div()
-                    .flex()
-                    .gap_2()
-                    .child(self.button(
-                        cx,
-                        "duplicate-instance",
-                        "Duplicar instancia",
-                        false,
-                        !self.busy,
-                        move |s, _| {
-                            s.send(Command::DuplicateInstance(dup_name.clone()), true);
-                            s.page = Page::Library;
-                        },
-                    ))
-                    .child(self.button(cx, "archive", "Archivar", false, !self.busy, |s, _| {
-                        s.confirm_archive = true
-                    })),
-            );
+            format!("{} {}", instance.loader.label(), instance.loader_version.as_deref().unwrap_or("")).trim().to_owned()
+        };
+        let versions = heading(self.t("Versiones", "Versions"))
+            .child(row(self.t("Versión de Minecraft", "Minecraft version"), self.t("Versión instalada", "Installed version"))
+                .child(code(instance.mc_version.clone())))
+            .child(row(if server { self.t("Motor", "Engine") } else { self.t("Cargador de mods", "Mod loader") },
+                self.t("Cargador y versión instalados", "Installed loader and version")).child(code(loader)));
+        let storage = heading(self.t("Almacenamiento", "Storage")).child(
+            row(self.t("Carpeta", "Folder"), self.t("Archivos de la instancia", "Instance files"))
+                .child(self.control(cx, "detail-folder", button_label("folder", self.t("Abrir carpeta", "Open folder"), p.text),
+                    false, true, |s, _| s.send(Command::OpenFolder(s.selected.clone()), false))));
+        let mut actions = div().flex().flex_wrap().items_center().gap_2();
+        if !managed && !server {
+            actions = actions
+                .child(self.control(cx, "duplicate-instance", button_label("copy", self.t("Duplicar", "Duplicate"), p.text),
+                    false, available, |s, _| {
+                        if let Some(name) = s.selected.clone() { s.send(Command::DuplicateInstance(name), true); }
+                    }))
+                .child(self.control(cx, "export-instance", button_label("file-output", self.t("Exportar como .mrpack", "Export as .mrpack"), p.text),
+                    false, available, |s, _| {
+                        if let Some(name) = s.selected.clone() { s.send(Command::ExportInstance(name), true); }
+                    }));
         }
-        div()
-            .flex()
-            .flex_col()
-            .gap_4()
-            .child(
-                p.panel()
-                    .child(div().font_weight(FontWeight::BOLD).child("Cambiar nombre"))
-                    .child(
-                        p.surface(p.input, false)
-                            .h(px(36.))
-                            .px_2()
-                            .flex()
-                            .items_center()
-                            .child(div().flex_1().min_w_0().child(Input::new(&self.edit_name).appearance(false))),
-                    )
-                    .child(div().font_weight(FontWeight::BOLD).child("Memoria dedicada"))
-                    .child(ram)
-                    .child(
-                        div().child(self.button(
-                            cx,
-                            "save-management",
-                            "Guardar cambios",
-                            true,
-                            !self.busy,
-                            |s, cx| {
-                                if let Some(name) = s.selected.clone() {
-                                    let entered = s.edit_name.read(cx).value().to_string();
-                                    let new_name = if entered.trim().is_empty() {
-                                        name.clone()
-                                    } else {
-                                        entered.trim().into()
-                                    };
-                                    s.send(
-                                        Command::UpdateInstance {
-                                            name,
-                                            new_name,
-                                            memory: s.edit_memory,
-                                        },
-                                        true,
-                                    );
-                                    s.page = Page::Library;
-                                }
-                            },
-                        )),
-                    ),
-            )
-            .child(archive)
-            .into_any_element()
+        if !server {
+            actions = actions.child(self.control(cx, "verify-instance",
+                button_label("shield", self.t("Verificar integridad", "Verify integrity"), p.text),
+                false, available, move |s, _| {
+                    if let Some(name) = s.selected.clone() {
+                        s.send(if managed { Command::VerifySelection(name) } else { Command::VerifyInstance(name) }, true);
+                    }
+                }));
+        }
+        actions = actions.child(div().flex_1()).child(self.control(cx, "archive-instance",
+            div().flex().items_center().gap_1().text_color(rgb(p.error)).child(icon("trash", 13., p.error))
+                .child(self.t("Eliminar", "Delete")).into_any_element(),
+            false, available, |s, _| s.confirm_archive = true));
+        let mut manage = p.surface(p.panel, false).p_4().flex_shrink_0().flex().flex_col().gap(px(10.))
+            .child(div().text_size(px(14.)).font_weight(FontWeight::BOLD).text_color(rgb(p.secondary))
+                .child(self.t("Administración", "Management"))).child(actions);
+        if !server {
+            manage = manage.child(div().flex().child(self.control(cx, "shortcut-instance",
+                button_label("external-link", self.t("Crear acceso directo", "Create shortcut"), p.text),
+                false, available, |s, _| {
+                    if let Some(name) = s.selected.clone() { s.send(Command::Shortcut(name), true); }
+                })));
+        }
+        if self.confirm_archive {
+            manage = manage.child(p.muted(self.t("Se archivará la instancia. Podrás restaurarla desde Configuración.",
+                "The instance will be archived. You can restore it from Settings.")))
+                .child(div().flex().gap_2()
+                    .child(self.button(cx, "archive-confirm", self.t("Archivar", "Archive"), true, available, |s, _| {
+                        if let Some(name) = s.selected.clone() {
+                            s.send(Command::ArchiveInstance(name), true);
+                            s.confirm_archive = false;
+                            if s.busy { s.page = Page::Library; }
+                        }
+                    }))
+                    .child(self.button(cx, "archive-cancel", self.t("Cancelar", "Cancel"), false, true,
+                        |s, _| s.confirm_archive = false)));
+        }
+        let memory = p.surface(p.panel, false).flex_shrink_0().p_4().flex().flex_col().gap_2()
+            .child(div().text_size(px(12.)).font_weight(FontWeight::BOLD).text_color(rgb(p.secondary))
+                .child(self.t("MEMORIA (ESTA INSTANCIA)", "MEMORY (THIS INSTANCE)")))
+            .child(p.muted(format!("{} ({}–{} MB).", self.t("Vacío usa el valor global de Configuración", "Leave blank to use global settings"),
+                self.prefs.min_memory_mb, self.prefs.memory_mb)))
+            .child(div().flex().gap_3()
+                .child(div().flex_1().min_w_0().flex().flex_col().gap_1().child(p.muted(self.t("Mínima (MB)", "Minimum (MB)")))
+                    .child(div().flex().child(field(&self.instance_min))))
+                .child(div().flex_1().min_w_0().flex().flex_col().gap_1().child(p.muted(self.t("Máxima (MB)", "Maximum (MB)")))
+                    .child(div().flex().child(field(&self.instance_max)))))
+            .child(div().flex().child(save("save-instance-memory")));
+        let organization = heading(self.t("Organización", "Organization")).child(
+            row(self.t("Grupo", "Group"), self.t("Grupo de la biblioteca", "Library group"))
+                .child(div().w(px(318.)).min_w_0().flex().gap(px(6.)).items_center()
+                    .child(field(&self.instance_group))
+                    .child(self.button(cx, "save-group", self.t("Guardar", "Save"), false, available, |s, cx| {
+                        if let Some(name) = s.selected.clone() {
+                            let group = s.instance_group.read(cx).value().trim().to_owned();
+                            s.send(Command::SetInstanceGroup(name, group), true);
+                        }
+                    }))));
+        let body = div().id("instance-settings-content").flex_1().min_w_0().h_full()
+            .overflow_y_scroll().track_scroll(&self.instance_scroll).flex().flex_col().gap(px(36.)).pr_2().pb_4()
+            .child(general).child(versions).child(storage).child(manage).child(memory).child(organization);
+        div().flex_1().min_h_0().flex().gap(px(20.)).child(nav).child(body).into_any_element()
     }
 
     fn server_detail(&self, i: &Instance, cx: &Context<Self>, p: Palette) -> AnyElement {
@@ -1683,5 +1739,38 @@ impl Launcher {
             .child(conn_strip)
             .child(body)
             .into_any_element()
+    }
+}
+
+fn parse_instance_memory(min: &str, max: &str, inherited: u32, limit: u32)
+    -> Result<(Option<u32>, Option<u32>), String>
+{
+    let parse = |raw: &str, floor: u32| {
+        let raw = raw.trim();
+        if raw.is_empty() { return Ok(None); }
+        raw.parse::<u32>().ok().filter(|n| (floor..=limit).contains(n))
+            .map(Some).ok_or_else(|| format!("Escribe un valor entre {floor} y {limit} MB."))
+    };
+    let min = parse(min, 512)?;
+    let max = parse(max, 512)?;
+    if min.is_some_and(|n| n > max.unwrap_or(inherited)) {
+        return Err("La memoria mínima supera la máxima.".into());
+    }
+    Ok((min, max))
+}
+
+#[cfg(test)]
+mod instance_settings_tests {
+    use super::parse_instance_memory;
+
+    #[test]
+    fn overrides_respect_inheritance_and_physical_ram() {
+        let parse = |a, b| parse_instance_memory(a, b, 4096, 8192);
+        assert_eq!(parse("", "  ").unwrap(), (None, None));
+        assert_eq!(parse("1024", "8192").unwrap(), (Some(1024), Some(8192)));
+        assert!(parse("4097", "").is_err());
+        assert!(parse("4096", "1024").is_err());
+        assert!(parse("", "8193").is_err());
+        assert!(parse("xyz", "4096").is_err());
     }
 }
