@@ -1,0 +1,61 @@
+name: Publish GPUI Pre-release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Pre-release tag (e.g. v0.16.0-gpui.1)'
+        required: true
+        type: string
+      source_run_id:
+        description: 'Green GPUI workflow run ID containing Velopack artifacts'
+        required: true
+        type: string
+      target_sha:
+        description: 'Commit SHA the artifacts were built from'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Download verified Velopack artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist/win dist/linux dist/osx
+          gh run download "$SOURCE_RUN_ID" -R "$GITHUB_REPOSITORY" -n TFLClient-Velopack-Windows-x64 -D dist/win
+          gh run download "$SOURCE_RUN_ID" -R "$GITHUB_REPOSITORY" -n TFLClient-Velopack-Linux-x64 -D dist/linux
+          gh run download "$SOURCE_RUN_ID" -R "$GITHUB_REPOSITORY" -n TFLClient-Velopack-macOS-arm64 -D dist/osx
+          ls -lh dist/win dist/linux dist/osx
+      - name: Create or update GitHub Pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          TARGET_SHA: ${{ inputs.target_sha }}
+        run: |
+          set -euo pipefail
+          NOTES="docs/releases/${TAG}.md"
+          if [ ! -f "$NOTES" ]; then
+            echo "Missing release notes: $NOTES" >&2
+            exit 1
+          fi
+          gh release create "$TAG" \
+            -R "$GITHUB_REPOSITORY" \
+            --target "$TARGET_SHA" \
+            --title "TFL Client ${TAG} (Beta)" \
+            --notes-file "$NOTES" \
+            --prerelease \
+            dist/win/* dist/linux/* dist/osx/*
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json tagName,isPrerelease,isDraft,url,assets --jq '{tagName, isPrerelease, isDraft, url, assetCount: (.assets | length)}'
