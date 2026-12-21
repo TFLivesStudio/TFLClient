@@ -95,6 +95,19 @@ jobs:
           path: native/TFLClient-GPUI-Preview/
           if-no-files-found: error
           retention-days: 14
+      - name: Pack Velopack release (Windows win-beta)
+        working-directory: native
+        shell: pwsh
+        run: |
+          dotnet tool install -g vpk
+          $env:PATH += ";$HOME/.dotnet/tools"
+          vpk pack --packId TFLClient --packTitle "TFL Client" --packVersion 0.16.0-gpui.1 --packDir TFLClient-GPUI-Preview --mainExe tflclient-gpui.exe --channel win-beta --outputDir velopack-win
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: TFLClient-Velopack-Windows-x64
+          path: native/velopack-win/
+          if-no-files-found: error
+          retention-days: 14
       - name: Native window smoke test
         working-directory: native
         shell: pwsh
@@ -214,6 +227,19 @@ jobs:
           path: native/TFLClient-GPUI-Linux-x64/
           if-no-files-found: error
           retention-days: 14
+      - name: Pack Velopack release (Linux linux-beta)
+        working-directory: native
+        run: |
+          set -euo pipefail
+          dotnet tool install -g vpk
+          export PATH="$PATH:$HOME/.dotnet/tools"
+          vpk "[linux]" pack --packId TFLClient --packTitle "TFL Client" --packVersion 0.16.0-gpui.1 --packDir TFLClient-GPUI-Linux-x64 --mainExe tflclient-gpui --channel linux-beta --outputDir velopack-linux
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: TFLClient-Velopack-Linux-x64
+          path: native/velopack-linux/
+          if-no-files-found: error
+          retention-days: 14
 
   macos:
     if: github.ref_name == 'feat/gpui-native'
@@ -269,6 +295,19 @@ jobs:
         with:
           name: TFLClient-GPUI-Preview-macOS-arm64
           path: native/TFLClient-GPUI-macOS-arm64/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Pack Velopack release (macOS osx-beta)
+        working-directory: native
+        run: |
+          set -euo pipefail
+          dotnet tool install -g vpk
+          export PATH="$PATH:$HOME/.dotnet/tools"
+          vpk "[osx]" pack --packId TFLClient --packTitle "TFL Client" --packVersion 0.16.0-gpui.1 --packDir TFLClient-GPUI-macOS-arm64 --mainExe tflclient-gpui --channel osx-beta --outputDir velopack-osx
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: TFLClient-Velopack-macOS-arm64
+          path: native/velopack-osx/
           if-no-files-found: error
           retention-days: 14
 

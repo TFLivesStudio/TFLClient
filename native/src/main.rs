@@ -15,6 +15,7 @@ mod selection;
 mod servers;
 mod theme;
 mod ui;
+mod updater;
 mod visual;
 mod window_controls;
 mod worlds;
@@ -35,6 +36,9 @@ fn main() {
         let _ = std::fs::write(dir.join("panic.log"), &msg);
         eprintln!("{msg}");
     }));
+    // Handle Velopack install/update/uninstall lifecycle hooks before opening GPUI.
+    // When running as a standalone portable executable, this is a fast no-op.
+    velopack::VelopackApp::build().run();
     Application::new().with_assets(visual::Assets).run(|cx: &mut App| {
         gpui_component::init(cx);
         let _ = cx.text_system().add_fonts(vec![std::borrow::Cow::Borrowed(include_bytes!(
