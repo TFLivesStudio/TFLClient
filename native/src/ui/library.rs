@@ -154,7 +154,7 @@ impl Launcher {
         } else {
             1
         };
-        let gap = 14.0_f32;
+        let gap = if self.prefs.compact_density { 8.0_f32 } else { 14.0_f32 };
         let card_w = ((available - (cols as f32 - 1.) * gap) / cols as f32).floor();
 
         let mut list = div().flex().flex_wrap().gap(px(gap));
@@ -162,10 +162,13 @@ impl Launcher {
             let name = i.name.clone();
             let launch_name = name.clone();
             let enabled = i.is_supported() && !self.busy && self.ready;
-            let row = p
-                .surface(p.library_card, true)
+            let row = if self.prefs.minimal_cards {
+                div().bg(rgb(p.library_card)).rounded(px(3.))
+            } else {
+                p.surface(p.library_card, true)
+            }
                 .w(px(card_w - 1.))
-                .h(px(60.))
+                .h(px(if self.prefs.compact_density { 48. } else { 60. }))
                 .flex()
                 .items_center()
                 .child(
@@ -180,7 +183,7 @@ impl Launcher {
                         .px(px(14.))
                         .cursor_pointer()
                         .hover(move |s| s.opacity(0.84))
-                        .child(self.instance_mark(i, p, 38.))
+                        .child(self.instance_mark(i, p, if self.prefs.compact_density { 30. } else { 38. }))
                         .child(
                             div()
                                 .flex_1()

@@ -1852,11 +1852,10 @@ async fn launch(
     let mut builder = LaunchConfig::builder()
         .java_path(java)
         .ram(format!("{min}M"), format!("{max}M"));
-    let extra_args: Vec<String> = prefs
-        .jvm_args
-        .split_whitespace()
-        .map(str::to_string)
-        .collect();
+    let extra_args = prefs.java_arguments()?;
+    for (key, value) in prefs.java_environment()? {
+        builder = builder.env(key, value);
+    }
     if !extra_args.is_empty() {
         builder = builder.extra_jvm_args(extra_args);
     }

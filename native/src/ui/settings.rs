@@ -1377,6 +1377,7 @@ impl Launcher {
                 .child(
                     Self::settings_group(p)
                         .child(div().font_weight(FontWeight::BOLD).child("Argumentos JVM y variables de entorno"))
+                        .child(p.muted("Separa las opciones con espacios. Usa comillas dobles para valores con espacios. Se guardan en texto plano."))
                         .child(
                             p.surface(p.input, false)
                                 .h(px(34.))
@@ -1403,6 +1404,12 @@ impl Launcher {
                                 let mut v = s.prefs.clone();
                                 v.jvm_args = s.jvm_args_input.read(cx).value().trim().to_owned();
                                 v.env_vars = s.env_vars_input.read(cx).value().trim().to_owned();
+                                if let Err(e) = v.java_arguments().and_then(|_| v.java_environment()) {
+                                    s.history_only = true;
+                                    s.activity_drawer_open = true;
+                                    s.push_notice(NoticeKind::Error, "Java", e);
+                                    return;
+                                }
                                 s.save(v);
                             },
                         )),

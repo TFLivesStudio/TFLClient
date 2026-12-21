@@ -201,6 +201,45 @@ pub struct Preferences {
     pub sessions: Vec<SessionRecord>,
 }
 
+/// Split user-entered arguments without shell expansion. Backslashes in
+/// Windows paths are literal. Quotes may occur in the middle of an argument.
+fn split_launch_options(input: &str) -> Result<Vec<String>, String> {
+    let mut args = Vec::new();
+    let mut arg = String::new();
+    let mut quoted = false;
+    for c in input.chars() {
+        match c {
+            '"' => quoted = !quoted,
+            '\0' => return Err("Carácter inválido en la configuración de Java".into()),
+            c if c.is_whitespace() && !quoted => {
+                if !arg.is_empty() { args.push(std::mem::take(&mut arg)); }
+            }
+            c => arg.push(c),
+        }
+    }
+    if quoted { return Err("Cierra las comillas en la configuración de Java".into()); }
+    if !arg.is_empty() { args.push(arg); }
+    Ok(args)
+}
+
+impl Preferences {
+    pub fn java_arguments(&self) -> Result<Vec<String>, String> {
+        split_launch_options(&self.jvm_args)
+    }
+
+    pub fn java_environment(&self) -> Result<Vec<(String, String)>, String> {
+        split_launch_options(&self.env_vars)?.into_iter().map(|entry| {
+            let (key, value) = entry.split_once('=').ok_or("Usa NOMBRE=valor para cada variable")?;
+            if key.is_empty() || !key.bytes().enumerate().all(|(i,b)|
+                b == b'_' || b.is_ascii_alphabetic() || (i > 0 && b.is_ascii_digit()))
+            {
+                return Err("Nombre de variable de entorno inválido".into());
+            }
+            Ok((key.to_owned(), value.to_owned()))
+        }).collect()
+    }
+}
+
 impl Default for Preferences {
     fn default() -> Self {
         Self {
@@ -766,6 +805,19 @@ pub(crate) fn atomic_json<T: Serialize>(path: &Path, data: &T) -> Result<(), Str
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn launch_options_keep_windows_paths_and_values_private_on_error() {
+        let mut prefs = Preferences::default();
+        prefs.jvm_args = r#"-Droot="C:\Mis juegos" -XX:+UseG1GC"#.into();
+        assert_eq!(prefs.java_arguments().unwrap(), [r"-Droot=C:\Mis juegos", "-XX:+UseG1GC"]);
+        prefs.env_vars = r#"FOO="a b" BAR=x=y"#.into();
+        assert_eq!(prefs.java_environment().unwrap(), vec![("FOO".into(), "a b".into()), ("BAR".into(), "x=y".into())]);
+        prefs.env_vars = "1bad=secret".into();
+        assert!(!prefs.java_environment().unwrap_err().contains("secret"));
+        prefs.jvm_args = "\"missing".into();
+        assert!(prefs.java_arguments().is_err());
+    }
 
     #[test]
     fn physical_heap_limits_use_the_actual_device_size() {

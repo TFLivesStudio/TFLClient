@@ -1673,7 +1673,7 @@ impl gpui::Render for Launcher {
         let size = window.viewport_size();
         let width = f32::from(size.width);
         let height = f32::from(size.height);
-        let compact = height <= 680.;
+        let compact = height <= 680. || self.prefs.compact_density;
         let titlebar_h = if height <= 635. { 44. } else { 58. };
 
         // Left rail: 86px wide, 5px horizontal padding -> 76px inner button width so "Configuración" fits on ONE line!
@@ -1930,6 +1930,7 @@ impl gpui::Render for Launcher {
             .child(div().flex_1().min_h_0().min_w_0().flex().flex_col().child(page));
 
         let font_family = match self.prefs.font_family.as_str() {
+            _ if self.prefs.pixel && !self.prefs.pixel_readable => "Monocraft",
             "nunito" => "Nunito",
             "system" => ".SystemUIFont",
             _ => "Inter",
