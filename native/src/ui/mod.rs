@@ -194,6 +194,8 @@ pub struct Launcher {
     command_palette_open: bool,
     activity_drawer_open: bool,
     log_owner: Option<String>,
+    log_scroll: gpui::ScrollHandle,
+    history_only: bool,
     notifications: VecDeque<NoticeItem>,
     unread_notices: usize,
     settings_tab: SettingsTab,
@@ -598,6 +600,8 @@ impl Launcher {
             command_palette_open: false,
             activity_drawer_open: false,
             log_owner: None,
+            log_scroll: gpui::ScrollHandle::new(),
+            history_only: false,
             notifications: VecDeque::new(),
             unread_notices: 0,
             settings_tab: SettingsTab::General,
@@ -672,7 +676,7 @@ impl Launcher {
             title: title.into(),
             message: message.into(),
         });
-        if !self.activity_drawer_open {
+        if !self.activity_drawer_open || !self.history_only {
             self.unread_notices = self.unread_notices.saturating_add(1);
         }
     }
@@ -743,7 +747,28 @@ impl Launcher {
             });
         }
         self.selected = Some("Horizontes".into());
-        if mode.contains("library") {
+        if mode.starts_with("wizard-") {
+            self.page = Page::Library;
+            self.create_modal = 2;
+            self.create_grid = mode.contains("grid");
+            self.chosen_version = "26.4.1".into();
+            self.catalog_versions = ["26.4.1","26.4","26.3","26.2","26.1.2","26.1.1","26.1","1.21.11","1.21.10","1.21.9","1.21.8","1.21.7","1.20.6","1.19.4","1.18.2","1.17.1"]
+                .into_iter().map(|id| CatalogVersion {id:id.into(),is_release:true,release_date:String::new()}).collect();
+        } else if mode.starts_with("instance-") {
+            self.page = Page::Manage;
+            self.detail_tab = DetailTab::Settings;
+            self.instance_pending = true;
+        } else if mode.starts_with("options-") {
+            self.page = Page::Settings;
+            self.settings_tab = match mode.split('-').nth(1) {
+                Some("accounts") => SettingsTab::Accounts,
+                Some("addons") => SettingsTab::Addons,
+                Some("console") => SettingsTab::Console,
+                Some("integrations") => SettingsTab::Integrations,
+                Some("updates") => SettingsTab::Updates,
+                _ => SettingsTab::General,
+            };
+        } else if mode.contains("library") {
             self.page = Page::Library;
         } else if mode.contains("servers") {
             self.page = Page::Servers;
@@ -948,6 +973,7 @@ impl Launcher {
             Event::InstanceLog { instance, lines } => {
                 if self.selected.as_deref() == Some(instance.as_str()) {
                     self.instance_log = lines;
+                    if self.prefs.console_follow { self.log_scroll.scroll_to_bottom(); }
                 }
             }
             Event::ServerPing(status) => {
@@ -1151,6 +1177,9 @@ impl Launcher {
                     self.logs.pop_front();
                 }
                 self.logs.push_back(s);
+                if self.prefs.console_follow && self.log_owner == self.selected {
+                    self.log_scroll.scroll_to_bottom();
+                }
             }
             Event::Idle(s) => {
                 self.preparing_game = false;
@@ -1235,6 +1264,7 @@ impl Launcher {
         if let Some(name) = changing
             && self.modrinth_installs.keys().any(|key| key.instance.eq_ignore_ascii_case(name))
         {
+            self.history_only = false;
             self.activity_drawer_open = true;
             self.push_notice(NoticeKind::Info, "Modrinth",
                 format!("Espera a que terminen las descargas de {name} antes de continuar."));
@@ -1450,6 +1480,7 @@ impl Launcher {
         self.instance_pending = true;
         self.instance_section = 0;
         self.instance_scroll = gpui::ScrollHandle::new();
+        self.log_scroll = gpui::ScrollHandle::new();
         self.instance_log.clear();
         self.worlds.clear();
         self.backups.clear();
@@ -1505,6 +1536,7 @@ impl Launcher {
             cx.notify();
             return false;
         }
+        self.history_only = false;
         self.activity_drawer_open = true;
         self.unread_notices = 0;
         self.push_notice(NoticeKind::Info, "TFL Client", "Espera a que termine la operación o detén Minecraft antes de cerrar.");
@@ -1642,7 +1674,7 @@ impl gpui::Render for Launcher {
         let width = f32::from(size.width);
         let height = f32::from(size.height);
         let compact = height <= 680.;
-        let titlebar_h = if height <= 635. { 44. } else { 54. };
+        let titlebar_h = if height <= 635. { 44. } else { 58. };
 
         // Left rail: 86px wide, 5px horizontal padding -> 76px inner button width so "Configuración" fits on ONE line!
         let mut rail = div()
@@ -1760,24 +1792,14 @@ impl gpui::Render for Launcher {
         let active_tasks = usize::from(self.busy || self.running.is_some())
             + self.modrinth_installs.len()
             + self.server_status.values().filter(|st| st.0).count();
-        let notice_icon = if active_tasks > 0 { "download" } else { "bell" };
-        let notice_badge = if active_tasks > 0 {
-            Some(active_tasks)
-        } else if self.unread_notices > 0 {
-            Some(self.unread_notices.min(99))
-        } else {
-            None
-        };
-
+        let notice_badge = (self.unread_notices > 0).then_some(self.unread_notices.min(99));
         let notices_content = div()
             .relative()
             .flex()
             .items_center()
             .gap_1()
             .child(icon(
-                notice_icon,
-                15.,
-                if active_tasks > 0 { p.accent } else { p.text },
+                "bell", 15., p.text,
             ))
             .when_some(notice_badge, |d, count| {
                 d.child(
@@ -1827,12 +1849,24 @@ impl gpui::Render for Launcher {
                 self.activity_drawer_open,
                 true,
                 |s, _| {
-                    s.activity_drawer_open = !s.activity_drawer_open;
+                    s.activity_drawer_open = !s.activity_drawer_open || !s.history_only;
+                    s.history_only = true;
                     s.account_menu_open = false;
                     s.command_palette_open = false;
-                    if s.activity_drawer_open {
-                        s.unread_notices = 0;
-                    }
+                    s.unread_notices = 0;
+                },
+            ))
+            .child(self.control(
+                cx, "activities",
+                div().flex().items_center().gap_1()
+                    .child(icon("list-checks", 16., if active_tasks > 0 { p.accent } else { p.text }))
+                    .when(active_tasks > 0, |d| d.child(active_tasks.to_string()))
+                    .into_any_element(),
+                false, true, |s, _| {
+                    s.activity_drawer_open = !s.activity_drawer_open || s.history_only;
+                    s.history_only = false;
+                    s.account_menu_open = false;
+                    s.command_palette_open = false;
                 },
             ))
             .child(account_pill);
@@ -1878,7 +1912,7 @@ impl gpui::Render for Launcher {
             Page::Library => self.library(cx, p, width, false),
             Page::Servers => self.library(cx, p, width, true),
             Page::Studio => self.studio(cx, p, height, width),
-            Page::Manage | Page::Content => self.detail(cx, p),
+            Page::Manage | Page::Content => self.detail(cx, p, width),
             Page::Settings => self.settings(cx, p),
         };
 

@@ -117,12 +117,24 @@ impl Launcher {
             }),
         ));
         items.push((
-            self.t("Notificaciones y actividad", "Notifications & activity"),
+            self.t("Notificaciones", "Notifications"),
             self.t("Panel lateral", "Side panel"),
             "bell",
             Box::new(|s: &mut Self| {
+                s.history_only = true;
                 s.activity_drawer_open = true;
                 s.unread_notices = 0;
+                s.command_palette_open = false;
+            }),
+        ));
+
+        items.push((
+            self.t("Actividad", "Activity"),
+            self.t("Tareas en curso", "Running tasks"),
+            "list-checks",
+            Box::new(|s: &mut Self| {
+                s.history_only = false;
+                s.activity_drawer_open = true;
                 s.command_palette_open = false;
             }),
         ));
@@ -601,7 +613,7 @@ impl Launcher {
                             .font_weight(FontWeight::BOLD)
                             .text_size(px(14.))
                             .child(icon("bell", 15., p.accent))
-                            .child(self.t("Notificaciones y actividad", "Notifications & activity")),
+                            .child(if self.history_only { self.t("Notificaciones", "Notifications") } else { self.t("Actividad", "Activity") }),
                     )
                     .child(self.control(
                         cx,
@@ -622,7 +634,7 @@ impl Launcher {
                     .flex()
                     .flex_col()
                     .gap_4()
-                    .child(
+                    .when(!self.history_only, |d| d.child(
                         div()
                             .flex()
                             .flex_col()
@@ -635,8 +647,8 @@ impl Launcher {
                                     .child(self.t("En curso", "In progress").to_uppercase()),
                             )
                             .child(active_sec),
-                    )
-                    .child(
+                    ))
+                    .when(self.history_only, |d| d.child(
                         div()
                             .flex()
                             .flex_col()
@@ -668,7 +680,7 @@ impl Launcher {
                                     }),
                             )
                             .child(history),
-                    ),
+                    )),
             )
             .into_any_element()
     }

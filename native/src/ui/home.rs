@@ -20,12 +20,12 @@ impl Launcher {
                 div()
                     .flex_1()
                     .min_w_0()
-                    .text_size(px(10.5))
+                    .text_size(px(12.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(rgb(p.secondary))
                     .whitespace_nowrap()
                     .overflow_hidden()
-                    .child(name.to_uppercase()),
+                    .child(name.to_owned()),
             );
         if let Some(btn) = action {
             header = header.child(btn);
@@ -69,17 +69,17 @@ impl Launcher {
         // Window-size-independent hero framing:
         // The fixed Home character ALWAYS spans from just below the user tag
         // down behind the Play button (Play button slightly overlaps the feet!).
-        let top_bar_h = if height <= 635. { 44. } else { 56. };
+        let top_bar_h = if height <= 635. { 44. } else { 58. };
         let quick_h = if self.prefs.home_quick { 70. } else { 22. };
         let play_h = (height * 0.092).clamp(56., 74.);
         let detail_pill_h = 26.;
-        let name_size = (width * 0.036).clamp(24., 46.);
-        let name_top_pad = (height * 0.022).clamp(10., 24.);
+        let name_size = (width * 0.028).clamp(23., 36.);
+        let name_top_pad = ((height - top_bar_h - 14.) * 0.13).clamp(22., 130.);
         let name_block_h = name_top_pad + name_size * 1.15 + 8.;
         let stage_h = (height - top_bar_h - 14.).max(260.);
         let char_top = name_block_h + 2.;
         // Let the character bottom extend slightly past the top of the Play bar so Play overlaps the feet.
-        let char_bottom_reserve = quick_h + play_h * 0.34;
+        let char_bottom_reserve = quick_h + play_h * 0.65;
         let char_h = (stage_h - char_top - char_bottom_reserve).max(160.);
         let char_w = char_h * (crate::character::CHAR_W as f32 / crate::character::CHAR_H as f32);
 
@@ -415,8 +415,8 @@ impl Launcher {
 
             div()
                 .flex_shrink_0()
-                .pt(px(14.))
-                .pb(px(14.))
+                .pt(px(17.))
+                .pb(px(19.))
                 .flex()
                 .justify_center()
                 .child(row)

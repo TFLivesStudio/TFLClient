@@ -142,7 +142,7 @@ impl Launcher {
         .detach();
     }
 
-    pub(super) fn detail(&self, cx: &Context<Self>, p: Palette) -> AnyElement {
+    pub(super) fn detail(&self, cx: &Context<Self>, p: Palette, width: f32) -> AnyElement {
         let Some(i) = self.selected_instance() else {
             return div().child("Selecciona una instancia.").into_any_element();
         };
@@ -279,7 +279,8 @@ impl Launcher {
             }
             .id(SharedString::from(format!("dtab-{label}")))
             .flex_grow()
-            .flex_shrink_0()
+            .flex_basis(gpui::relative(if width < 1200. { 0.19 } else { 0.095 }))
+            .min_w_0()
             .h(px(27.))
             .px(px(7.))
             .flex()
@@ -309,7 +310,7 @@ impl Launcher {
         }
 
         let body: AnyElement = match self.detail_tab {
-            DetailTab::Overview => self.detail_overview(p, i),
+            DetailTab::Overview => self.detail_overview(p, i, width),
             DetailTab::Mods | DetailTab::Resources | DetailTab::Shaders => {
                 self.detail_content(cx, p, i)
             }
@@ -346,7 +347,7 @@ impl Launcher {
             .into_any_element()
     }
 
-    fn detail_overview(&self, p: Palette, i: &Instance) -> AnyElement {
+    fn detail_overview(&self, p: Palette, i: &Instance, width: f32) -> AnyElement {
         let stat = |label: &str, value: String| {
             p.surface(p.input, false)
                 .flex_1()
@@ -472,7 +473,7 @@ impl Launcher {
             graph = graph.child(row);
         }
 
-        let mut recent_col = card().flex_1().min_h(px(164.))
+        let mut recent_col = card().when(width < 1200., |d| d.w_full()).when(width >= 1200., |d| d.flex_1()).min_h(px(154.))
             .child(
                 div()
                     .flex()
@@ -505,10 +506,11 @@ impl Launcher {
             .child(
                 div()
                     .flex()
+                    .flex_wrap()
                     .gap(px(14.))
                     .child(
                         card()
-                            .w(gpui::relative(0.47))
+                            .w(gpui::relative(if width < 1200. { 0.49 } else { 0.47 }))
                             .min_h(px(164.))
                             .child(
                                 div()
@@ -561,7 +563,8 @@ impl Launcher {
                     )
                     .child(
                         card()
-                            .w(gpui::relative(0.28))
+                            .when(width < 1200., |d| d.flex_1().min_w(px(240.)))
+                            .when(width >= 1200., |d| d.w(gpui::relative(0.28)))
                             .min_h(px(164.))
                             .child(
                                 div()
@@ -1094,6 +1097,8 @@ impl Launcher {
         let mut box_el = p
             .surface(p.input, false)
             .id("detail-log-box")
+            .track_scroll(&self.log_scroll)
+            .when(!self.prefs.console_wrap, |d| d.overflow_x_scroll())
             .p_3()
             .max_h(px(360.))
             .overflow_y_scroll()
@@ -1111,7 +1116,9 @@ impl Launcher {
             for line in lines {
                 box_el = box_el.child(
                     div()
-                        .text_size(px(11.))
+                        .flex_shrink_0()
+                        .when(!self.prefs.console_wrap, |d| d.whitespace_nowrap())
+                        .text_size(px(self.prefs.console_font_size.clamp(10, 18) as f32))
                         .text_color(rgb(p.secondary))
                         .child((*line).clone()),
                 );
@@ -1178,12 +1185,14 @@ impl Launcher {
             Ok(pair) => pair,
             Err(e) => {
                 self.push_notice(NoticeKind::Error, "Memoria", e);
+            self.history_only = true;
                 self.activity_drawer_open = true;
                 return;
             }
         };
         if let Err(e) = crate::model::validate_name(&new_name) {
             self.push_notice(NoticeKind::Error, "Nombre de instancia", e);
+            self.history_only = true;
             self.activity_drawer_open = true;
             return;
         }

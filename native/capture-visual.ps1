@@ -43,7 +43,7 @@ Write-Host "Desktop working area $work"
 New-Item -ItemType Directory -Path 'visual-evidence' -Force | Out-Null
 foreach ($variant in @('pixel-dark','modern-light','pixel-oled')) {
   $pages = if ($variant -eq 'pixel-dark') {
-    @('home','library','detail','servers','studio','settings','settings-general','settings-game','settings-scenes','home-animated')
+    @('home','library','detail','servers','studio','settings','settings-general','settings-game','settings-scenes','home-animated','wizard-grid','wizard-list','instance-settings','options-general','options-accounts','options-addons','options-console','options-integrations','options-updates')
   } else {
     @('home','library','detail','studio','settings','home-animated')
   }
