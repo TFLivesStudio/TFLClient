@@ -301,6 +301,12 @@ jobs:
         working-directory: native
         run: |
           set -euo pipefail
+          dotnet_bin="$(command -v dotnet)"
+          export DOTNET_ROOT="$(dirname "$dotnet_bin")"
+          if [ ! -d "$DOTNET_ROOT/shared" ] && [ -d /usr/local/share/dotnet/shared ]; then
+            export DOTNET_ROOT=/usr/local/share/dotnet
+          fi
+          export DOTNET_ROOT_ARM64="$DOTNET_ROOT"
           dotnet tool install -g vpk
           export PATH="$PATH:$HOME/.dotnet/tools"
           vpk "[osx]" pack --packId TFLClient --packTitle "TFL Client" --packVersion 0.16.0-gpui.1 --packDir TFLClient-GPUI-macOS-arm64 --mainExe tflclient-gpui --channel osx-beta --outputDir velopack-osx
