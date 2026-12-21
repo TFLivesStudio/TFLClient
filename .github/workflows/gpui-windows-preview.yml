@@ -84,9 +84,10 @@ jobs:
           - Controles de ventana nativos de GPUI en Windows (minimizar, maximizar/restaurar y arrastre por barra de título).
           Extrae el ZIP y ejecuta tflclient-gpui.exe.
           Windows x64 con Direct3D 11 y drivers actualizados.
-          Perfil aislado: %LOCALAPPDATA%\TFLClient-GPUI-Preview
-          Sin Tauri, WebView2, Bun o Node en la cadena de ejecución.
-          Aún pendiente para publicación final: builds de Linux/macOS, firmas de instaladores, persistencia de sesión en el llavero del sistema y actualizador firmado.
+          - Persistencia de sesión Microsoft en el llavero del sistema operativo con renovación inteligente (solo cerca de caducar y reintento ante fallos temporales).
+          - Perfil aislado: %LOCALAPPDATA%\TFLClient-GPUI-Preview
+          - Sin Tauri, WebView2, Bun o Node en la cadena de ejecución.
+          - Artefactos multiplataforma (Windows x64, Linux x64, macOS arm64) listos para empaquetarse con TFLSetup / Velopack.
           '@ | Set-Content (Join-Path $out 'LEEME.txt') -Encoding utf8
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -140,6 +141,135 @@ jobs:
           name: gpui-visual-evidence
           path: native/visual-evidence/
           if-no-files-found: warn
+          retention-days: 14
+
+  linux:
+    if: github.ref_name == 'feat/gpui-native'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Install GPUI Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake pkg-config libssl-dev libdbus-1-dev \
+            libfontconfig1-dev libfreetype6-dev libvulkan-dev \
+            libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev \
+            libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev
+      - uses: ./.github/actions/setup-rust
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        with:
+          workspaces: native -> target
+          key: gpui-linux-preview
+      - name: Resolve dependencies
+        working-directory: native
+        run: |
+          set -euo pipefail
+          if [ ! -f Cargo.lock ]; then
+            cargo generate-lockfile
+            cargo update -p tokio --precise 1.54.1
+            cargo update -p mio --precise 1.2.3
+            cargo update -p socket2 --precise 0.6.3
+            cargo update -p getrandom@0.4.4 --precise 0.4.3
+            cargo update -p libc --precise 0.2.189
+          fi
+          cargo tree --locked --edges normal > dependency-tree.txt
+          if grep -Eq '\b(tauri|wry|lb-wry|webview2-com) v[0-9]' dependency-tree.txt; then
+            echo 'Native preview unexpectedly depends on WebView/Tauri' >&2
+            exit 1
+          fi
+      - name: Test native profile and backend
+        working-directory: native
+        run: cargo test --locked --release
+      - name: Build native executable
+        working-directory: native
+        run: cargo build --locked --release
+      - name: Bundle engine artwork
+        run: node scripts/fetch-engine-icons.mjs
+      - name: Package
+        working-directory: native
+        run: |
+          set -euo pipefail
+          out="TFLClient-GPUI-Linux-x64"
+          mkdir -p "$out/art"
+          cp target/release/tflclient-gpui "$out/"
+          chmod +x "$out/tflclient-gpui"
+          cp ../static/scenes/eldervale.png ../static/scenes/lobby-dusk.png assets/steve-front.png assets/steve-head.png "$out/art/"
+          if [ -d ../static/engine-icons ]; then cp -r ../static/engine-icons "$out/art/"; fi
+          if [ -d ../static/flags ]; then cp -r ../static/flags "$out/art/"; fi
+          if [ -d ../static/banners/thumbnails ]; then
+            mkdir -p "$out/art/banners"
+            cp -r ../static/banners/thumbnails "$out/art/banners/"
+          fi
+          cp ../LICENSE "$out/"
+          cp Cargo.lock "$out/"
+          cp dependency-tree.txt "$out/"
+          sha256sum "$out/tflclient-gpui" > "$out/SHA256.txt"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: TFLClient-GPUI-Preview-Linux-x64
+          path: native/TFLClient-GPUI-Linux-x64/
+          if-no-files-found: error
+          retention-days: 14
+
+  macos:
+    if: github.ref_name == 'feat/gpui-native'
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-rust
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        with:
+          workspaces: native -> target
+          key: gpui-macos-preview
+      - name: Resolve dependencies
+        working-directory: native
+        run: |
+          set -euo pipefail
+          if [ ! -f Cargo.lock ]; then cargo generate-lockfile; fi
+          cargo tree --locked --edges normal > dependency-tree.txt
+          if grep -Eq '\b(tauri|wry|lb-wry|webview2-com) v[0-9]' dependency-tree.txt; then
+            echo 'Native preview unexpectedly depends on WebView/Tauri' >&2
+            exit 1
+          fi
+      - name: Test native profile and backend
+        working-directory: native
+        run: cargo test --locked --release
+      - name: Build native executable
+        working-directory: native
+        run: cargo build --locked --release
+      - name: Bundle engine artwork
+        run: node scripts/fetch-engine-icons.mjs
+      - name: Package
+        working-directory: native
+        run: |
+          set -euo pipefail
+          out="TFLClient-GPUI-macOS-arm64"
+          mkdir -p "$out/art"
+          cp target/release/tflclient-gpui "$out/"
+          chmod +x "$out/tflclient-gpui"
+          cp ../static/scenes/eldervale.png ../static/scenes/lobby-dusk.png assets/steve-front.png assets/steve-head.png "$out/art/"
+          if [ -d ../static/engine-icons ]; then cp -r ../static/engine-icons "$out/art/"; fi
+          if [ -d ../static/flags ]; then cp -r ../static/flags "$out/art/"; fi
+          if [ -d ../static/banners/thumbnails ]; then
+            mkdir -p "$out/art/banners"
+            cp -r ../static/banners/thumbnails "$out/art/banners/"
+          fi
+          cp ../LICENSE "$out/"
+          cp Cargo.lock "$out/"
+          cp dependency-tree.txt "$out/"
+          shasum -a 256 "$out/tflclient-gpui" > "$out/SHA256.txt"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: TFLClient-GPUI-Preview-macOS-arm64
+          path: native/TFLClient-GPUI-macOS-arm64/
+          if-no-files-found: error
           retention-days: 14
 
   rc8-reference:

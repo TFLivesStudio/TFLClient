@@ -38,7 +38,7 @@ const SEARCH_CATALOG: &[(&str, &str, &str, SettingsTab, bool)] = &[
     ("Consola y monitoreo", "Console & monitoring", "logs tamaño fuente ajustar seguir", SettingsTab::Console, false),
     ("Addons", "Addons", "extensiones plugins tfl temas idiomas", SettingsTab::Addons, false),
     ("Integraciones", "Integrations", "mcp codex opencode claude asistentes permisos", SettingsTab::Integrations, false),
-    ("Actualizaciones", "Updates", "versión canal beta updater", SettingsTab::Updates, true),
+    ("Actualizaciones", "Updates", "versión canal beta updater", SettingsTab::General, false),
 ];
 
 fn parse_hex_color(raw: &str) -> Option<u32> {
@@ -228,7 +228,6 @@ impl Launcher {
             SettingsTab::Console => self.t("Consola y monitoreo", "Console & monitoring"),
             SettingsTab::Addons => self.t("Addons", "Addons"),
             SettingsTab::Integrations => self.t("Integraciones", "Integrations"),
-            SettingsTab::Updates => self.t("Actualizaciones", "Updates"),
         }
     }
 
@@ -265,7 +264,7 @@ impl Launcher {
             )
             .child(div().h(px(6.)));
 
-        let items: [(SettingsTab, &'static str, bool); 9] = [
+        let items: [(SettingsTab, &'static str, bool); 8] = [
             (SettingsTab::General, "sliders", true),
             (SettingsTab::Appearance, "palette", true),
             (SettingsTab::Scenes, "sparkles", true),
@@ -274,7 +273,6 @@ impl Launcher {
             (SettingsTab::Accounts, "users", true),
             (SettingsTab::Console, "terminal", true),
             (SettingsTab::Integrations, "plug", true),
-            (SettingsTab::Updates, "refresh", adv),
         ];
 
         for (tab, glyph, visible) in items {
@@ -360,13 +358,7 @@ impl Launcher {
             None
         };
 
-        let active_tab = if !adv && self.settings_tab == SettingsTab::Updates {
-            SettingsTab::General
-        } else {
-            self.settings_tab
-        };
-
-        let body: AnyElement = match active_tab {
+        let body: AnyElement = match self.settings_tab {
             SettingsTab::General => self.settings_general(cx, p, enabled),
             SettingsTab::Appearance => self.appearance(cx, p, enabled),
             SettingsTab::Scenes => self.settings_scenes(cx, p, enabled),
@@ -375,7 +367,6 @@ impl Launcher {
             SettingsTab::Console => self.settings_console(cx, p, enabled),
             SettingsTab::Addons => self.settings_addons(cx, p),
             SettingsTab::Integrations => self.settings_integrations(cx, p),
-            SettingsTab::Updates => self.settings_updates(cx, p, enabled),
         };
 
         let adv_switch = div()
@@ -401,9 +392,6 @@ impl Launcher {
             .on_click(cx.listener(move |s, _, _, cx| {
                 let mut v = s.prefs.clone();
                 v.advanced_mode = !v.advanced_mode;
-                if !v.advanced_mode && s.settings_tab == SettingsTab::Updates {
-                    s.settings_tab = SettingsTab::General;
-                }
                 s.save(v);
                 cx.notify();
             }));
@@ -454,7 +442,7 @@ impl Launcher {
                     .child(nav)
                     .child(
                         div()
-                            .id(SharedString::from(format!("settings-scroll-{}", active_tab.label())))
+                            .id(SharedString::from(format!("settings-scroll-{}", self.settings_tab.label())))
                             .flex_1()
                             .min_w_0()
                             .min_h_0()
@@ -1785,53 +1773,6 @@ impl Launcher {
                     "Local MCP over stdio requires the launcher to be open and approval per session.")))
                 .child(p.muted(self.t("Esta vista solo copia rutas. No modifica tus asistentes ni comparte credenciales.",
                     "This view only copies paths. It does not modify your assistants or share credentials."))))
-            .into_any_element()
-    }
-
-    fn settings_updates(&self, cx: &Context<Self>, p: Palette, enabled: bool) -> AnyElement {
-        div()
-            .flex()
-            .flex_col()
-            .gap_3()
-            .child(self.settings_header(
-                p,
-                self.t("Actualizaciones", "Updates"),
-                "Canal de distribución y estado del actualizador.",
-            ))
-            .child(
-                Self::settings_group(p)
-                    .child(div().font_weight(FontWeight::BOLD).child(format!("{} {}", self.t("Versión instalada", "Installed version"), env!("CARGO_PKG_VERSION"))))
-                    .child(p.muted("Esta versión portátil guarda tus preferencias de actualización. El actualizador firmado todavía no está disponible."))
-                    .child(
-                        div()
-                            .flex()
-                            .gap_2()
-                            .child(self.button(
-                                cx,
-                                "upd-stable",
-                                "Canal Estable",
-                                !self.prefs.beta_updates,
-                                enabled,
-                                |s, _| {
-                                    let mut v = s.prefs.clone();
-                                    v.beta_updates = false;
-                                    s.save(v);
-                                },
-                            ))
-                            .child(self.button(
-                                cx,
-                                "upd-beta",
-                                "Canal Beta",
-                                self.prefs.beta_updates,
-                                enabled,
-                                |s, _| {
-                                    let mut v = s.prefs.clone();
-                                    v.beta_updates = true;
-                                    s.save(v);
-                                },
-                            )),
-                    ),
-            )
             .into_any_element()
     }
 

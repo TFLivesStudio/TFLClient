@@ -293,7 +293,7 @@ async fn run(rx: &Receiver<Command>, tx: &Sender<Event>, cancel: &AtomicBool) ->
         .map_err(|_| "Ya hay una vista previa utilizando este perfil".to_string())?;
     let mut prefs = store.prefs()?;
     let launcher = Launchwerk::new(store.shared());
-    let mut session: Option<crate::auth::Session> = None;
+    let mut session: Option<crate::auth::Session> = crate::auth::restore_session(&store.root);
     let mut cached_versions: Option<Vec<CatalogVersion>> = None;
     let running_servers: Arc<
         tokio::sync::Mutex<std::collections::HashMap<String, tokio::process::ChildStdin>>,
@@ -305,8 +305,15 @@ async fn run(rx: &Receiver<Command>, tx: &Sender<Event>, cancel: &AtomicBool) ->
             path: store.root.display().to_string(),
         })
         .await;
-    // Automatically look up the active account's public Mojang skin (even for offline usernames).
-    spawn_skin_lookup(prefs.username.clone(), store.shared(), tx.clone());
+    if let Some(ref account) = session {
+        let _ = tx
+            .send(Event::AuthAccount(Some(account.0.username.clone())))
+            .await;
+        spawn_skin_lookup(account.0.username.clone(), store.shared(), tx.clone());
+    } else {
+        // Automatically look up the active account's public Mojang skin (even for offline usernames).
+        spawn_skin_lookup(prefs.username.clone(), store.shared(), tx.clone());
+    }
     if let Ok(bgs) = list_custom_backgrounds(&store) {
         let _ = tx.try_send(Event::Backgrounds(bgs));
     }
@@ -1056,7 +1063,7 @@ async fn run(rx: &Receiver<Command>, tx: &Sender<Event>, cancel: &AtomicBool) ->
             },
             Command::LoginMicrosoft => {
                 let _ = tx.send(Event::Busy("Conectando con Microsoft".into())).await;
-                match crate::auth::login(rx, tx).await {
+                match crate::auth::login(&store.root, rx, tx).await {
                     Ok(account) => {
                         let username = account.0.username.clone();
                         let cosmetics = match crate::auth::fetch_mojang_cosmetics(&account).await {
@@ -1091,7 +1098,7 @@ async fn run(rx: &Receiver<Command>, tx: &Sender<Event>, cancel: &AtomicBool) ->
                 }
             }
             Command::LogoutMicrosoft => {
-                session = None;
+                crate::auth::clear_session(&store.root, session.take());
                 let _ = tx.send(Event::AuthAccount(None)).await;
                 spawn_skin_lookup(prefs.username.clone(), store.shared(), tx.clone());
                 let _ = tx.send(Event::Idle("Cuenta local activa".into())).await;
@@ -1863,7 +1870,8 @@ async fn launch(
         let _ = tx
             .send(Event::Busy("Verificando sesión Microsoft".into()))
             .await;
-        crate::auth::refresh(account).await?;
+        let english = prefs.language.starts_with("en");
+        crate::auth::refresh(&store.root, account, english).await?;
         builder
             .username(account.0.username.clone())
             .auth_uuid(account.0.uuid.clone())

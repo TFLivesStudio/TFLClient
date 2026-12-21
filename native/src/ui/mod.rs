@@ -75,7 +75,6 @@ pub(super) enum SettingsTab {
     Console,
     Addons,
     Integrations,
-    Updates,
 }
 
 impl SettingsTab {
@@ -89,7 +88,6 @@ impl SettingsTab {
             Self::Console => "Consola y monitoreo",
             Self::Addons => "Addons",
             Self::Integrations => "Integraciones",
-            Self::Updates => "Actualizaciones",
         }
     }
 }
@@ -780,7 +778,6 @@ impl Launcher {
                 Some("addons") => SettingsTab::Addons,
                 Some("console") => SettingsTab::Console,
                 Some("integrations") => SettingsTab::Integrations,
-                Some("updates") => SettingsTab::Updates,
                 _ => SettingsTab::General,
             };
         } else if mode.contains("library") {
