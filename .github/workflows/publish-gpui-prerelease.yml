@@ -1,6 +1,10 @@
 name: Publish GPUI Pre-release
 
 on:
+  push:
+    branches: [feat/gpui-native]
+    paths:
+      - .github/workflows/publish-gpui-prerelease.yml
   workflow_dispatch:
     inputs:
       tag:
@@ -31,7 +35,7 @@ jobs:
       - name: Download verified Velopack artifacts
         env:
           GH_TOKEN: ${{ github.token }}
-          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id || '50744415965' }}
         run: |
           set -euo pipefail
           mkdir -p dist/win dist/linux dist/osx
@@ -42,8 +46,8 @@ jobs:
       - name: Create or update GitHub Pre-release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.tag }}
-          TARGET_SHA: ${{ inputs.target_sha }}
+          TAG: ${{ inputs.tag || 'v0.16.0-gpui.1' }}
+          TARGET_SHA: ${{ inputs.target_sha || 'd591f281f5219b1e31c632acf8036d9efa8e2bb1' }}
         run: |
           set -euo pipefail
           NOTES="docs/releases/${TAG}.md"
