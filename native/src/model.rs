@@ -32,6 +32,7 @@ pub fn host_memory_mb() -> u32 {
     detected_memory_mb().unwrap_or(2048).max(1024)
 }
 
+#[cfg(test)]
 pub fn memory_presets() -> Vec<Option<u32>> {
     let ceiling = host_memory_mb();
     std::iter::once(None)

@@ -1185,7 +1185,7 @@ impl Launcher {
             Ok(pair) => pair,
             Err(e) => {
                 self.push_notice(NoticeKind::Error, "Memoria", e);
-            self.history_only = true;
+                self.history_only = true;
                 self.activity_drawer_open = true;
                 return;
             }
@@ -1227,19 +1227,19 @@ impl Launcher {
                     cx.notify();
                 })));
         }
-        let heading = |title: String| div().flex_shrink_0().flex().flex_col().pt(px(5.)).gap(px(10.))
+        let heading = |title: String| div().w_full().min_w_0().flex_shrink_0().flex().flex_col().pt(px(5.)).gap(px(10.))
             .child(div().text_color(rgb(p.secondary)).text_size(px(12.))
                 .font_weight(FontWeight::SEMIBOLD).child(title.to_uppercase()));
         let row = |title: String, desc: String| p.surface(p.library_card, true)
-            .min_h(px(66.)).px(px(15.)).py_3().flex().items_center().gap_3().justify_between()
-            .child(div().min_w_0().flex().flex_col().gap(px(3.))
+            .w_full().min_w_0().flex_shrink_0().min_h(px(66.)).px(px(15.)).py_3().flex().items_center().gap_3()
+            .child(div().flex_1().min_w(px(150.)).flex().flex_col().gap(px(3.))
                 .child(div().text_size(px(14.)).font_weight(FontWeight::BOLD).child(title))
                 .child(p.muted(desc).text_color(rgb(p.secondary))));
         let field = |input: &gpui::Entity<gpui_component::input::InputState>| {
             p.surface(p.input, false).h(px(36.)).min_w_0().flex_1().px_2().flex().items_center()
                 .child(div().flex_1().min_w_0().child(Input::new(input).appearance(false)))
         };
-        let code = |value: String| p.surface(p.input, false).px(px(10.)).py_2()
+        let code = |value: String| p.surface(p.input, false).max_w(gpui::relative(0.52)).px(px(10.)).py_2()
             .text_size(px(13.)).font_family("Consolas").child(value);
         let button_label = |glyph: &'static str, label: String, color: u32| div().flex().items_center().gap_2()
             .child(icon(glyph, 14., color)).child(label).into_any_element();
@@ -1250,7 +1250,7 @@ impl Launcher {
             available, |s, cx| s.save_instance_edits(cx));
         let general = heading("General".into()).child(
             row(self.t("Nombre de instancia", "Instance name"), self.t("Nombre visible de esta instancia", "Display name of this instance"))
-                .child(div().w(px(318.)).min_w_0().flex().gap(px(6.)).items_center()
+                .child(div().w(gpui::relative(0.51)).max_w(px(318.)).min_w(px(178.)).flex_shrink_0().flex().gap(px(6.)).items_center()
                     .child(field(&self.edit_name)).child(save("save-management"))));
         let loader = if server {
             instance.extra.get("server_type").and_then(|v| v.as_str()).unwrap_or("Vanilla").to_owned()
@@ -1328,7 +1328,7 @@ impl Launcher {
             .child(div().flex().child(save("save-instance-memory")));
         let organization = heading(self.t("Organización", "Organization")).child(
             row(self.t("Grupo", "Group"), self.t("Grupo de la biblioteca", "Library group"))
-                .child(div().w(px(318.)).min_w_0().flex().gap(px(6.)).items_center()
+                .child(div().w(gpui::relative(0.51)).max_w(px(318.)).min_w(px(178.)).flex_shrink_0().flex().gap(px(6.)).items_center()
                     .child(field(&self.instance_group))
                     .child(self.button(cx, "save-group", self.t("Guardar", "Save"), false, available, |s, cx| {
                         if let Some(name) = s.selected.clone() {
@@ -1339,7 +1339,7 @@ impl Launcher {
         let body = div().id("instance-settings-content").flex_1().min_w_0().h_full()
             .overflow_y_scroll().track_scroll(&self.instance_scroll).flex().flex_col().gap(px(36.)).pr_2().pb_4()
             .child(general).child(versions).child(storage).child(manage).child(memory).child(organization);
-        div().flex_1().min_h_0().flex().gap(px(20.)).child(nav).child(body).into_any_element()
+        div().w_full().min_w_0().flex_1().min_h_0().flex().gap(px(20.)).child(nav).child(body).into_any_element()
     }
 
     fn server_detail(&self, i: &Instance, cx: &Context<Self>, p: Palette) -> AnyElement {

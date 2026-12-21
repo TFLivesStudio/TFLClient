@@ -747,13 +747,28 @@ impl Launcher {
             });
         }
         self.selected = Some("Horizontes".into());
+        self.path = r"C:\Users\Alex\AppData\Local\TFLClient-GPUI-Preview".into();
+        if mode.starts_with("wizard-") || mode.starts_with("instance-") || mode.starts_with("options-") {
+            self.prefs.accent = 0xb77b56;
+        }
         if mode.starts_with("wizard-") {
             self.page = Page::Library;
             self.create_modal = 2;
             self.create_grid = mode.contains("grid");
             self.chosen_version = "26.4.1".into();
             self.catalog_versions = ["26.4.1","26.4","26.3","26.2","26.1.2","26.1.1","26.1","1.21.11","1.21.10","1.21.9","1.21.8","1.21.7","1.20.6","1.19.4","1.18.2","1.17.1"]
-                .into_iter().map(|id| CatalogVersion {id:id.into(),is_release:true,release_date:String::new()}).collect();
+                .into_iter().map(|id| CatalogVersion {
+                    id:id.into(), is_release:true,
+                    release_date: match id {
+                        "26.4.1" | "26.4" => "2026-12",
+                        "26.3" => "2026-09",
+                        "26.2" => "2026-06",
+                        "26.1.2" | "26.1.1" => "2026-04",
+                        "26.1" => "2026-03",
+                        "1.21.11" => "2025-12",
+                        _ => "",
+                    }.to_owned(),
+                }).collect();
         } else if mode.starts_with("instance-") {
             self.page = Page::Manage;
             self.detail_tab = DetailTab::Settings;
@@ -1461,19 +1476,6 @@ impl Launcher {
         self.selected
             .as_ref()
             .and_then(|name| self.instances.iter().find(|i| &i.name == name))
-    }
-
-    pub(super) fn header(p: Palette, title: &str, desc: &str) -> gpui::Div {
-        let mut h = div().flex().flex_col().gap_1().child(
-            div()
-                .text_size(px(20.))
-                .font_weight(FontWeight::BOLD)
-                .child(title.to_owned()),
-        );
-        if !desc.is_empty() {
-            h = h.child(p.muted(desc.to_owned()));
-        }
-        h
     }
 
     pub(super) fn open_manage(&mut self) {
