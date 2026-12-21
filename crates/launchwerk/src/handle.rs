@@ -131,6 +131,9 @@ impl InstanceHandle {
         // ── Spawn ─────────────────────────────────────────────────────────
         let java = config.java_path.to_string_lossy().to_string();
         let mut cmd = tokio::process::Command::new(&java);
+        // Keep java.exe's output pipes for the instance log without creating a console.
+        #[cfg(windows)]
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
         cmd.args(&cmd_args[1..]) // cmd_args[0] is java itself
             .current_dir(&inner.instance_dir)
             .stdout(std::process::Stdio::piped())
@@ -170,11 +173,11 @@ impl InstanceHandle {
             .map(Arc::new);
         let stdout_secret = output_secret.clone();
         tokio::spawn(async move {
-            let mut lines = BufReader::new(stdout_pipe).lines();
-            while let Ok(Some(line)) = lines.next_line().await {
+            let mut lines = BufReader::new(stdout_pipe).split(b'\n');
+            while let Ok(Some(bytes)) = lines.next_segment().await {
                 if stdout_tx
                     .send(redact_game_output(
-                        line,
+                        decode_game_line(bytes),
                         stdout_secret.as_deref().map(String::as_str),
                     ))
                     .is_err()
@@ -188,11 +191,11 @@ impl InstanceHandle {
         let stderr_pipe = child.stderr.take().unwrap();
         let stderr_tx = inner.stderr_tx.clone();
         tokio::spawn(async move {
-            let mut lines = BufReader::new(stderr_pipe).lines();
-            while let Ok(Some(line)) = lines.next_line().await {
+            let mut lines = BufReader::new(stderr_pipe).split(b'\n');
+            while let Ok(Some(bytes)) = lines.next_segment().await {
                 if stderr_tx
                     .send(redact_game_output(
-                        line,
+                        decode_game_line(bytes),
                         output_secret.as_deref().map(String::as_str),
                     ))
                     .is_err()
@@ -349,6 +352,15 @@ impl InstanceHandle {
     }
 }
 
+// A legacy Java process can emit platform-encoded text. A malformed line
+// must not terminate the reader and lose all subsequent diagnostics.
+fn decode_game_line(mut bytes: Vec<u8>) -> String {
+    if bytes.last() == Some(&b'\r') {
+        bytes.pop();
+    }
+    String::from_utf8(bytes).unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned())
+}
+
 fn redact_game_output(line: String, token: Option<&str>) -> String {
     match token {
         Some(token) if !token.is_empty() => line.replace(token, "[REDACTED]"),
@@ -357,7 +369,15 @@ fn redact_game_output(line: String, token: Option<&str>) -> String {
 }
 #[cfg(test)]
 mod session_privacy_tests {
-    use super::redact_game_output;
+    use super::{decode_game_line, redact_game_output};
+
+    #[test]
+    fn game_log_tolerates_legacy_bytes_and_strips_windows_line_endings() {
+        assert_eq!(decode_game_line(b"ready\r".to_vec()), "ready");
+        let line = decode_game_line(b"\xff fixture-secret\r".to_vec());
+        assert_eq!(redact_game_output(line, Some("fixture-secret")), "� [REDACTED]");
+    }
+
     #[test]
     fn game_output_does_not_broadcast_the_access_token() {
         assert_eq!(

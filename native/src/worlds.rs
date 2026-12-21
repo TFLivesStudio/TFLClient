@@ -226,13 +226,15 @@ pub fn read_latest_log(store: &Store, instance: &str) -> Result<Vec<String>, Str
     if meta.file_type().is_symlink() {
         return Err("Archivo de registro inseguro".into());
     }
-    let bytes = fs::read(&path).map_err(|e| e.to_string())?;
-    let slice = if bytes.len() > 256 * 1024 {
-        &bytes[bytes.len() - 256 * 1024..]
-    } else {
-        &bytes[..]
-    };
-    let text = String::from_utf8_lossy(slice);
+    use std::io::{Read, Seek, SeekFrom};
+    crate::model::require_plain_dir(path.parent().ok_or("Ruta de registro inválida")?)?;
+    crate::content::safe_file(&path)?;
+    let mut file = fs::File::open(&path).map_err(|e| e.to_string())?;
+    let start = meta.len().saturating_sub(256 * 1024);
+    file.seek(SeekFrom::Start(start)).map_err(|e| e.to_string())?;
+    let mut bytes = Vec::new();
+    file.take(256 * 1024).read_to_end(&mut bytes).map_err(|e| e.to_string())?;
+    let text = String::from_utf8_lossy(&bytes);
     let lines: Vec<String> = text
         .lines()
         .rev()

@@ -447,7 +447,10 @@ pub async fn run_java_process(
     let main_class = main_class.to_string();
     let processor_name = processor_name.to_string();
 
-    let status = tokio::process::Command::new(&java_path)
+    let mut command = tokio::process::Command::new(&java_path);
+    #[cfg(windows)]
+    command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW for Forge processors
+    let status = command
         .arg("-cp")
         .arg(&classpath)
         .arg(&main_class)
