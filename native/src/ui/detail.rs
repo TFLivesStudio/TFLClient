@@ -1239,7 +1239,7 @@ impl Launcher {
             p.surface(p.input, false).h(px(36.)).min_w_0().flex_1().px_2().flex().items_center()
                 .child(div().flex_1().min_w_0().child(Input::new(input).appearance(false)))
         };
-        let code = |value: String| p.surface(p.input, false).max_w(gpui::relative(0.52)).px(px(10.)).py_2()
+        let code = |value: String| p.surface(p.input, false).flex_shrink_0().whitespace_nowrap().overflow_hidden().max_w(px(220.)).px(px(10.)).py_2()
             .text_size(px(13.)).font_family("Consolas").child(value);
         let button_label = |glyph: &'static str, label: String, color: u32| div().flex().items_center().gap_2()
             .child(icon(glyph, 14., color)).child(label).into_any_element();
